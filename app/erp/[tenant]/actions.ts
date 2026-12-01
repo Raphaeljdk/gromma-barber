@@ -839,7 +839,7 @@ export async function createService(formData: FormData) {
       }});
       await tx.adminAuditLog.create({data:{
         barberShopId:shop.id,adminEmail:viewer.email,action:"SERVICE_CREATED",
-        details:{serviceId:created.id,category,startingFrom,hidden,walkIn}
+        details:{serviceId:created.id,category,startingFrom,hidden,walkIn,pointsEarned}
       }});
     },{isolationLevel:"Serializable"});
   } catch (error) {

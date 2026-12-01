@@ -1,7 +1,7 @@
 /* GROMMA — cadastro em lista compacta, prontuário expande uma única linha. */
 .tenant-erp .erp-customer-directory {
   min-width:0;
-  border:1px solid var(--erp-border,#39342c);
+  border:1px solid var(--erp-border,#323437);
   background:var(--erp-panel,#171613);
   border-radius:14px;
   overflow:hidden;
@@ -29,13 +29,13 @@
 .tenant-erp .erp-customer-entry-summary::marker {content:"";}
 .tenant-erp .erp-customer-entry-summary:hover,
 .tenant-erp .erp-customer-entry[open]>.erp-customer-entry-summary {background:rgba(189,143,61,.09);}
-.tenant-erp .erp-customer-entry-summary:focus-visible {outline:2px solid #d4aa62;background:rgba(189,143,61,.11);}
+.tenant-erp .erp-customer-entry-summary:focus-visible {outline:2px solid #acaeb1;background:rgba(189,143,61,.11);}
 .tenant-erp .erp-customer-entry-avatar {
   display:grid;place-items:center;
   width:36px;height:36px;flex:none;
-  border-radius:50%;background:linear-gradient(145deg,#47351d,#261f16);
-  border:1px solid #71532b;
-  color:#ead09a;font-size:.86rem;font-weight:750;
+  border-radius:50%;background:linear-gradient(145deg,#35373a,#1e2023);
+  border:1px solid #545659;
+  color:#d0d2d5;font-size:.86rem;font-weight:750;
 }
 .tenant-erp .erp-customer-entry-avatar.is-blocked {background:#392a26;border-color:#69504a;color:#e5b2a4;}
 .tenant-erp .erp-customer-entry-identity {display:grid;gap:3px;min-width:0;}
@@ -50,8 +50,8 @@
 }
 .tenant-erp .erp-customer-entry-open {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  padding:8px 10px;border:1px solid var(--erp-border,#453c2d);border-radius:9px;
-  font-size:.75rem;font-weight:700;color:#e1bf7f;white-space:nowrap;
+  padding:8px 10px;border:1px solid var(--erp-border,#3b3d40);border-radius:9px;
+  font-size:.75rem;font-weight:700;color:#c0c2c5;white-space:nowrap;
   background:rgba(213,166,82,.06);transition:background-color .15s ease;
 }
 .tenant-erp .erp-customer-entry-summary:hover .erp-customer-entry-open {background:rgba(213,166,82,.14);}
@@ -60,13 +60,13 @@
 .tenant-erp .erp-customer-entry-detail {
   display:grid;gap:16px;
   padding:18px 20px 20px;
-  border-top:1px solid var(--erp-border,#39342c);
+  border-top:1px solid var(--erp-border,#323437);
   background:var(--erp-panel-2,#1b1a16);
   min-width:0;
 }
 .tenant-erp .erp-customer-entry-detail-head {display:flex;align-items:start;justify-content:space-between;gap:12px;}
 .tenant-erp .erp-customer-entry-detail-head h3 {margin:0 0 4px;font-size:1.02rem;}
-.tenant-erp .erp-customer-entry-detail-head small {color:var(--erp-muted,#b8ab98);}
+.tenant-erp .erp-customer-entry-detail-head small {color:var(--erp-muted,#aaacaf);}
 .tenant-erp .erp-customer-entry-detail>.erp-quick-form {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
   margin:0;
@@ -77,14 +77,14 @@
 .tenant-erp .erp-customer-entry-detail>.erp-quick-form textarea {width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
 .tenant-erp .erp-customer-entry-detail>.erp-quick-form button {justify-self:start;}
 .tenant-erp .erp-customer-entry-detail .erp-profile-sections {width:100%;min-width:0;}
-.tenant-erp .erp-customer-entry-deactivate {margin:0;padding-top:11px;border-top:1px solid var(--erp-border,#39342c);}
+.tenant-erp .erp-customer-entry-deactivate {margin:0;padding-top:11px;border-top:1px solid var(--erp-border,#323437);}
 .tenant-erp .erp-customer-blocked-row form {margin:0;justify-self:end;}
 .tenant-erp .erp-customer-blocked-row form .btn {min-height:38px;padding:7px 12px;}
 .tenant-erp .erp-customer-directory-empty {padding:22px;margin:0;}
-html[data-theme="light"] .tenant-erp .erp-customer-entry-avatar {color:#644b22;background:#f5e8cf;border-color:#d7bc8c;}
+html[data-theme="light"] .tenant-erp .erp-customer-entry-avatar {color:#4b4d50;background:#e7e9ec;border-color:#bcbec1;}
 html[data-theme="light"] .tenant-erp .erp-customer-entry-avatar.is-blocked {color:#984d3c;background:#f7e3dd;}
 html[data-theme="light"] .tenant-erp .erp-customer-entry-tag {color:#217344;background:#e7f3eb;}
-html[data-theme="light"] .tenant-erp .erp-customer-entry-open {color:#725018;background:#fff7e8;}
+html[data-theme="light"] .tenant-erp .erp-customer-entry-open {color:#515356;background:#f6f8fb;}
 @media(max-width:940px) {
   .tenant-erp .erp-customer-entry-summary,.tenant-erp .erp-customer-blocked-row {
     grid-template-columns:36px minmax(140px,1.5fr) minmax(115px,1fr) minmax(108px,auto);
@@ -100,7 +100,7 @@ html[data-theme="light"] .tenant-erp .erp-customer-entry-open {color:#725018;bac
   }
   .tenant-erp .erp-customer-entry-avatar {width:34px;height:34px;}
   .tenant-erp .erp-customer-entry-identity strong {font-size:.83rem;}
-  .tenant-erp .erp-customer-entry-mobile-contact {display:block;font-size:.72rem;color:var(--erp-muted,#b5a99a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tenant-erp .erp-customer-entry-mobile-contact {display:block;font-size:.72rem;color:var(--erp-muted,#a8aaad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .tenant-erp .erp-customer-entry-phone,.tenant-erp .erp-customer-entry-email,.tenant-erp .erp-customer-entry-tag {display:none;}
   .tenant-erp .erp-customer-entry-open {padding:9px;min-height:38px;min-width:40px;}
   .tenant-erp .erp-customer-entry-open>span {display:none;}

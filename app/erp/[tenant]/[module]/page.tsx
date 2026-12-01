@@ -18,6 +18,7 @@ const MODULES = new Set([
   "assinaturas-transacoes",
   "assinaturas-vendas",
   "assinaturas-origem",
+  "assinaturas-resgate-pontos",
   "clube-pag",
   "clube-reajustes",
   "clube-pagamentos",

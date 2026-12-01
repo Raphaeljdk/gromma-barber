@@ -83,7 +83,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
           { id: "rel-ass-quantidade", label: "Quantidade de assinantes", route: "assinantes" },
           { id: "rel-ass-vendas-novas", label: "Vendas novas por período", route: "assinaturas-vendas" },
           { id: "rel-ass-vendas-origem", label: "Vendas por origem", route: "assinaturas-origem" },
-          { id: "rel-ass-pontos", label: "Resgate de pontos" },
+          { id: "rel-ass-pontos", label: "Resgate de pontos", route: "assinaturas-resgate-pontos" },
         ] },
         { id: "relatorios-financeiro", label: "Financeiro", children: [
           { id: "rel-fin-estornos", label: "Estornos" },

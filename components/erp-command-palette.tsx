@@ -58,6 +58,7 @@ const MODULES = [
   { id: "assinaturas-cancelados", label: "Cancelados por período", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas-transacoes", label: "Históricos de transações", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas-vendas", label: "Vendas novas por período", group: "Gestão", icon: BadgeDollarSign },
+  { id: "assinaturas-resgate-pontos", label: "Resgate de pontos", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas-origem", label: "Vendas por origem", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinantes", label: "Quantidade de assinantes", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas", label: "Clube / Assinaturas", group: "Assinaturas", icon: BadgeDollarSign },

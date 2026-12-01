@@ -68,30 +68,30 @@
 .erp-purchase-history {min-width:0;}
 .erp-purchase-filters {display:grid;gap:14px;padding:18px;}
 .erp-purchase-filter-top {display:grid;grid-template-columns:minmax(180px,2fr) repeat(2,minmax(138px,1fr));gap:12px;align-items:end;}
-.erp-purchase-filter-top label {min-width:0;display:grid;gap:7px;color:#d6c8b4;font-size:.8rem;font-weight:700;}
+.erp-purchase-filter-top label {min-width:0;display:grid;gap:7px;color:#c8cacd;font-size:.8rem;font-weight:700;}
 .erp-purchase-filter-top input {
   width:100%;
   min-width:0;
   min-height:42px;
   padding:9px 11px;
   border-radius:10px;
-  border:1px solid #453f35;
+  border:1px solid #3e4043;
   background:#171614;
-  color:#f0e7d9;
+  color:#e6e8eb;
   color-scheme:dark;
 }
 .erp-purchase-filter-top input:focus-visible {outline:2px solid var(--gold-2,#5fc5c1);outline-offset:1px;}
-.erp-purchase-categories {min-width:0;padding:12px;border-radius:12px;border:1px solid #37322a;}
+.erp-purchase-categories {min-width:0;padding:12px;border-radius:12px;border:1px solid #303235;}
 .erp-purchase-categories legend {padding:0 6px;color:#9ad7d5;font-size:.81rem;font-weight:650;}
 .erp-purchase-checkboxes {display:flex;gap:8px;flex-wrap:wrap;}
 .erp-purchase-checkbox {display:inline-flex;gap:9px;align-items:center;cursor:pointer;padding:9px 12px;border-radius:9px;
-  border:1px solid #4a4133;background:#211e18;color:#e7d9bf;font-size:.82rem;}
+  border:1px solid #404245;background:#1c1e21;color:#d8dadd;font-size:.82rem;}
 .erp-purchase-checkbox:has(input:checked) {background:#183e49;border-color:#4db9b6;color:#d9f3f2;}
 .erp-purchase-checkbox input {margin:0;width:16px;height:16px;accent-color:#54c0bd;}
 .erp-purchase-filter-actions {display:flex;gap:9px;flex-wrap:wrap;}
 .erp-purchase-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:16px 0;}
-.erp-purchase-summary > div {border:1px solid #363026;border-radius:13px;background:#171612;display:grid;gap:8px;padding:16px;min-width:0;}
-.erp-purchase-summary small {font-size:.77rem;line-height:1.3;color:#b3a899;}
+.erp-purchase-summary > div {border:1px solid #2f3134;border-radius:13px;background:#171612;display:grid;gap:8px;padding:16px;min-width:0;}
+.erp-purchase-summary small {font-size:.77rem;line-height:1.3;color:#a7a9ac;}
 .erp-purchase-summary strong {font-size:1.2rem;overflow-wrap:anywhere;color:#8bd3d0;}
 .erp-purchase-results {min-width:0;padding:0;overflow:hidden;}
 .erp-purchase-results-head {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;}
@@ -101,26 +101,26 @@
 .erp-purchase-table-wrap th {white-space:nowrap;text-align:left;font-size:.75rem;}
 .erp-purchase-table-wrap td {font-size:.78rem;vertical-align:top;}
 .erp-purchase-table-wrap td strong {display:block;white-space:normal;line-height:1.3;}
-.erp-purchase-table-wrap td small {display:block;color:#a9a092;font-size:.71rem;margin-top:5px;white-space:normal;}
+.erp-purchase-table-wrap td small {display:block;color:#9fa1a4;font-size:.71rem;margin-top:5px;white-space:normal;}
 .erp-purchase-history .erp-ops-pagination {display:flex;gap:16px;align-items:center;justify-content:center;margin:18px 0;}
 html[data-theme="light"] .agenda-unit-checkbox-panel,
-html[data-theme="light"] .erp-purchase-summary > div {background:#fffdf8;border-color:#e0d3bd;}
+html[data-theme="light"] .erp-purchase-summary > div {background:#fbfdff;border-color:#d2d4d7;}
 html[data-theme="light"] .agenda-unit-checkbox-panel legend,
 html[data-theme="light"] .erp-purchase-categories legend {color:#2a6d6a;}
 html[data-theme="light"] .agenda-unit-checkbox,
 html[data-theme="light"] .agenda-unit-all,
-html[data-theme="light"] .erp-purchase-checkbox {background:#f7fbfc;color:#5c4935;border-color:#d9c8aa;}
+html[data-theme="light"] .erp-purchase-checkbox {background:#f7fbfc;color:#4a4c4f;border-color:#c7c9cc;}
 html[data-theme="light"] .agenda-unit-checkbox:has(input:checked),
 html[data-theme="light"] .agenda-unit-all.active,
 html[data-theme="light"] .erp-purchase-checkbox:has(input:checked) {background:#e6f2f4;color:#28545c;border-color:#44b1ad;}
 html[data-theme="light"] .agenda-unit-help,
-html[data-theme="light"] .agenda-unit-side-summary small {color:#706253;}
+html[data-theme="light"] .agenda-unit-side-summary small {color:#626467;}
 html[data-theme="light"] .agenda-unit-side-summary {background:#edf6f8;border-color:#bcd2d8;}
 html[data-theme="light"] .agenda-unit-side-summary span,
-html[data-theme="light"] .erp-purchase-filter-top label {color:#544737;}
-html[data-theme="light"] .erp-purchase-filter-top input {background:#fffcf6;color:#29251c;color-scheme:light;border-color:#d8cbb8;}
-html[data-theme="light"] .erp-purchase-categories {border-color:#e3d4bd;}
-html[data-theme="light"] .erp-purchase-summary small {color:#655c4f;}
+html[data-theme="light"] .erp-purchase-filter-top label {color:#47494c;}
+html[data-theme="light"] .erp-purchase-filter-top input {background:#fafcff;color:#232528;color-scheme:light;border-color:#cacccf;}
+html[data-theme="light"] .erp-purchase-categories {border-color:#d4d6d9;}
+html[data-theme="light"] .erp-purchase-summary small {color:#5b5d60;}
 html[data-theme="light"] .erp-purchase-summary strong {color:#2d7472;}
 @media (max-width:850px) {
   .erp-purchase-filter-top {grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -139,9 +139,9 @@ html[data-theme="light"] .erp-purchase-summary strong {color:#2d7472;}
   .erp-purchase-table-wrap {overflow:visible;}
   .erp-purchase-table-wrap table,.erp-purchase-table-wrap tbody,.erp-purchase-table-wrap tr,.erp-purchase-table-wrap td {display:block;min-width:0;width:100%;}
   .erp-purchase-table-wrap thead {display:none;}
-  .erp-purchase-table-wrap tr {padding:13px 16px;border-top:1px solid #393229;}
+  .erp-purchase-table-wrap tr {padding:13px 16px;border-top:1px solid #313336;}
   .erp-purchase-table-wrap td {display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;align-items:start;padding:7px 0;overflow-wrap:anywhere;}
-  .erp-purchase-table-wrap td::before {content:attr(data-label);color:#ad9d84;font-size:.74rem;font-weight:700;}
+  .erp-purchase-table-wrap td::before {content:attr(data-label);color:#9d9fa2;font-size:.74rem;font-weight:700;}
   .erp-purchase-table-wrap td[colspan] {display:block;}
   .erp-purchase-table-wrap td[colspan]::before {display:none;}
 }
@@ -161,17 +161,17 @@ html[data-theme="light"] .erp-purchase-summary strong {color:#2d7472;}
   z-index:12;
 }
 .tenant-erp .erp-purchase-select {position:relative;min-width:0;display:grid;gap:7px;}
-.tenant-erp .erp-purchase-select-label {font-size:.8rem;font-weight:700;color:var(--erp-text,#e9dfcb);}
+.tenant-erp .erp-purchase-select-label {font-size:.8rem;font-weight:700;color:var(--erp-text,#dee0e3);}
 .tenant-erp .erp-purchase-select-trigger {
   display:flex;align-items:center;gap:9px;min-height:42px;
   width:100%;padding:8px 12px;
-  background:var(--erp-panel,#181713);border:1px solid var(--erp-border,#453c2e);
-  color:var(--erp-text,#f1e4cf);
+  background:var(--erp-panel,#181713);border:1px solid var(--erp-border,#3b3d40);
+  color:var(--erp-text,#e3e5e8);
   border-radius:10px;text-align:left;cursor:pointer;
   font-size:.8rem;
 }
 .tenant-erp .erp-purchase-select-trigger:hover,
-.tenant-erp .erp-purchase-select-trigger.is-open {border-color:var(--erp-gold,#4ab9b6);background:var(--erp-panel-2,#262115);}
+.tenant-erp .erp-purchase-select-trigger.is-open {border-color:var(--erp-gold,#4ab9b6);background:var(--erp-panel-2,#1f2124);}
 .tenant-erp .erp-purchase-select-trigger:focus-visible,
 .tenant-erp .erp-purchase-select-option:focus-visible {outline:2px solid var(--erp-gold,#87d1ce);outline-offset:2px;}
 .tenant-erp .erp-purchase-select-trigger>span {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
@@ -180,7 +180,7 @@ html[data-theme="light"] .erp-purchase-summary strong {color:#2d7472;}
   position:absolute;z-index:75;top:calc(100% + 5px);left:0;
   width:100%;min-width:min(210px,85vw);max-height:260px;overflow:auto;
   padding:6px;
-  border:1px solid var(--erp-border,#4b3b29);
+  border:1px solid var(--erp-border,#3b3d40);
   border-radius:11px;
   background:var(--erp-panel,#171511);
   box-shadow:0 16px 44px #0005;
@@ -188,21 +188,21 @@ html[data-theme="light"] .erp-purchase-summary strong {color:#2d7472;}
 }
 .tenant-erp .erp-purchase-select-option {
   display:block;width:100%;text-align:left;min-height:36px;padding:9px 11px;
-  border:0;border-radius:7px;background:transparent;color:var(--erp-text,#e8dfcd);
+  border:0;border-radius:7px;background:transparent;color:var(--erp-text,#dee0e3);
   font-size:.79rem;line-height:1.35;cursor:pointer;overflow-wrap:anywhere;
 }
 .tenant-erp .erp-purchase-select-option:hover,
 .tenant-erp .erp-purchase-select-option.is-selected {background:color-mix(in srgb,var(--erp-gold,#5ac0bd) 17%,transparent);}
 .tenant-erp .erp-purchase-select-option.is-selected {font-weight:750;color:var(--erp-gold,#a4dbd9);}
-.tenant-erp .erp-purchase-select-empty {display:block;padding:12px;color:var(--erp-muted,#ad9e8d);font-size:.77rem;}
+.tenant-erp .erp-purchase-select-empty {display:block;padding:12px;color:var(--erp-muted,#9ea0a3);font-size:.77rem;}
 .tenant-erp .erp-purchase-select-reset {
   align-self:end;display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px;
-  border:1px solid var(--erp-border,#42392b);border-radius:10px;
-  background:transparent;color:var(--erp-muted,#c1b199);font-size:.75rem;cursor:pointer;
+  border:1px solid var(--erp-border,#383a3d);border-radius:10px;
+  background:transparent;color:var(--erp-muted,#b1b3b6);font-size:.75rem;cursor:pointer;
 }
-.tenant-erp .erp-purchase-select-reset:hover {background:var(--erp-panel-2,#262015);}
+.tenant-erp .erp-purchase-select-reset:hover {background:var(--erp-panel-2,#1e2023);}
 html[data-theme="light"] .tenant-erp .erp-purchase-select-trigger,
-html[data-theme="light"] .tenant-erp .erp-purchase-select-list {background:#fffdf7;border-color:#d9cbb7;}
+html[data-theme="light"] .tenant-erp .erp-purchase-select-list {background:#fbfdff;border-color:#cbcdd0;}
 html[data-theme="light"] .tenant-erp .erp-purchase-select-option.is-selected {color:#286866;}
 @media(max-width:700px) {
   .tenant-erp .erp-purchase-selectors {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}

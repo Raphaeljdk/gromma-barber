@@ -37,9 +37,12 @@ function nextCheckoutCreditKey(ws:ErpWorkspace,base:string){
  if(prior.some(row=>!ws.loyaltyMovements.some(reverse=>reverse.sourceKey==="undo:"+row.id)))return null;
  return prior.length?base+":redo:"+prior.length:base;
 }
+export function isActivePointsSubscriber(ws:Pick<ErpWorkspace,"clubMembers">,customerId:string,now=new Date()){
+  return ws.clubMembers.some(m=>m.customerId===customerId&&m.status==="ACTIVE"&&Date.parse(m.startedAt)<=now.getTime()&&Date.parse(m.nextBillingAt)>now.getTime()&&(!m.cancelEffectiveAt||Date.parse(m.cancelEffectiveAt)>now.getTime()));
+}
 export function awardPaidServices(ws:ErpWorkspace,commandId:string,customerId:string|null,
   lines:{id:string;kind:string;quantity:number;serviceId?:string|null;description:string}[]){
-  if(!ws.loyaltySettings.enabled||!customerId)return 0;
+  if(!ws.loyaltySettings.enabled||!customerId||!isActivePointsSubscriber(ws,customerId))return 0;
   let total=0;
   for(const item of lines){
     if(item.kind!=="SERVICE"||!item.serviceId)continue;
@@ -88,7 +91,7 @@ export function rewardReferral(ws:ErpWorkspace,args:{
   const eligible=ws.loyaltyReferrals.find(item=>
     item.status==="PENDING"&&item.phone===phone&&item.referrerId!==args.customerId&&
     args.customerCreatedAt&&new Date(item.createdAt)<=args.customerCreatedAt);
-  if(!eligible)return 0;
+  if(!eligible||!isActivePointsSubscriber(ws,eligible.referrerId))return 0;
   const points=ws.loyaltySettings.referralPoints;
   const key=nextCheckoutCreditKey(ws,"refer:"+args.commandId);
   if(!key)return 0;

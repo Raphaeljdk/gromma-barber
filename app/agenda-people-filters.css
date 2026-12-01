@@ -16,10 +16,10 @@
   min-height:38px;
   padding:7px 11px;
   font:inherit;font-size:.79rem;font-weight:650;
-  border:1px solid var(--erp-border,#4d4232);
+  border:1px solid var(--erp-border,#414346);
   border-radius:9px;
-  background:var(--erp-panel,#1d1a15);
-  color:var(--erp-text,#eae1d2);
+  background:var(--erp-panel,#181a1d);
+  color:var(--erp-text,#e0e2e5);
   cursor:pointer;
   transition:background-color .15s ease,border-color .15s ease;
 }
@@ -48,7 +48,7 @@
   min-width:0;
   overflow:hidden;
   background:var(--erp-panel,#181612);
-  border:1px solid var(--erp-border,#514530);
+  border:1px solid var(--erp-border,#444649);
   border-radius:12px;
   box-shadow:0 15px 48px rgba(0,0,0,.35);
 }
@@ -58,16 +58,16 @@
 .tenant-erp .agenda-multifilter-popover-head {
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:12px 13px 9px;
-  border-bottom:1px solid var(--erp-border,#39332a);
+  border-bottom:1px solid var(--erp-border,#323437);
 }
 .tenant-erp .agenda-multifilter-popover-head strong {
-  color:var(--erp-text,#f2e8d6);font-size:.82rem;
+  color:var(--erp-text,#e7e9ec);font-size:.82rem;
 }
 .tenant-erp .agenda-multifilter-dismiss {
   display:grid;place-items:center;width:28px;height:28px;
   flex:none;
   border:0;border-radius:7px;
-  background:transparent;color:var(--erp-muted,#bba98d);cursor:pointer;
+  background:transparent;color:var(--erp-muted,#a9abae);cursor:pointer;
 }
 .tenant-erp .agenda-multifilter-dismiss:hover {background:rgba(42,138,140,.13);}
 .tenant-erp .agenda-multifilter-popover .agenda-multifilter-options {
@@ -82,7 +82,7 @@
   min-height:38px;
   padding:8px 9px;
   border-radius:7px;
-  color:var(--erp-text,#e8ddca);
+  color:var(--erp-text,#dcdee1);
   font-size:.77rem;font-weight:550;cursor:pointer;
 }
 .tenant-erp .agenda-multifilter-row:hover,
@@ -90,7 +90,7 @@
 .tenant-erp .agenda-multifilter-row:has(input:checked) {background:rgba(42,138,140,.08);}
 .tenant-erp .agenda-multifilter-row.is-all {
   font-weight:740;color:var(--gold-2,#87d1cf);
-  border-bottom:1px solid var(--erp-border,#453a2d);
+  border-bottom:1px solid var(--erp-border,#393b3e);
   border-radius:0;margin-bottom:3px;
 }
 .tenant-erp .agenda-multifilter-row input {
@@ -102,18 +102,18 @@
 .tenant-erp .agenda-multifilter-row>small {
   max-width:120px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--erp-muted,#afa291);font-size:.68rem;
+  color:var(--erp-muted,#a2a4a7);font-size:.68rem;
 }
 .tenant-erp .agenda-people-filter-summary {
   display:inline-block;
-  color:var(--erp-muted,#b7ab99);font-size:.72rem;line-height:1.4;
+  color:var(--erp-muted,#aaacaf);font-size:.72rem;line-height:1.4;
 }
 .tenant-erp .agenda-multifilter-toolbar button:focus-visible,
 .tenant-erp .agenda-multifilter-popover button:focus-visible {
   outline:2px solid var(--gold-2,#85d2cf);outline-offset:2px;
 }
 html[data-theme="light"] .tenant-erp .agenda-multifilter-trigger,
-html[data-theme="light"] .tenant-erp .agenda-multifilter-popover {background:#fffdf7;border-color:#cbdce0;}
+html[data-theme="light"] .tenant-erp .agenda-multifilter-popover {background:#fbfdff;border-color:#cbdce0;}
 html[data-theme="light"] .tenant-erp .agenda-multifilter-trigger:hover,
 html[data-theme="light"] .tenant-erp .agenda-multifilter-trigger.is-open {background:#ebf5f6;border-color:#4cbab6;}
 html[data-theme="light"] .tenant-erp .agenda-multifilter-popover {
@@ -236,8 +236,8 @@ html[data-theme="light"] .tenant-erp .agenda-multifilter-row.is-all {color:#2c73
   gap:6px;
   min-height:36px;
   padding:6px 10px;
-  color:var(--erp-text,#f0e3cd);
-  border:1px solid var(--erp-border,#4c4230);
+  color:var(--erp-text,#e2e4e7);
+  border:1px solid var(--erp-border,#414346);
   border-radius:8px;
   background:var(--erp-panel,#171612);
   cursor:pointer;
@@ -247,7 +247,7 @@ html[data-theme="light"] .tenant-erp .agenda-multifilter-row.is-all {color:#2c73
 .tenant-erp .agenda-display-trigger:hover,
 .tenant-erp .agenda-display-panel[open] > .agenda-display-trigger {
   border-color:var(--erp-gold,#62c3c0);
-  background:var(--erp-panel-2,#2a2419);
+  background:var(--erp-panel-2,#222427);
 }
 .tenant-erp .agenda-display-trigger:focus-visible {
   outline:2px solid var(--erp-gold,#62c3c0);
@@ -263,7 +263,7 @@ html[data-theme="light"] .tenant-erp .agenda-multifilter-row.is-all {color:#2c73
   top:calc(100% + 6px);
   width:min(320px,calc(100vw - 30px));
   padding:14px;
-  border:1px solid var(--erp-border,#4d4031);
+  border:1px solid var(--erp-border,#404245);
   border-radius:12px;
   background:var(--erp-panel,#191713);
   box-shadow:0 18px 45px rgba(0,0,0,.37);
@@ -307,12 +307,12 @@ html[data-theme="light"] .tenant-erp .agenda-multifilter-row.is-all {color:#2c73
 }
 html[data-theme="light"] .tenant-erp .agenda-display-trigger,
 html[data-theme="light"] .tenant-erp .agenda-display-popup {
-  background:#fffdf8;
-  border-color:#ded1bc;
+  background:#fbfdff;
+  border-color:#d0d2d5;
 }
 html[data-theme="light"] .tenant-erp .agenda-display-trigger:hover,
 html[data-theme="light"] .tenant-erp .agenda-display-panel[open] > .agenda-display-trigger {
-  background:#f4ebd8;
+  background:#eaecef;
   border-color:#59beba;
 }
 @media (max-width:850px) {
