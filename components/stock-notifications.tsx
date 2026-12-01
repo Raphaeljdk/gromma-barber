@@ -12,13 +12,14 @@ const types = [
   { id: "compras", label: "Compras" },
   { id: "estoque", label: "Estoque baixo" },
   { id: "divergencias", label: "Divergências" },
+  { id: "contabilidade", label: "Contabilidade" },
   { id: "historico", label: "Histórico" },
 ] as const;
-const icons = { compra: ShoppingCart, estoque: PackageMinus, divergencia: ClipboardCheck };
+const icons = { compra: ShoppingCart, estoque: PackageMinus, divergencia: ClipboardCheck, contabilidade: ClipboardCheck };
 const quantity = (milli: number | undefined) => formatQuantityMilli(milli ?? 0);
 const date = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 function category(kind: InventoryNoticeKind) {
-  return kind === "compra" ? "Solicitação de compra" : kind === "estoque" ? "Estoque baixo" : "Divergência";
+  return kind === "contabilidade" ? "Solicitação do contador" : kind === "compra" ? "Solicitação de compra" : kind === "estoque" ? "Estoque baixo" : "Divergência";
 }
 
 export function StockNotifications({ tenantCode, isOwner, query, notices }: Props) {
@@ -34,6 +35,7 @@ export function StockNotifications({ tenantCode, isOwner, query, notices }: Prop
     (filter === "compras" && item.kind === "compra") ||
     (filter === "estoque" && item.kind === "estoque") ||
     (filter === "divergencias" && item.kind === "divergencia") ||
+    (filter === "contabilidade" && item.kind === "contabilidade") ||
     (filter === "historico" && (item.read || (item.purchaseStatus && item.purchaseStatus !== "PENDENTE"))));
   const pageItems = filtered.slice((page - 1) * 20, page * 20);
   const unread = notices.filter(item => !item.read).length;
@@ -117,7 +119,7 @@ export function StockNotifications({ tenantCode, isOwner, query, notices }: Prop
                 <button type="submit" className="btn secondary"><CheckCheck size={16}/> Marcar como lida</button>
               </form>}
               <Link className="btn secondary" href={item.href === base + "/notificacoes?tipo=compras" ? base + "/estoque-compras" : item.href}>
-                {item.kind === "compra" ? "Abrir estoque" : item.kind === "estoque" ? "Consultar estoque" : "Abrir auditoria"}
+                {item.kind === "contabilidade" ? "Abrir solicitação" : item.kind === "compra" ? "Abrir estoque" : item.kind === "estoque" ? "Consultar estoque" : "Abrir auditoria"}
               </Link>
             </div>
           </div>

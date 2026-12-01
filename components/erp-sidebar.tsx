@@ -177,6 +177,7 @@ export function ErpSidebar({
       <div className="erp-nav-tree-row" style={{ ["--erp-depth" as string]: depth }}>
         {item.route ? (
           <Link
+            scroll={false}
             href={routeFor(tenantCode, isLocked ? "plano" : item.route)}
             prefetch={true}
             onMouseEnter={() => router.prefetch(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
