@@ -41,6 +41,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
       ] },
       { id: "estoque", label: "Estoque", route: "estoque", children: [
         { id: "estoque-movimentacao", label: "Entrada e Saída", route: "estoque" },
+        { id: "estoque-notas", label: "Notas fiscais de entrada", route: "estoque-notas", adminOnly: true },
         { id: "estoque-balanco", label: "Balanço", route: "estoque-balanco" },
         { id: "estoque-compras", label: "Solicitar compra", route: "estoque-compras" },
       ] },
