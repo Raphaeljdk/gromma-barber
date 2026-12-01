@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { readWorkspace, writeWorkspace } from "@/lib/erp-workspace";
 import { unitPolicy, noShowUntil } from "@/lib/unit-operations-policy";
-import { isProductCommissionCategory } from "@/lib/product-commission-rules";
+import { isProductCommissionCategory, isProductEntryFormat } from "@/lib/product-commission-rules";
 import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt, hasProfessionalPermission } from "@/lib/professional-profile";
 import { parseCountMilli, stockBalanceMilli } from "@/lib/stock-balance";
@@ -1207,6 +1207,7 @@ export async function createProduct(formData: FormData) {
   const salePrice = decimal(formData, "salePrice");
   const stockMin = decimal(formData, "stockMin");
   const productCategory = text(formData,"productCategory",24);
+  const entryFormat = text(formData,"entryFormat",24);
 
   if (
     name.length < 2 ||
@@ -1216,7 +1217,7 @@ export async function createProduct(formData: FormData) {
     salePrice < 0 ||
     !Number.isFinite(stockMin) ||
     stockMin < 0 ||
-    !isProductCommissionCategory(productCategory)
+    !isProductCommissionCategory(productCategory) || !isProductEntryFormat(entryFormat)
   ) {
     redirect(`${path}?erro=produto#estoque`);
   }
@@ -1231,12 +1232,13 @@ export async function createProduct(formData: FormData) {
       const fresh=await tx.barberShop.findUniqueOrThrow({where:{id:shop.id},select:{enabledFeatures:true}});
       const workspace=readWorkspace(fresh.enabledFeatures);
       workspace.productCategoryAssignments[created.id]=productCategory;
+      workspace.productEntryFormats[created.id]=entryFormat;
       await tx.barberShop.update({where:{id:shop.id},data:{
         enabledFeatures:writeWorkspace(fresh.enabledFeatures,workspace),
       }});
       await tx.adminAuditLog.create({data:{barberShopId:shop.id,
         adminEmail:viewer.email,action:"PRODUCT_CATEGORY_ASSIGNED",
-        details:{productId:created.id,category:productCategory,source:"PRODUCT_CREATED"}}});
+        details:{productId:created.id,category:productCategory,entryFormat,source:"PRODUCT_CREATED"}}});
     },{isolationLevel:"Serializable"});
   } catch (error) {
     console.error("Failed to create product", error);

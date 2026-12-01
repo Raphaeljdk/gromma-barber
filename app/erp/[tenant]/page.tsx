@@ -84,8 +84,8 @@ import { hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PE
 import { calculateCommission } from "@/lib/commission-calculation";
 import { subscriptionSalesEnabled } from "@/lib/professional-profile";
 import { createProfessional } from "./professional-actions";
-import { assignProductCategory } from "./product-category-actions";
-import { PRODUCT_COMMISSION_CATEGORIES,categoryName } from "@/lib/product-commission-rules";
+import { assignProductCategory, assignProductEntryFormat } from "./product-category-actions";
+import { PRODUCT_COMMISSION_CATEGORIES,categoryName,PRODUCT_ENTRY_FORMATS,entryFormatName } from "@/lib/product-commission-rules";
 import { StockProductCategoryForm } from "@/components/stock-product-category-form";
 import { calculateSubscriptionPot } from "@/lib/subscription-commission-pool";
 import { addAgendaDays, agendaDateKey, agendaMonthDays, isAgendaDate, type AgendaClientFilter } from "@/lib/agenda";
@@ -315,6 +315,7 @@ export async function TenantERPView({
   const clientesPlano = ["com", "sem"].includes(valueOf("clientesPlano")) ? valueOf("clientesPlano") : "";
   const servicosQ = valueOf("servicosQ").trim();
   const estoqueQ = valueOf("estoqueQ").trim();
+  const estoqueFormato = PRODUCT_ENTRY_FORMATS.some(item => item.id === valueOf("estoqueFormato")) ? valueOf("estoqueFormato") : "";
   const estoqueCategoria = PRODUCT_COMMISSION_CATEGORIES.some(category => category.id === valueOf("estoqueCategoria")) ? valueOf("estoqueCategoria") : "";
   const equipeQ = valueOf("equipeQ").trim();
   const unidadesQ = valueOf("unidadesQ").trim();
@@ -502,7 +503,10 @@ export async function TenantERPView({
   const productWhere: Prisma.ProductWhereInput = {
     barberShopId: shop.id,
     active: true,
-    ...(estoqueCategoria ? { id: { in: Object.entries(workspace.productCategoryAssignments).filter(([, category]) => category === estoqueCategoria).map(([id]) => id) } } : {}),
+    AND: [
+      ...(estoqueCategoria ? [{ id: { in: Object.entries(workspace.productCategoryAssignments).filter(([, category]) => category === estoqueCategoria).map(([id]) => id) } }] : []),
+      ...(estoqueFormato ? [{ id: { in: Object.entries(workspace.productEntryFormats).filter(([, format]) => format === estoqueFormato).map(([id]) => id) } }] : []),
+    ],
     ...(estoqueQ
       ? {
           OR: [
@@ -2144,6 +2148,8 @@ export async function TenantERPView({
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
           {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
           {actionOk==="categoria"&&<p className="notice">Categoria comercial salva.</p>}
+          {actionOk==="formato"&&<p className="notice">Formato de entrada salvo.</p>}
+          {actionError==="formato"&&<p role="alert" className="notice error-notice">Confira o formato de entrada selecionado.</p>}
           {actionError==="categoria"&&<p role="alert" className="notice error-notice">Confira a categoria selecionada.</p>}
           {actionError === "movimento" && <div className="notice erp-inline-notice error-notice">Revise produto, unidade e quantidade da movimentação.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
@@ -2153,6 +2159,7 @@ export async function TenantERPView({
             <StockProductCategoryForm tenantCode={tenantCode} products={stockProductDirectory.map(product => ({
               id: product.id, name: product.name, sku: product.sku,
               category: workspace.productCategoryAssignments[product.id] ?? "",
+              entryFormat: workspace.productEntryFormats[product.id] ?? "",
             }))} />
           </details>
           )}
@@ -2173,11 +2180,11 @@ export async function TenantERPView({
             pageParam="estoquePage"
             hash="estoque"
             search={{ param: "estoqueQ", value: estoqueQ, placeholder: "Buscar produto, SKU ou código" }}
-            selects={[{ param: "estoqueCategoria", value: estoqueCategoria, label: "Categoria de item", options: PRODUCT_COMMISSION_CATEGORIES.map(category => ({ value: category.id, label: category.label })) }]}
+            selects={[{ param: "estoqueCategoria", value: estoqueCategoria, label: "Categoria comercial", options: PRODUCT_COMMISSION_CATEGORIES.map(category => ({ value: category.id, label: category.label })) }, { param: "estoqueFormato", value: estoqueFormato, label: "Formato de entrada", options: PRODUCT_ENTRY_FORMATS.map(item => ({ value: item.id, label: item.label })) }]}
             autoSubmit
           />
           <div className="table-wrap"><table>
-            <thead><tr><th>SKU</th><th>Produto</th><th>Categoria</th><th>Custo</th><th>Venda</th><th>Atual</th><th>Mínimo</th><th>Situação</th></tr></thead>
+            <thead><tr><th>SKU</th><th>Produto</th><th>Categoria</th><th>Formato de entrada</th><th>Custo</th><th>Venda</th><th>Atual</th><th>Mínimo</th><th>Situação</th></tr></thead>
             <tbody>{productStockRows.length ? productStockRows.map((product) => {
               const low = product.currentStock <= Number(product.stockMin);
               return (
@@ -2195,6 +2202,15 @@ export async function TenantERPView({
                     </select>
                     <button className="btn secondary" type="submit">Salvar</button>
                   </form>:categoryName(workspace.productCategoryAssignments[product.id])}</td>
+                  <td>{isOwner?<form action={assignProductEntryFormat} style={{display:"flex",gap:6,alignItems:"center"}}>
+                    <input type="hidden" name="tenantCode" value={tenantCode}/>
+                    <input type="hidden" name="productId" value={product.id}/>
+                    <select name="entryFormat" className="select" aria-label="Formato de entrada" defaultValue={workspace.productEntryFormats[product.id]??""} required>
+                      <option value="" disabled>Classificar</option>
+                      {PRODUCT_ENTRY_FORMATS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+                    </select>
+                    <button className="btn secondary" type="submit">Salvar</button>
+                  </form>:entryFormatName(workspace.productEntryFormats[product.id])}</td>
                   <td>{brl(Number(product.costPrice))}</td>
                   <td>{brl(Number(product.salePrice))}</td>
                   <td><strong>{product.currentStock.toFixed(3).replace(/\.000$/, "")}</strong></td>
@@ -2202,7 +2218,7 @@ export async function TenantERPView({
                   <td><span className={`badge ${low ? "rejected" : "approved"}`}>{low ? "Repor" : "Regular"}</span></td>
                 </tr>
               );
-            }) : <tr><td colSpan={8} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={9} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/estoque`} searchParams={qs} param="estoquePage" page={estoquePage} total={productsTotal} pageSize={pageSize} hash="estoque" label="produtos" />
         </section>
