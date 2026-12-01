@@ -70,6 +70,7 @@ import { AppointmentManagementAudit } from "@/components/management-appointment-
 import { ManagementCashClosing } from "@/components/management-cash-closing";
 import { ManagementProductivity } from "@/components/management-productivity";
 import { StockPurchases } from "@/components/stock-purchases";
+import { StockInvoices } from "@/components/stock-invoices";
 import { StockNotifications } from "@/components/stock-notifications";
 import { InventoryNotificationBell } from "@/components/inventory-notification-bell";
 import { loadInventoryNotifications } from "@/lib/inventory-notifications";
@@ -85,9 +86,10 @@ import { subscriptionSalesEnabled } from "@/lib/professional-profile";
 import { createProfessional } from "./professional-actions";
 import { assignProductCategory } from "./product-category-actions";
 import { PRODUCT_COMMISSION_CATEGORIES,categoryName } from "@/lib/product-commission-rules";
+import { StockProductCategoryForm } from "@/components/stock-product-category-form";
 import { calculateSubscriptionPot } from "@/lib/subscription-commission-pool";
 import { addAgendaDays, agendaDateKey, agendaMonthDays, isAgendaDate, type AgendaClientFilter } from "@/lib/agenda";
-import { createCustomer, updateCustomer, deactivateCustomer, createFinancialEntry, createProduct, createService, updateService, createStockMovement, markFinancialPaid, updateAppointmentStatus } from "./actions";
+import { createCustomer, updateCustomer, deactivateCustomer, createFinancialEntry, createService, updateService, createStockMovement, markFinancialPaid, updateAppointmentStatus } from "./actions";
 import { addClubMember, addDeduction, generateClubCharge, processClubBilling, saveCampaign, saveClubPlan, editClubPlan, changeClubMemberPlan, saveCommissionRule, saveServiceCommissionOverride, payCommission, saveCoupon, saveCustomerGroup, saveDocument, saveOperationalSettings, savePromotion, saveTrainingItem, updateClubMemberStatus, saveRolePermissions, changeClubBillingDay, saveSubscriptionPotRate, requestBillingRegularization } from "./module-actions";
 
 function StatusPill({
@@ -239,6 +241,7 @@ const MODULE_TITLES: Record<string, string> = {
   estoque: "Estoque",
   "estoque-balanco": "Balanço de estoque",
   "estoque-compras": "Solicitação de compra",
+  "estoque-notas": "Notas fiscais de entrada",
   "auditoria-estoque": "Auditoria de estoque",
   "auditoria-agendamentos": "Auditoria de agendamentos",
   "auditoria-fechamento-caixa": "Fechamento de caixa",
@@ -312,6 +315,7 @@ export async function TenantERPView({
   const clientesPlano = ["com", "sem"].includes(valueOf("clientesPlano")) ? valueOf("clientesPlano") : "";
   const servicosQ = valueOf("servicosQ").trim();
   const estoqueQ = valueOf("estoqueQ").trim();
+  const estoqueCategoria = PRODUCT_COMMISSION_CATEGORIES.some(category => category.id === valueOf("estoqueCategoria")) ? valueOf("estoqueCategoria") : "";
   const equipeQ = valueOf("equipeQ").trim();
   const unidadesQ = valueOf("unidadesQ").trim();
   const financeiroQ = valueOf("financeiroQ").trim();
@@ -498,6 +502,7 @@ export async function TenantERPView({
   const productWhere: Prisma.ProductWhereInput = {
     barberShopId: shop.id,
     active: true,
+    ...(estoqueCategoria ? { id: { in: Object.entries(workspace.productCategoryAssignments).filter(([, category]) => category === estoqueCategoria).map(([id]) => id) } } : {}),
     ...(estoqueQ
       ? {
           OR: [
@@ -673,7 +678,6 @@ export async function TenantERPView({
           where: { barberShopId: shop.id, active: true },
           orderBy: { name: "asc" },
           select: { id: true, name: true, sku: true },
-          take: 2000,
         })
       : Promise.resolve([]),
   ]);
@@ -2125,6 +2129,7 @@ export async function TenantERPView({
           blocks={workspace.agendaBlocks} settings={workspace.settings} clubMembers={workspace.clubMembers} professionalProfiles={workspace.professionalProfiles} isOwner={isOwner}/>}
 
         {activeModule === "notificacoes" && <StockNotifications tenantCode={tenantCode} isOwner={isOwner} query={qs} notices={inventoryNotices} />}
+        {activeModule === "estoque-notas" && <StockInvoices shopId={shop.id} tenantCode={tenantCode} canManage={canManage} result={valueOf("resultado")} />}
         {activeModule === "estoque-compras" && <StockPurchases shopId={shop.id} tenantCode={tenantCode}
           units={shop.units.filter(unit => unit.active).map(unit => ({ id: unit.id, name: unit.name }))}
           canManage={canManage} query={qs} />}
@@ -2134,7 +2139,7 @@ export async function TenantERPView({
 
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
         <section id="estoque" className="demo-section" hidden={Boolean(moduleId && moduleId !== "estoque")}>
-          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link></div>
+          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link></div>
           {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
           {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
@@ -2145,26 +2150,10 @@ export async function TenantERPView({
           {isOwner && (
           <details className="erp-quick-create">
             <summary><Plus size={15} /> Novo produto <small>Cadastro de estoque</small></summary>
-            <form action={createProduct} className="erp-quick-form">
-              <input type="hidden" name="tenantCode" value={tenantCode} />
-              <label><span className="label">Produto</span><input className="input" name="name" required maxLength={140} placeholder="Nome do produto" /></label>
-              <label><span className="label">Categoria comercial</span>
-                <select name="productCategory" className="select" required defaultValue="">
-                  <option value="" disabled>Selecione a categoria</option>
-                  {PRODUCT_COMMISSION_CATEGORIES.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}
-                </select>
-              </label>
-              <div className="grid grid-2">
-                <label><span className="label">SKU</span><input className="input" name="sku" maxLength={80} placeholder="Código interno" /></label>
-                <label><span className="label">Código de barras</span><input className="input" name="barcode" maxLength={80} placeholder="Opcional" /></label>
-              </div>
-              <div className="grid grid-3">
-                <label><span className="label">Custo</span><input className="input" name="costPrice" type="number" min="0" step="0.01" defaultValue="0" /></label>
-                <label><span className="label">Venda</span><input className="input" name="salePrice" type="number" min="0" step="0.01" defaultValue="0" /></label>
-                <label><span className="label">Estoque mínimo</span><input className="input" name="stockMin" type="number" min="0" step="0.001" defaultValue="0" /></label>
-              </div>
-              <button className="btn" type="submit">Salvar produto</button>
-            </form>
+            <StockProductCategoryForm tenantCode={tenantCode} products={stockProductDirectory.map(product => ({
+              id: product.id, name: product.name, sku: product.sku,
+              category: workspace.productCategoryAssignments[product.id] ?? "",
+            }))} />
           </details>
           )}
           <div className="erp-kpi-row" aria-label="Resumo de estoque">
@@ -2184,6 +2173,8 @@ export async function TenantERPView({
             pageParam="estoquePage"
             hash="estoque"
             search={{ param: "estoqueQ", value: estoqueQ, placeholder: "Buscar produto, SKU ou código" }}
+            selects={[{ param: "estoqueCategoria", value: estoqueCategoria, label: "Categoria de item", options: PRODUCT_COMMISSION_CATEGORIES.map(category => ({ value: category.id, label: category.label })) }]}
+            autoSubmit
           />
           <div className="table-wrap"><table>
             <thead><tr><th>SKU</th><th>Produto</th><th>Categoria</th><th>Custo</th><th>Venda</th><th>Atual</th><th>Mínimo</th><th>Situação</th></tr></thead>
