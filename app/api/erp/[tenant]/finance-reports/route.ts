@@ -1,3 +1,4 @@
+import {cnabReference} from "@/lib/bank-cnab";
 import {prisma} from "@/lib/prisma";
 import {requireTenantAccess} from "@/lib/tenant-auth";
 import {readWorkspace} from "@/lib/erp-workspace";
@@ -38,6 +39,10 @@ export async function GET(request:Request,{params}:{params:Promise<{tenant:strin
   if(entries.length>10000)return reply("Reduza o período",422);
   columns=["Vencimento","Descrição","Categoria","Filial","Valor (R$)","Status","Data de baixa"];
   rows=entries.filter(e=>(!["PENDING","PAID","CANCELED"].includes(status)||e.status===status)&&(!search||e.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))&&(q.get("taxas")!=="1"||(ws.financialEntryMetadata[e.id]?.feeAmount??0)>0)).map(e=>[(e.dueDate??e.createdAt).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}),e.description,e.category,e.unit?.name??"Geral",Number(e.amount).toFixed(2),e.status==="PAID"?"Pago":e.status==="PENDING"?"Pendente":"Cancelado",e.paidAt?.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})??""]);
+  if(view==="contas-receber"){
+   const filtered=entries.filter(e=>(!["PENDING","PAID","CANCELED"].includes(status)||e.status===status)&&(!search||e.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))&&(q.get("taxas")!=="1"||(ws.financialEntryMetadata[e.id]?.feeAmount??0)>0));
+   columns.push("Referência GROMMA CNAB");rows=rows.map((r,i)=>[...r,cnabReference(filtered[i].id)]);
+  }
  }
  if(format==="pdf"&&rows.length>1000)return reply("O PDF permite até 1000 registros. Reduza o período ou exporte em Excel.",422);
  return downloadReport(format,names[view],from,to,columns,rows,"gromma-"+view+"-"+from+"-"+to);

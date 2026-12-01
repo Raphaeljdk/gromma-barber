@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {reconcileCnab} from "@/app/erp/[tenant]/cnab-actions";
+import {cnabReference} from "@/lib/bank-cnab";
 import {reconcileOfx} from "@/app/erp/[tenant]/bank-reconcile-actions";
 import {FinanceReportLinks} from "./finance-report-links";
 import {CheckCircle2, Plus} from "lucide-react";
@@ -107,7 +109,10 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
       {param("ok")==="ofx"&&<p role="status">Baixados: {param("baixados")} · Pendentes de conferência: {param("pendentes")} · Já importados: {param("duplicados")}</p>}
       {param("erro")==="ofx"&&<p role="alert">Não foi possível conciliar. Confira o formato OFX, a conta bancária, as datas e o tamanho do arquivo.</p>}
       {!invalid&&<FinanceReportLinks tenantCode={tenantCode} view={payable?"contas-pagar":"contas-receber"} from={first} to={last} filters={{filial,taxas:tab==="taxas"?"1":"0"}}/>}
-      {!payable&&<p className={styles.warning}>O relatório de recebíveis é um borderô interno, não arquivo de remessa CNAB.</p>}
+      {!payable&&isOwner&&<details className={styles.panel}><summary>Importar retorno CNAB 240</summary><p>Retorno de cobrança FEBRABAN, segmentos T/U. Use a referência GROMMA como número do documento no banco. Somente liquidação integral com crédito efetivado e sem diferenças é baixada. Confirme o layout com seu banco antes de usar.</p><form action={reconcileCnab} style={{display:"grid",gap:10}}><input type="hidden" name="tenantCode" value={tenantCode}/><label>Conta bancária<select name="accountId" className="select" required defaultValue=""><option value="" disabled>Selecione a conta</option>{workspace.financialBankAccounts.filter(a=>a.active).map(a=><option key={a.id} value={a.id}>{a.name} · {a.bankName}</option>)}</select></label><label>Arquivo de retorno<input type="file" name="cnab" accept=".ret,.txt,.cnab,.240,.rem" required/></label><label><input type="checkbox" name="confirm" value="1" required/> Confirmo que o arquivo é retorno oficial do banco e autorizo as baixas compatíveis.</label><button className="btn">Conciliar retorno CNAB</button></form></details>}
+      {param("ok")==="cnab"&&<p role="status">Recebidos: {param("baixados")} · Divergências: {param("pendentes")} · Duplicados: {param("duplicados")} · Ocorrências não baixadas: {param("ignorados")}</p>}
+      {param("erro")==="cnab"&&<p role="alert">Retorno não conciliado. Verifique o layout, conta, CNPJ e registros do banco.</p>}
+      {!payable&&<p className={styles.warning}>Borderô interno: utilize a referência GROMMA no registro do título junto ao banco. Não é remessa CNAB.</p>}
       {isOwner&&<div className={styles.actions}>
         <Link className={styles.pay} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-despesa"}><Plus size={15}/> Adicionar conta a pagar</Link>
         <Link className={styles.receive} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-receita"}><Plus size={15}/> Adicionar conta a receber</Link>
@@ -125,7 +130,7 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
         <thead><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th>Filial</th><th>Valor</th>{tab==="taxas"&&<th>Taxa</th>}<th>Status</th><th>Ações</th></tr></thead>
         <tbody>{visible.map(entry=><tr key={entry.id}>
           <td>{dateText(entry.dueDate??entry.createdAt)}</td>
-          <td><strong>{entry.description}</strong>{entry.subcategory&&<small>{entry.subcategory}</small>}</td>
+          <td><strong>{entry.description}</strong>{!payable&&<small>Referência CNAB: {cnabReference(entry.id)}</small>}{entry.subcategory&&<small>{entry.subcategory}</small>}</td>
           <td>{entry.category}</td><td>{entry.unit?.name??"Geral"}</td><td>{brl(entry.amount)}</td>
           {tab==="taxas"&&<td>{brl(entry.fee)}</td>}
           <td>{entry.status==="PAID"?"Pago":entry.status==="PENDING"?"Pendente":"Cancelado"}</td>
