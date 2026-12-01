@@ -8,6 +8,10 @@ export async function appendClubCharge(tx: Prisma.TransactionClient, shopId: str
     barberShopId: shopId, unitId: customerUnit, type: 'RECEIVABLE', status: 'PENDING', category: 'Clube de assinaturas',
     description: `${plan.name} · ${name}`, amount: plan.monthlyAmount, dueDate,
   } });
+  const verified=workspace.financialBankAccounts.filter(a=>a.active&&a.verifiedAt&&a.verificationReference&&a.unitId===customerUnit&&a.pixType==="CNPJ"&&a.pixKey.replace(/\D/g,"")===a.ownerCnpj.replace(/\D/g,"")&&/^\d{14}$/.test(a.ownerCnpj.replace(/\D/g,"")));
+  const configured=customerUnit?workspace.unitPolicies[customerUnit]?.verifiedBankAccountId:"";
+  const account=configured?verified.find(a=>a.id===configured):verified.length===1?verified[0]:undefined;
+  if(account)workspace.financialEntryMetadata[entry.id]={bankAccountId:account.id,paymentMethod:"PIX"};
   workspace.clubCharges.push({ entryId: entry.id, memberId: member.id, customerId: member.customerId,
     planId: plan.id, planName: plan.name, startedAt: member.startedAt,
     periodStart: dueDate.toISOString(), periodEnd: periodEnd.toISOString() });

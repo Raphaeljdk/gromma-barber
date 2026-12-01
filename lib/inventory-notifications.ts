@@ -50,7 +50,7 @@ export async function loadInventoryNotifications(
   const actions = [
     "STOCK_PURCHASE_REQUESTED", "STOCK_PURCHASE_READ",
     "STOCK_PURCHASE_APPROVED", "STOCK_PURCHASE_REJECTED",
-    "STOCK_COUNT_RECORDED", "STOCK_NOTIFICATION_READ", "ACCOUNTANT_REQUESTED", "ACCOUNTANT_REQUEST_RESOLVED",
+    "STOCK_COUNT_RECORDED", "STOCK_NOTIFICATION_READ", "ACCOUNTANT_REQUESTED", "ACCOUNTANT_REQUEST_RESOLVED", "CLUB_CUSTOMER_PAYMENT_REPORTED",
   ];
   const [logs, products] = await Promise.all([
     prisma.adminAuditLog.findMany({
@@ -85,6 +85,9 @@ export async function loadInventoryNotifications(
     const productName = text(d.productName, "Produto");
     const unitName = text(d.unitName, "Unidade");
     const sku = typeof d.sku === "string" ? d.sku : null;
+    if (log.action === "CLUB_CUSTOMER_PAYMENT_REPORTED") {
+      notices.push({id:log.id,kind:"contabilidade",title:"Pagamento de assinatura informado",description:text(d.customerName,"Cliente")+" · Conferir o crédito antes de dar baixa.",occurredAt:log.createdAt.toISOString(),href:base+"/financeiro-gromma-nf#assinaturas-fiscais",read:seen.has(log.id),productName:text(d.customerName,"Cliente"),unitName:"Financeiro",sku:null});
+    }
     if (log.action === "ACCOUNTANT_REQUESTED") {
       notices.push({id:log.id,kind:"contabilidade",title:"Solicitação do contador",description:text(d.message,"Nova solicitação").slice(0,200),occurredAt:log.createdAt.toISOString(),href:base+"/financeiro-portal-contador?portal=solicitacoes",read:seen.has(log.id),productName:text(d.subject,"Solicitação"),unitName:"Contabilidade",sku:null,responsible:log.adminEmail});
     }

@@ -71,6 +71,9 @@ import { ManagementCashClosing } from "@/components/management-cash-closing";
 import { ManagementProductivity } from "@/components/management-productivity";
 import { StockPurchases } from "@/components/stock-purchases";
 import { StockInvoices } from "@/components/stock-invoices";
+import { SubscriptionFiscalCenter } from "@/components/subscription-fiscal-center";
+import { createCustomerPointsLink } from "./loyalty-actions";
+import { tokenHash } from "@/lib/loyalty";
 import { FiscalXmlExports } from "@/components/fiscal-xml-exports";
 import { StockNotifications } from "@/components/stock-notifications";
 import { InventoryNotificationBell } from "@/components/inventory-notification-bell";
@@ -1327,6 +1330,7 @@ export async function TenantERPView({
               <h3>Histórico fiscal</h3>
               <p className="small muted">Consulta de documentos ainda indisponível. Não há conexão com o autorizador configurada nesta tela.</p>
             </div>
+            <SubscriptionFiscalCenter tenantCode={tenantCode} shopId={shop.id} ws={workspace} canAttach={isOwner||viewerRole==="ACCOUNTANT"} query={qs}/>
             <FiscalXmlExports tenantCode={tenantCode} units={shop.units.map(unit=>({id:unit.id,name:unit.name}))} today={todayDate}/>
           </section>
         )}
@@ -1552,6 +1556,7 @@ export async function TenantERPView({
             selects={[{ param: "clientesPlano", value: clientesPlano, label: "Plano", options: [{ value: "com", label: "Com plano" }, { value: "sem", label: "Sem plano" }] }]}
           />
           <div className="erp-customer-directory" role="list" aria-label="Lista de clientes ativos">
+            {isOwner&&valueOf("ok")==="link"&&/^[A-Za-z0-9_-]{42,44}$/.test(valueOf("acesso"))&&workspace.loyaltyAccess.some(a=>a.customerId===valueOf("cliente")&&a.tokenHash===tokenHash(valueOf("acesso"))&&Date.parse(a.expiresAt)>Date.now())&&<div className="notice success"><strong>Link privado do cliente:</strong> <a style={{overflowWrap:"anywhere"}} href={"/meu-clube/"+encodeURIComponent(tenantCode)+"/"+encodeURIComponent(valueOf("acesso"))}>{"https://gromma-barber.vercel.app/meu-clube/"+encodeURIComponent(tenantCode)+"/"+encodeURIComponent(valueOf("acesso"))}</a><p>Compartilhe somente com o titular do cadastro.</p></div>}
             {customers.length ? customers.map(customer => (
               <details className="erp-customer-entry" name="erp-customer-prontuario" role="listitem" key={customer.id}>
                 <summary className="erp-customer-entry-summary">
@@ -1599,6 +1604,7 @@ export async function TenantERPView({
                         })}
                         {!workspace.clubMembers.some(member => member.customerId === customer.id) && <p className="muted">Cliente sem assinatura cadastrada.</p>}
                         <p className="muted">O método de pagamento e o dia fixo de cobrança precisam ser configurados no módulo de assinaturas.</p>
+                        {isOwner&&workspace.clubMembers.some(m=>m.customerId===customer.id)&&<form action={createCustomerPointsLink}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="customerId" value={customer.id}/><input type="hidden" name="returnModule" value="clientes"/><button className="btn secondary">Gerar acesso às faturas do cliente</button><small className="muted"> Link privado de 90 dias; gerar outro invalida o anterior.</small></form>}
                       </section>
                       <section className="erp-profile-panel">
                         <h3>Histórico de visitas</h3>
