@@ -1,3 +1,4 @@
+import { GrommaNFSetup } from "@/components/gromma-nf-setup";
 import { ClubPlansPanel } from "@/components/club-plans-panel";
 import { CommissionSelectionTable } from "@/components/commission-selection-table";
 import {FeaturedProfessionalSwitch} from "@/components/featured-professional-switch";
@@ -183,7 +184,6 @@ const AUDIENCE_LABELS: Record<string, string> = {
 
 const PENDING_MODULE_DESCRIPTIONS: Record<string, string> = {
   performance: "Área reservada à análise de desempenho. Nenhum novo indicador foi ativado nesta tela.",
-  "financeiro-gromma-nf": "Área reservada à emissão e consulta de notas fiscais. Ainda não é possível emitir, transmitir ou consultar notas por esta tela.",
   precificacao: "Área reservada à precificação de produtos e serviços. Esta tela não altera preços cadastrados.",
 };
 
@@ -1294,6 +1294,7 @@ export async function TenantERPView({
           </div>}
         </header>
 
+        {activeModule === "financeiro-gromma-nf" && <GrommaNFSetup units={shop.units.filter(unit=>unit.active).map(unit=>({id:unit.id,name:unit.name,state:unit.state}))} />}
         {PENDING_MODULE_DESCRIPTIONS[activeModule] && (
           <section className="card" aria-label={activeModuleTitle} style={{ maxWidth: 860, padding: "20px 22px" }}>
             <span className="badge">Em desenvolvimento</span>
