@@ -61,6 +61,7 @@ const MODULES = new Set([
   "estoque",
   "estoque-balanco",
   "estoque-compras",
+  "estoque-notas",
   "auditoria-estoque",
   "auditoria-agendamentos",
   "auditoria-fechamento-caixa",
