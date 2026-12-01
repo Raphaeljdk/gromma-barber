@@ -168,7 +168,7 @@ export function ErpSidebar({
     const isLocked = Boolean(item.proOnly && planKey !== "PRO");
     const Icon = MODULE_ICONS[item.route ?? item.id] ?? (hasChildren ? FolderOpen : FileText);
     const labelContent = <>
-      {depth === 0 ? <span className="erp-nav-icon"><Icon size={18} strokeWidth={1.9} /></span> : <span className="erp-nav-depth-mark" aria-hidden="true" />}
+      <span className="erp-nav-icon" aria-hidden="true"><Icon size={16} strokeWidth={1.7} /></span>
       <span className="erp-sidebar-label">{item.label}</span>
     </>;
 
@@ -182,7 +182,7 @@ export function ErpSidebar({
             prefetch={true}
             onMouseEnter={() => router.prefetch(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
             onFocus={() => router.prefetch(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
-            className={["erp-nav-item", activeItem ? "active" : "", isLocked ? "locked" : ""].join(" ")}
+            className={["erp-nav-item", activeItem ? "active" : "", activeInside ? "has-active-child" : "", isLocked ? "locked" : ""].join(" ")}
             onClick={() => setMobileOpen(false)}
             aria-current={activeItem ? "page" : undefined}
             title={collapsed ? item.label : undefined}

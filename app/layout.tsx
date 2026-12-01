@@ -16,6 +16,7 @@ import "./gromma-services-billing-settings.css";
 import "./gromma-profile-country-polish.css";
 import "./gromma-financial-navigation.css";
 import "./gromma-cadastro-filiais.css";
+import "./gromma-sidebar-unified.css";
 import "./gromma-loyalty-neutral.css";
 
 export const metadata = {

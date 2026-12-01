@@ -72,6 +72,7 @@ import { ManagementCashClosing } from "@/components/management-cash-closing";
 import { ManagementProductivity } from "@/components/management-productivity";
 import { StockPurchases } from "@/components/stock-purchases";
 import { StockInvoices } from "@/components/stock-invoices";
+import { clubIntegrationConfig } from "@/lib/club-integration-config";
 import { SubscriptionFiscalCenter } from "@/components/subscription-fiscal-center";
 import { createCustomerPointsLink } from "./loyalty-actions";
 import { tokenHash } from "@/lib/loyalty";
@@ -1318,9 +1319,9 @@ export async function TenantERPView({
           <section className="demo-section gromma-financial-subpage" aria-label="Gromma NF">
             <div className="section-head">
               <div><div className="eyebrow">Financeiro / Fiscal</div><h2>Central de notas fiscais</h2></div>
-              <span className="badge">Aguardando configuração</span>
+              <span className="badge">{clubIntegrationConfig()?.units.some(u=>u.tenant===tenantCode.toUpperCase()&&u.fiscal)?"Integração configurada":"Aguardando configuração"}</span>
             </div>
-            <p className="small muted">Gerencie futuramente os documentos fiscais de cada estabelecimento. A transmissão fiscal ainda não está habilitada.</p>
+            <p className="small muted">Gerencie os documentos fiscais de cada estabelecimento. A automação de assinaturas depende de configuração por filial e de autorizador homologado.</p>
             <div className="card" style={{padding:16,margin:"12px 0"}}>
               <h3>Configuração fiscal</h3>
               <p>Antes de emitir, valide com a contabilidade o CNPJ da filial, inscrições aplicáveis, município, UF, regime tributário, códigos fiscais, certificado digital e credenciamento no ambiente autorizador.</p>
@@ -1328,12 +1329,12 @@ export async function TenantERPView({
             </div>
             <div className="card" style={{padding:16,margin:"12px 0"}}>
               <h3>Emissão e consulta</h3>
-              <p className="small muted">A emissão de NF-e e NFS-e, consulta de situação, cancelamento e download de documentos serão habilitados após integração e homologação.</p>
+              <p className="small muted">A emissão avulsa de NF-e/NFS-e e o cancelamento ainda dependem de integração específica. A emissão de assinaturas tem processamento separado abaixo.</p>
               <button type="button" className="btn secondary" disabled>Emitir nota fiscal</button>
             </div>
             <div className="card" style={{padding:16,margin:"12px 0"}}>
               <h3>Histórico fiscal</h3>
-              <p className="small muted">Consulta de documentos ainda indisponível. Não há conexão com o autorizador configurada nesta tela.</p>
+              <p className="small muted">Consulte os documentos de assinatura vinculados e os XMLs fiscais arquivados nos módulos abaixo.</p>
             </div>
             <SubscriptionFiscalCenter tenantCode={tenantCode} shopId={shop.id} ws={workspace} canAttach={isOwner||viewerRole==="ACCOUNTANT"} query={qs}/>
             <FiscalXmlExports tenantCode={tenantCode} units={shop.units.map(unit=>({id:unit.id,name:unit.name}))} today={todayDate}/>

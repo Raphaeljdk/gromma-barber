@@ -1,0 +1,72 @@
+/* Shared navigation typography — all sectors use one visual scale. */
+html .tenant-erp .erp-sidebar {
+  --nav-font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  font-family:var(--nav-font);
+}
+html .tenant-erp .erp-sidebar .erp-nav {gap:5px;padding:2px 0 10px;}
+html .tenant-erp .erp-sidebar .erp-nav-sector {border:0;padding:0 0 4px;margin:0;}
+html .tenant-erp .erp-sidebar .erp-nav-sector .erp-nav-sector-items {
+  margin:2px 0 0;padding:0;border-left:0;gap:1px;
+}
+html .tenant-erp .erp-sidebar .erp-nav-sector > .erp-nav-sector-watermark,
+html .tenant-erp .erp-sidebar .erp-nav-standalone > .erp-nav-sector-watermark {
+  padding:12px 7px 5px;min-height:30px;gap:8px;opacity:1;
+  border:0!important;background:transparent!important;
+}
+html .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+  font-family:var(--nav-font);font-size:10px!important;font-weight:700!important;
+  letter-spacing:.12em!important;line-height:1.45;color:var(--gx-muted);
+  white-space:normal;overflow:visible;text-overflow:clip;
+}
+html .tenant-erp .erp-sidebar .erp-nav-sector-watermark::after {content:none;}
+html .tenant-erp .erp-sidebar .erp-nav-sector .erp-nav-tree-row,
+html .tenant-erp .erp-sidebar .erp-nav-standalone .erp-nav-tree-row {
+  min-height:34px;gap:1px;
+}
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item,
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-item.is-nested > .erp-nav-tree-row > .erp-nav-item {
+  display:grid;grid-template-columns:17px minmax(0,1fr) auto;align-items:center;
+  gap:9px;min-height:34px!important;padding:6px 7px!important;
+  font-family:var(--nav-font);font-size:12px!important;font-weight:400!important;
+  line-height:1.35!important;letter-spacing:0;text-align:left;border:1px solid transparent;
+  border-radius:6px;box-shadow:none;transform:none;color:var(--gx-ink);
+}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row .erp-sidebar-label {
+  font-family:var(--nav-font);font-size:inherit;font-weight:inherit;
+  line-height:inherit;white-space:normal;overflow-wrap:break-word;text-align:left;
+}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-icon {
+  width:17px;height:17px;display:grid;place-items:center;flex:none;
+  color:var(--gx-secondary,var(--gx-muted));background:transparent!important;border:0;box-shadow:none;
+}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-icon svg {width:15px;height:15px;stroke-width:1.7;}
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item:hover,
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item:focus-visible {
+  background:var(--gx-paper-soft);color:var(--gx-ink);transform:none;
+}
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item.active {
+  background:var(--gx-selection);color:var(--gx-ink);font-weight:600!important;
+}
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item.has-active-child:not(.active) {
+  background:transparent;color:var(--gx-ink);font-weight:600!important;
+}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item:focus-visible,
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-toggle:focus-visible {outline:2px solid var(--gx-accent,#6254d5);outline-offset:-2px;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-children {margin:1px 0 3px 14px;padding-left:5px;border-left:1px solid var(--gx-stroke);gap:1px;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-children .erp-nav-tree-children {margin-left:10px;padding-left:4px;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-toggle {width:23px;min-width:23px;height:34px;min-height:34px;border:0;box-shadow:none;color:var(--gx-muted);background:transparent;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-toggle svg {width:13px;height:13px;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-parent-button {padding-right:22px!important;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-inline-chevron {right:7px;width:13px;height:13px;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-planned {opacity:.7;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-planned-tag,
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-plan-tag {font-size:9px;font-weight:500;letter-spacing:0;}
+html .tenant-erp .erp-sidebar .erp-nav .erp-nav-standalone {margin:0;padding:0;}
+html .tenant-erp .erp-sidebar.is-collapsed .erp-nav-sector-watermark {display:none!important;}
+@media(max-width:850px){
+ html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item,
+ html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-item.is-nested > .erp-nav-tree-row > .erp-nav-item {
+  min-height:44px!important;font-size:13px!important;
+ }
+ html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-toggle {width:40px;min-width:40px;height:44px;min-height:44px;}
+}
