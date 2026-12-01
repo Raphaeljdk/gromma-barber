@@ -14,6 +14,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{tenant:stri
  const entry=await prisma.financialEntry.findFirst({where:{id:entryId,barberShopId:shop.id,type:"RECEIVABLE",status:{in:["PAID","PENDING"]}},select:{id:true}});
  if(!customer||!entry)return denied();
  const doc=await prisma.adminAuditLog.findFirst({where:{barberShopId:shop.id,action:"CLUB_NFSE_ATTACHED",AND:[{details:{path:["entryId"],equals:entryId}},{details:{path:["customerId"],equals:access.customerId}}]},select:{details:true}});
- const d=detailsOf(doc?.details);if(typeof d.pdfBase64!=="string")return denied();
+ const meta=detailsOf(doc?.details);if(typeof meta.payloadId!=="string")return denied();
+ const payload=await prisma.adminAuditLog.findFirst({where:{id:meta.payloadId,barberShopId:shop.id,action:"CLUB_NFSE_PDF",AND:[{details:{path:["entryId"],equals:entryId}},{details:{path:["customerId"],equals:access.customerId}}]},select:{details:true}});
+ const d=detailsOf(payload?.details);if(typeof d.pdfBase64!=="string")return denied();
  return new Response(new Uint8Array(Buffer.from(d.pdfBase64,"base64")),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="nfse-assinatura.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
 }

@@ -42,7 +42,8 @@ export async function attachSubscriptionNfse(form:FormData){
   if(!charge||!entry)throw Error("Fatura inexistente");
   const existing=await tx.adminAuditLog.findFirst({where:{barberShopId:shop.id,action:"CLUB_NFSE_ATTACHED",OR:[{details:{path:["entryId"],equals:entryId}},{details:{path:["hash"],equals:hash}},...(verificationKey?[{details:{path:["verificationKey"],equals:verificationKey}}]:[])]},select:{id:true}});
   if(existing)throw Error("Documento duplicado");
-  await tx.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:actor.email,action:"CLUB_NFSE_ATTACHED",details:{entryId,customerId:charge.customerId,number,verificationKey,hash,pdfBase64:bytes.toString("base64")}}});
+  const payload=await tx.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:actor.email,action:"CLUB_NFSE_PDF",details:{entryId,customerId:charge.customerId,pdfBase64:bytes.toString("base64")}},select:{id:true}});
+  await tx.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:actor.email,action:"CLUB_NFSE_ATTACHED",details:{entryId,customerId:charge.customerId,number,verificationKey,hash,payloadId:payload.id}}});
  },{isolationLevel:"Serializable"});}catch{redirect(path+"?nfseErro=registro");}
  revalidatePath("/erp/"+encodeURIComponent(tenant),"layout");
  redirect(path+"?nfseOk=1#assinaturas-fiscais");
