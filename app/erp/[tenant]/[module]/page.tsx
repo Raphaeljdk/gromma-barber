@@ -45,6 +45,7 @@ const MODULES = new Set([
   "financeiro-formas-comanda",
   "financeiro-formas-despesas",
   "financeiro-contabilidade",
+  "financeiro-gromma-nf",
   "financeiro-cardex",
   "financeiro-relatorio-entrada",
   "financeiro-relatorio-saida",
