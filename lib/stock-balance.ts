@@ -20,3 +20,9 @@ export function stockBalanceMilli(aggregates: readonly StockAggregate[]): number
 export function formatQuantityMilli(milli: number): string {
   return (milli / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
+
+export const STOCK_ADJUSTMENT_REASONS = ["Correção de inventário","Perda / avaria","Consumo interno","Erro de lançamento","Outros"] as const;
+export function calculateStockAdjustment(current:number,counted:number):number|null {
+  const difference=counted-current;
+  return Number.isSafeInteger(current)&&Number.isSafeInteger(counted)&&counted>=0&&counted<=9999999999&&Number.isSafeInteger(difference)&&Math.abs(difference)<=9999999999?difference:null;
+}

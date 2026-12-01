@@ -70,6 +70,7 @@ export async function StockBalance({ shopId, tenantCode, units, canManage, query
         <h2>Balanço de estoque</h2>
         <p className="muted">Compare o estoque registrado com a contagem física da unidade. Cada produto é conferido separadamente.</p>
       </div>
+      {canManage && <Link className="btn secondary" href={"/erp/" + encodeURIComponent(tenantCode) + "/estoque-ajuste"}>Ajuste de estoque</Link>}
       <Link className="btn secondary" href={"/erp/" + encodeURIComponent(tenantCode) + "/estoque-compras"}><ShoppingCart size={16}/> Solicitar compra</Link>
       <Link className="btn secondary" href={"/erp/" + encodeURIComponent(tenantCode) + "/estoque"}>
         <PackageSearch size={16}/> Entrada e saída

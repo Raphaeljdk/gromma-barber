@@ -20,7 +20,7 @@ const EXPECTED = {
     agenda: ["Cadastro de Feriados"],
     clientes: ["Clientes Bloqueados", "Ranking", "Histórico de compras"],
     caixa: ["Comandas", "Histórico de caixas"],
-    estoque: ["Entrada e Saída", "Notas fiscais de entrada", "Balanço", "Solicitar compra"],
+    estoque: ["Entrada e Saída", "Notas fiscais de entrada", "Balanço", "Solicitar compra", "Ajuste de estoque"],
   },
   gestao: {
     auditoria: ["Estoque", "Agendamentos", "Fechamento de caixa", "Produtividade"],
@@ -93,7 +93,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
     "financeiro-criar-despesa", "financeiro-despesas", "financeiro-categorias",
     "financeiro-contas-bancarias", "financeiro-formas-comanda", "financeiro-formas-despesas",
     "financeiro-contabilidade", "financeiro-gromma-nf", "financeiro-cardex", "financeiro-relatorio-entrada", "financeiro-relatorio-saida", "financeiro-portal-contador",
-    "agenda-feriados", "clientes-bloqueados", "clientes-ranking", "clientes-historico-compras", "caixa-historico", "estoque-balanco", "estoque-compras", "estoque-notas", "auditoria-estoque", "auditoria-agendamentos", "auditoria-fechamento-caixa", "auditoria-produtividade", "notificacoes",
+    "agenda-feriados", "clientes-bloqueados", "clientes-ranking", "clientes-historico-compras", "caixa-historico", "estoque-balanco", "estoque-compras", "estoque-notas", "estoque-ajuste", "auditoria-estoque", "auditoria-agendamentos", "auditoria-fechamento-caixa", "auditoria-produtividade", "notificacoes",
   ]);
   const all = [...ERP_NAVIGATION.flatMap(group => flatten(group.items)), ...flatten(ERP_NAVIGATION_EXTRA)];
   const ids = all.map(item => item.id);

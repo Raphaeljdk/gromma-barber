@@ -62,3 +62,25 @@ test("balanço é uma subaba real com rota e campo de contagem física vazio", (
   assert.match(view, /action=\{confirmStockCount\}/);
   assert.match(view, /name="expectedMilli"/);
 });
+
+test("ajuste calcula diferença assinada, aceita zero físico e rejeita extrapolação decimal",()=>{
+ const {calculateStockAdjustment}=moduleObject.exports;
+ assert.equal(calculateStockAdjustment(20000,18000),-2000);
+ assert.equal(calculateStockAdjustment(10000,13000),3000);
+ assert.equal(calculateStockAdjustment(20000,0),-20000);
+ assert.equal(calculateStockAdjustment(20000,20000),0);
+ assert.equal(calculateStockAdjustment(20000,-1),null);
+ assert.equal(calculateStockAdjustment(-9999999999,9999999999),null);
+});
+test("ajuste possui rota e transação auditada, grade principal sem edição inline",()=>{
+ const action=fs.readFileSync(path.join(root,"app/erp/[tenant]/stock-adjustment-actions.ts"),"utf8");
+ const page=fs.readFileSync(path.join(root,"app/erp/[tenant]/page.tsx"),"utf8");
+ const view=page.split("id=\"estoque\"")[1]?.split("activeModule === \"comissoes\"")[0]??"";
+ assert.match(action,/current!==expected/);
+ assert.match(action,/type:"ADJUSTMENT"/);
+ assert.match(action,/STOCK_ADJUSTMENT_APPLIED/);
+ assert.match(action,/isolationLevel:"Serializable"/);
+ assert.match(page,/activeModule === "estoque-ajuste"/);
+ assert.match(view,/Último ajuste/);
+ assert.doesNotMatch(view,/action=\{assignProductCategory\}|action=\{assignProductEntryFormat\}/);
+});

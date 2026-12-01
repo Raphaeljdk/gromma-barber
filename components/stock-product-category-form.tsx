@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { PRODUCT_COMMISSION_CATEGORIES, PRODUCT_ENTRY_FORMATS, entryFormatName } from "@/lib/product-commission-rules";
 import { createProduct } from "@/app/erp/[tenant]/actions";
-import { assignProductEntryFormat } from "@/app/erp/[tenant]/product-category-actions";
+import { assignProductCategory, assignProductEntryFormat } from "@/app/erp/[tenant]/product-category-actions";
 
 type Product = { id: string; name: string; sku: string | null; category: string; entryFormat: string };
 const NEW_PRODUCT = "__new__";
@@ -20,8 +20,8 @@ export function StockProductCategoryForm({ tenantCode, products }: {
   const selected = available.find(product => product.id === selection);
   const path = "/erp/" + encodeURIComponent(tenantCode) + "/estoque";
   return <div className="erp-quick-form">
-    <div className="grid grid-2">
-    <label><span className="label">Categoria comercial</span>
+    <div className="grid grid-3">
+    <label><span className="label">Categoria</span>
       <select className="select" value={category} onChange={event => {
         setCategory(event.target.value);
         setSelection("");
@@ -29,6 +29,13 @@ export function StockProductCategoryForm({ tenantCode, products }: {
       }}>
         <option value="" disabled>Selecione a categoria</option>
         {PRODUCT_COMMISSION_CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+    </label>
+    <label><span className="label">Item da categoria</span>
+      <select className="select" disabled={!category} value={selection} onChange={event => { const id=event.target.value; setSelection(id); setEntryFormat(available.find(product=>product.id===id)?.entryFormat??""); }}>
+        <option value="" disabled>Selecione o item da categoria</option>
+        {available.map(product=><option key={product.id} value={product.id}>{product.name}{product.sku?" — "+product.sku:""}</option>)}
+        <option value={NEW_PRODUCT}>+ Cadastrar novo produto</option>
       </select>
     </label>
     <label><span className="label">Formato de entrada</span>
@@ -39,13 +46,6 @@ export function StockProductCategoryForm({ tenantCode, products }: {
     </label>
     </div>
     {category && <>
-      <label><span className="label">Produto</span>
-        <select className="select" value={selection} onChange={event => { const id = event.target.value; setSelection(id); setEntryFormat(available.find(product => product.id === id)?.entryFormat ?? entryFormat); }}>
-          <option value="" disabled>Selecione um produto cadastrado</option>
-          {available.map(product => <option key={product.id} value={product.id}>{product.name}{product.sku ? " — " + product.sku : ""}</option>)}
-          <option value={NEW_PRODUCT}>+ Cadastrar novo produto</option>
-        </select>
-      </label>
       <p className="muted small">{available.length ? available.length + " produto(s) cadastrado(s) nesta categoria." : "Nenhum produto cadastrado nesta categoria."} <Link href={path + "?estoqueCategoria=" + encodeURIComponent(category) + "#estoque"}>Ver catálogo da categoria</Link></p>
       {selected && <div className="notice">
         <strong>{selected.name}</strong>{selected.sku && <span> · SKU: {selected.sku}</span>}
@@ -74,5 +74,13 @@ export function StockProductCategoryForm({ tenantCode, products }: {
         <button className="btn" type="submit" disabled={!entryFormat}>Salvar produto</button>
       </form>}
     </>}
+    <details className="erp-quick-create"><summary>Classificar produto existente <small>Cadastro de produtos</small></summary>
+      <form action={assignProductCategory} className="erp-quick-form">
+        <input type="hidden" name="tenantCode" value={tenantCode}/>
+        <label><span className="label">Produto</span><select name="productId" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} {p.sku??""}</option>)}</select></label>
+        <label><span className="label">Categoria</span><select name="productCategory" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{PRODUCT_COMMISSION_CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+        <button className="btn secondary" type="submit">Salvar categoria no cadastro</button>
+      </form>
+    </details>
   </div>;
 }

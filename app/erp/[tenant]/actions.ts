@@ -1079,7 +1079,8 @@ export async function createStockMovement(formData: FormData) {
   const productId = text(formData, "productId", 80);
   const unitId = text(formData, "unitId", 80);
   const rawType = text(formData, "type", 20);
-  const type = rawType === "OUT" ? "OUT" : rawType === "ADJUSTMENT" ? "ADJUSTMENT" : "IN";
+  if (rawType === "ADJUSTMENT") redirect(`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`);
+  const type = rawType === "OUT" ? "OUT" : "IN";
   const quantity = decimal(formData, "quantity");
   const reason = text(formData, "reason", 180) || "Movimentação manual";
 
