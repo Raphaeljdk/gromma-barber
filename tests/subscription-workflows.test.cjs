@@ -151,7 +151,10 @@ test('plan change report preserves each event and includes subscribers without c
 });
 test('recurrence links the next cycle once and preserves the earlier payment',async()=>{
  const e=environment();await operations.registerClubMember(e.tx,'shop1','c1','p1','s1',true,'STAFF');
- const w=e.workspace();const old=new Date(Date.now()-86400000).toISOString();w.clubMembers[0].nextBillingAt=old;e.state.shop.enabledFeatures.operations=w;
+ const w=e.workspace();const old=new Date(Date.now()-86400000).toISOString();
+ // Keep the simulated overdue date aligned with its monthly billing day, including month boundaries.
+ w.clubMembers[0].billingDay=load('lib/club-billing-date.ts').billingDayFromDate(new Date(old));
+ w.clubMembers[0].nextBillingAt=old;e.state.shop.enabledFeatures.operations=w;
  e.state.entries[0].status='PAID';
  await redirected(e.actions.processClubBilling,form({}));
  assert.equal(e.workspace().clubCharges.length,2);assert.equal(new Date(e.workspace().clubCharges[1].periodStart).getTime(),new Date(old).getTime());assert.equal(e.state.entries[0].status,'PAID');
