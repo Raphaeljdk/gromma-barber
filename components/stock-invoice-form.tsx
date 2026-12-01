@@ -68,7 +68,7 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
       <label><span className="label">Fornecedor</span><input className="input" name="supplier" required maxLength={160} value={header.supplier} onChange={e => setField("supplier", e.target.value)} /></label>
       <label><span className="label">CNPJ do fornecedor</span><input className="input" name="supplierCnpj" required inputMode="numeric" pattern="[0-9]{14}" maxLength={14} value={header.supplierCnpj} onChange={e => {
         const value = onlyDigits(e.target.value);
-        setHeader(old => ({ ...old, supplierCnpj: value, supplier: suppliers[value] ?? (old.supplierCnpj === value ? old.supplier : "") }));
+        setHeader(old => ({ ...old, supplierCnpj: value, supplier: suppliers[value] ?? old.supplier }));
       }} /></label>
     </div>
     <div className="grid grid-3">
