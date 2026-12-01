@@ -50,7 +50,7 @@ export async function StockPurchases({ shopId, tenantCode, units, canManage, que
   return <section className="demo-section" id="estoque-compras">
     <div className="section-head"><div><div className="eyebrow">Estoque / Balanço</div><h2>Solicitação de compra</h2>
       <p className="muted">Informe a quantidade a comprar. A solicitação será enviada à central de notificações do proprietário e não movimentará o estoque.</p></div>
-      <Link className="btn secondary" href={base + "/estoque-balanco"}>Voltar ao balanço</Link></div>
+      <Link className="btn secondary" href={base + "/estoque-balanco"}>Voltar ao balanço</Link>{canManage&&<Link className="btn secondary" href={base+"/estoque-ajuste"}>Ajuste de estoque</Link>}</div>
     {result === "enviado" && <p className="notice success" role="status">Solicitação registrada e enviada à central de notificações do proprietário.</p>}
     {result === "invalido" && <p className="notice error-notice" role="alert">Selecione uma unidade e informe uma quantidade de compra válida.</p>}
     {result === "erro" && <p className="notice error-notice" role="alert">Não foi possível enviar a solicitação.</p>}

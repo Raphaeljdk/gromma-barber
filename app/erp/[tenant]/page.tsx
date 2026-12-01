@@ -85,7 +85,7 @@ import { hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PE
 import { calculateCommission } from "@/lib/commission-calculation";
 import { subscriptionSalesEnabled } from "@/lib/professional-profile";
 import { createProfessional } from "./professional-actions";
-import { assignProductCategory, assignProductEntryFormat } from "./product-category-actions";
+import { StockAdjustments } from "@/components/stock-adjustments";
 import { PRODUCT_COMMISSION_CATEGORIES,categoryName,PRODUCT_ENTRY_FORMATS,entryFormatName } from "@/lib/product-commission-rules";
 import { StockProductCategoryForm } from "@/components/stock-product-category-form";
 import { calculateSubscriptionPot } from "@/lib/subscription-commission-pool";
@@ -242,6 +242,7 @@ const MODULE_TITLES: Record<string, string> = {
   estoque: "Estoque",
   "estoque-balanco": "Balanço de estoque",
   "estoque-compras": "Solicitação de compra",
+  "estoque-ajuste": "Ajuste de estoque",
   "estoque-notas": "Notas fiscais de entrada",
   "auditoria-estoque": "Auditoria de estoque",
   "auditoria-agendamentos": "Auditoria de agendamentos",
@@ -1128,6 +1129,8 @@ export async function TenantERPView({
     const delta = row.type === "OUT" ? -quantity : quantity;
     stockByProduct.set(row.productId, (stockByProduct.get(row.productId) ?? 0) + delta);
   });
+  const adjustedProducts = activeModule === "estoque" && products.length ? await prisma.stockMovement.groupBy({by:["productId"],where:{barberShopId:shop.id,type:"ADJUSTMENT",productId:{in:products.map(p=>p.id)}},_count:{_all:true},_max:{createdAt:true}}) : [];
+  const lastAdjustment = new Map(adjustedProducts.map(a=>[a.productId,a._max.createdAt]));
   const productStockRows = products.map((product) => ({
     ...product,
     currentStock: stockByProduct.get(product.id) ?? 0,
@@ -2136,6 +2139,7 @@ export async function TenantERPView({
 
         {activeModule === "notificacoes" && <StockNotifications tenantCode={tenantCode} isOwner={isOwner} query={qs} notices={inventoryNotices} />}
         {activeModule === "estoque-notas" && <StockInvoices shopId={shop.id} tenantCode={tenantCode} canManage={canManage} result={valueOf("resultado")} />}
+        {activeModule === "estoque-ajuste" && <StockAdjustments shopId={shop.id} tenantCode={tenantCode} units={shop.units.filter(u=>u.active).map(u=>({id:u.id,name:u.name}))} canManage={canManage} query={qs} categories={workspace.productCategoryAssignments} formats={workspace.productEntryFormats} />}
         {activeModule === "estoque-compras" && <StockPurchases shopId={shop.id} tenantCode={tenantCode}
           units={shop.units.filter(unit => unit.active).map(unit => ({ id: unit.id, name: unit.name }))}
           canManage={canManage} query={qs} />}
@@ -2145,11 +2149,11 @@ export async function TenantERPView({
 
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
         <section id="estoque" className="demo-section" hidden={Boolean(moduleId && moduleId !== "estoque")}>
-          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link></div>
+          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`}>Ajuste de estoque →</Link>}</div>
           {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
           {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
-          {actionOk==="categoria"&&<p className="notice">Categoria comercial salva.</p>}
+          {actionOk==="categoria"&&<p className="notice">Categoria salva.</p>}
           {actionOk==="formato"&&<p className="notice">Formato de entrada salvo.</p>}
           {actionError==="formato"&&<p role="alert" className="notice error-notice">Confira o formato de entrada selecionado.</p>}
           {actionError==="categoria"&&<p role="alert" className="notice error-notice">Confira a categoria selecionada.</p>}
@@ -2182,45 +2186,28 @@ export async function TenantERPView({
             pageParam="estoquePage"
             hash="estoque"
             search={{ param: "estoqueQ", value: estoqueQ, placeholder: "Buscar produto, SKU ou código" }}
-            selects={[{ param: "estoqueCategoria", value: estoqueCategoria, label: "Categoria comercial", options: PRODUCT_COMMISSION_CATEGORIES.map(category => ({ value: category.id, label: category.label })) }, { param: "estoqueFormato", value: estoqueFormato, label: "Formato de entrada", options: PRODUCT_ENTRY_FORMATS.map(item => ({ value: item.id, label: item.label })) }]}
+            selects={[{ param: "estoqueCategoria", value: estoqueCategoria, label: "Categoria", options: PRODUCT_COMMISSION_CATEGORIES.map(category => ({ value: category.id, label: category.label })) }, { param: "estoqueFormato", value: estoqueFormato, label: "Formato de entrada", options: PRODUCT_ENTRY_FORMATS.map(item => ({ value: item.id, label: item.label })) }]}
             autoSubmit
           />
           <div className="table-wrap"><table>
-            <thead><tr><th>SKU</th><th>Produto</th><th>Categoria</th><th>Formato de entrada</th><th>Custo</th><th>Venda</th><th>Atual</th><th>Mínimo</th><th>Situação</th></tr></thead>
+            <thead><tr><th>SKU</th><th>Produto</th><th>Categoria</th><th>Formato de entrada</th><th>Custo</th><th>Venda</th><th>Atual</th><th>Mínimo</th><th>Situação</th><th>Último ajuste</th></tr></thead>
             <tbody>{productStockRows.length ? productStockRows.map((product) => {
               const low = product.currentStock <= Number(product.stockMin);
               return (
                 <tr key={product.id}>
                   <td><strong>{product.sku ?? "—"}</strong><div className="small muted">{product.barcode ?? "Sem código de barras"}</div></td>
                   <td><strong>{product.name}</strong></td>
-                  <td>{isOwner?<form action={assignProductCategory}
-                    style={{display:"flex",gap:6,alignItems:"center"}}>
-                    <input type="hidden" name="tenantCode" value={tenantCode}/>
-                    <input type="hidden" name="productId" value={product.id}/>
-                    <select name="productCategory" className="select" style={{minWidth:120}}
-                      defaultValue={workspace.productCategoryAssignments[product.id]??""} required>
-                      <option value="" disabled>Classificar</option>
-                      {PRODUCT_COMMISSION_CATEGORIES.map(category=><option key={category.id} value={category.id}>{category.label}</option>)}
-                    </select>
-                    <button className="btn secondary" type="submit">Salvar</button>
-                  </form>:categoryName(workspace.productCategoryAssignments[product.id])}</td>
-                  <td>{isOwner?<form action={assignProductEntryFormat} style={{display:"flex",gap:6,alignItems:"center"}}>
-                    <input type="hidden" name="tenantCode" value={tenantCode}/>
-                    <input type="hidden" name="productId" value={product.id}/>
-                    <select name="entryFormat" className="select" aria-label="Formato de entrada" defaultValue={workspace.productEntryFormats[product.id]??""} required>
-                      <option value="" disabled>Classificar</option>
-                      {PRODUCT_ENTRY_FORMATS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-                    </select>
-                    <button className="btn secondary" type="submit">Salvar</button>
-                  </form>:entryFormatName(workspace.productEntryFormats[product.id])}</td>
+                  <td>{categoryName(workspace.productCategoryAssignments[product.id])}</td>
+                  <td>{entryFormatName(workspace.productEntryFormats[product.id])}</td>
                   <td>{brl(Number(product.costPrice))}</td>
                   <td>{brl(Number(product.salePrice))}</td>
                   <td><strong>{product.currentStock.toFixed(3).replace(/\.000$/, "")}</strong></td>
                   <td>{Number(product.stockMin)}</td>
                   <td><span className={`badge ${low ? "rejected" : "approved"}`}>{low ? "Repor" : "Regular"}</span></td>
+                  <td>{lastAdjustment.get(product.id)?<><strong>Ajustado</strong><div className="small muted">{lastAdjustment.get(product.id)?.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</div>{canManage&&<Link href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste?product=${encodeURIComponent(product.id)}`}>Ver histórico</Link>}</>:"—"}</td>
                 </tr>
               );
-            }) : <tr><td colSpan={9} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={10} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/estoque`} searchParams={qs} param="estoquePage" page={estoquePage} total={productsTotal} pageSize={pageSize} hash="estoque" label="produtos" />
         </section>

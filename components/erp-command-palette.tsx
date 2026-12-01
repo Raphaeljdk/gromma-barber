@@ -51,6 +51,7 @@ const MODULES = [
   { id: "estoque", label: "Estoque", group: "Operacional", icon: PackageSearch },
   { id: "estoque-balanco", label: "Balanço de estoque", group: "Operacional", icon: PackageSearch },
   { id: "estoque-compras", label: "Solicitação de compra", group: "Operacional", icon: PackageSearch, adminOnly: true },
+  { id: "estoque-ajuste", label: "Ajuste de estoque", group: "Operacional", icon: PackageSearch, adminOnly: true },
   { id: "estoque-notas", label: "Notas fiscais de entrada", group: "Operacional", icon: PackageSearch, adminOnly: true },
   { id: "totem", label: "Totem / Check-in", group: "Operacional", icon: Store, proOnly: true },
   { id: "assinaturas-trocas", label: "Troca de assinatura", group: "Gestão", icon: BadgeDollarSign },

@@ -40,7 +40,7 @@ export async function StockAudit({ shopId, tenantCode, query, canManage }: Props
   } : undefined;
   const where: Prisma.AdminAuditLogWhereInput = {
     barberShopId: shopId,
-    action: { in: ["STOCK_COUNT_RECORDED", "STOCK_COUNT_CONFIRMED"] },
+    action: { in: ["STOCK_COUNT_RECORDED", "STOCK_COUNT_CONFIRMED", "STOCK_ADJUSTMENT_APPLIED"] },
     ...(createdAt ? { createdAt } : {}),
   };
   const [records, total] = await Promise.all([
@@ -97,7 +97,7 @@ export async function StockAudit({ shopId, tenantCode, query, canManage }: Props
 
   return <section className="demo-section" id="auditoria-estoque">
     <div className="section-head">
-      <div><div className="eyebrow">Gestão / Auditoria / Estoque</div><h2>Conferências e divergências</h2>
+      <div><div className="eyebrow">Gestão / Auditoria / Estoque</div><h2>Conferências, divergências e ajustes</h2>
         <p className="muted">Contagens registradas sem alterar automaticamente o estoque. Conferências antigas que geraram ajuste permanecem identificadas.</p></div>
       <Link className="btn secondary" href={"/erp/" + encodeURIComponent(tenantCode) + "/estoque-balanco"}>Voltar ao balanço</Link>
     </div>
@@ -123,7 +123,7 @@ export async function StockAudit({ shopId, tenantCode, query, canManage }: Props
             <td><strong>{quantity(d.currentMilli ?? d.expectedMilli)}</strong></td>
             <td>{quantity(d.countedMilli)}</td>
             <td><strong>{difference > 0 ? "+" : difference < 0 ? "−" : ""}{quantity(Math.abs(difference))}</strong>
-              <div className="small muted">{record.action === "STOCK_COUNT_CONFIRMED" ? "Ajuste aplicado (registro antigo)" : "Somente conferência"}</div></td>
+              <div className="small muted">{record.action === "STOCK_ADJUSTMENT_APPLIED" ? "Ajuste aplicado · "+String(d.reason??"")+" · "+String(d.note??"") : record.action === "STOCK_COUNT_CONFIRMED" ? "Ajuste aplicado (registro antigo)" : "Somente conferência"}</div></td>
             <td>{product && id ? <Link className="btn secondary" href={salesHref(id)}>Ver vendas</Link> : "—"}</td>
           </tr>;
         })}
