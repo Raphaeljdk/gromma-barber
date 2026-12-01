@@ -27,3 +27,18 @@ export function resolveProductCommissionRate(
   const tier=[...rule.tiers].filter(t=>t.min<=categorySales).sort((a,b)=>b.min-a.min)[0];
   return tier?.percent ?? 0;
 }
+
+/** Finalidade de entrada independente das categorias comerciais e comissões. */
+export const PRODUCT_ENTRY_FORMATS = [
+  { id: "RESALE", label: "Revenda" },
+  { id: "CONSUMPTION", label: "Consumo" },
+  { id: "INPUT", label: "Insumo" },
+  { id: "FIXED_ASSET", label: "Ativo imobilizado" },
+] as const;
+export type ProductEntryFormat = typeof PRODUCT_ENTRY_FORMATS[number]["id"];
+export function isProductEntryFormat(value: string): value is ProductEntryFormat {
+  return PRODUCT_ENTRY_FORMATS.some(item => item.id === value);
+}
+export function entryFormatName(value: string | undefined): string {
+  return PRODUCT_ENTRY_FORMATS.find(item => item.id === value)?.label ?? "Não classificado";
+}

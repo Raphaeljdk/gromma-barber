@@ -41,3 +41,16 @@ test("sem regra por categoria, mantém percentual anterior para não zerar comis
   assert.equal(resolveProductCommissionRate(undefined,500,30),30);
   assert.equal(resolveProductCommissionRate(undefined,500,0),0);
 });
+
+test("formatos de entrada são independentes das categorias comerciais", () => {
+  const { PRODUCT_ENTRY_FORMATS, isProductEntryFormat, entryFormatName } = loaded.exports;
+  assert.deepEqual(PRODUCT_ENTRY_FORMATS.map(item => item.label), ["Revenda", "Consumo", "Insumo", "Ativo imobilizado"]);
+  for (const item of PRODUCT_ENTRY_FORMATS) {
+    assert.equal(isProductEntryFormat(item.id), true);
+    assert.equal(isProductCommissionCategory(item.id), false);
+    assert.equal(entryFormatName(item.id), item.label);
+  }
+  assert.equal(isProductEntryFormat(""), false);
+  assert.equal(isProductEntryFormat("DRINKS"), false);
+  assert.equal(entryFormatName(undefined), "Não classificado");
+});
