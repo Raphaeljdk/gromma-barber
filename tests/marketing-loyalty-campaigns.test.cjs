@@ -88,3 +88,16 @@ test("Pontuação por serviço só para assinantes ativos e indicação só para
  assert.equal(loyalty.awardPaidServices(ws,"cmd","customer1",[line]),0);
  assert.equal(loyalty.awardPaidServices(ws,"cmd","c1",[line]),15);
 });
+
+test("Relatório de resgates consulta os dados existentes, sem alterar o saldo",()=>{
+ const nav=read("lib/erp-navigation.ts"),report=read("components/loyalty-redemptions-report.tsx"),page=read("app/erp/[tenant]/page.tsx");
+ assert.match(nav,/label: "Resgate de pontos", route: "assinaturas-resgate-pontos"/);
+ assert.match(page,/activeModule==="assinaturas-resgate-pontos"/);
+ assert.match(report,/Pontos a resgatar/);
+ assert.match(report,/Pontos já resgatados/);
+ assert.match(report,/r.status==="FULFILLED"/);
+ assert.match(report,/active.has\(c.id\)/);
+ assert.doesNotMatch(report,/action=\{(?:appendMovement|requestLoyaltyReward|finishLoyaltyReward)/);
+ assert.match(read("app/erp/[tenant]/loyalty-actions.ts"),/LOYALTY_REWARD_POINTS_UPDATED/);
+ assert.match(read("app/gromma-loyalty-neutral.css"),/border-left:1px solid rgba\(49,139,153,\.16\)/);
+});

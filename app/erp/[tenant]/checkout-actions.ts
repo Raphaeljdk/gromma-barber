@@ -318,7 +318,7 @@ export async function checkoutCommand(form: FormData) {
         return {id:item.id,kind:item.kind,quantity:Number(item.quantity),
           description:item.description,serviceId};
       });
-      const dueEntries=await tx.financialEntry.findMany({where:{barberShopId:shopId,id:{in:workspace.clubCharges.map(ch=>ch.entryId)},status:"PENDING",dueDate:{lte:now}},select:{id:true}});
+      const dueEntries=workspace.clubCharges.length?await tx.financialEntry.findMany({where:{barberShopId:shopId,id:{in:workspace.clubCharges.map(ch=>ch.entryId)},status:"PENDING",dueDate:{lte:now}},select:{id:true}}):[];
       const dueIds=new Set(dueEntries.map(entry=>entry.id));
       const blocked=new Set(workspace.clubCharges.filter(ch=>dueIds.has(ch.entryId)).map(ch=>ch.memberId));
       const originalMembers=workspace.clubMembers;

@@ -3,7 +3,7 @@ import {Copy,Gift,KeyRound,ShieldCheck,Users} from "lucide-react";
 import {prisma} from "@/lib/prisma";
 import {loyaltyBalance,tokenHash} from "@/lib/loyalty";
 import type {ErpWorkspace} from "@/lib/erp-workspace";
-import {saveLoyaltySettings,disableLoyaltyReward,createCustomerPointsLink,finishLoyaltyReward}
+import {saveLoyaltySettings,disableLoyaltyReward,createCustomerPointsLink,finishLoyaltyReward,updateLoyaltyRewardPoints}
   from "@/app/erp/[tenant]/loyalty-actions";
 import {LoyaltyRewardForm} from "@/components/loyalty-reward-form";
 import styles from "./loyalty-points-manager.module.css";
@@ -38,7 +38,7 @@ export async function LoyaltyPointsManager({tenantCode,shopId,ws,isOwner,query}:
     {isOwner&&<form action={saveLoyaltySettings} className={styles.settings}>
       <input type="hidden" name="tenantCode" value={tenantCode}/>
       <label className={styles.switch}><input type="checkbox" name="enabled"
-        defaultChecked={ws.loyaltySettings.enabled}/> Ativar utilização de pontos pelos clientes</label>
+        defaultChecked={ws.loyaltySettings.enabled}/> Ativar programa de pontos para assinantes</label>
       <label>Pontos por indicação convertida em atendimento pago
         <input className="input" name="referralPoints" type="number" min="0" max="100000"
           step="1" defaultValue={ws.loyaltySettings.referralPoints}/>
@@ -53,12 +53,17 @@ export async function LoyaltyPointsManager({tenantCode,shopId,ws,isOwner,query}:
     </div>
     {isOwner&&<section className={styles.panel}>
       <h3><Gift size={16}/> Recompensas personalizadas</h3>
-      <p>Ex.: 80 pontos = Coca-Cola; 300 pontos = corte gratuito. As recompensas são solicitadas pelo cliente e confirmadas pela equipe.</p>
+      <p>Ex.: 80 pontos = Coca-Cola; 300 pontos = corte gratuito. As recompensas são solicitadas pelo cliente e confirmadas pela equipe. Alterar o custo em pontos não muda os resgates já solicitados.</p>
       <LoyaltyRewardForm tenantCode={tenantCode} services={services} products={products}/>
       <div className={styles.list}>
         {ws.loyaltyRewards.map(item=><div className={styles.item} key={item.id}>
           <span><b>{item.name}</b> <small>{item.kind==="SERVICE"?"Serviço":"Produto/Bebida"}</small></span>
-          <strong>{item.points} pontos</strong>
+          {item.active?<form action={updateLoyaltyRewardPoints} className={styles.actions}>
+            <input type="hidden" name="tenantCode" value={tenantCode}/>
+            <input type="hidden" name="rewardId" value={item.id}/>
+            <label>Valor em pontos<input className="input" name="points" type="number" min="1" max="1000000" step="1" required defaultValue={item.points}/></label>
+            <button type="submit" className="btn secondary">Salvar</button>
+          </form>:<strong>{item.points} pontos</strong>}
           <span>{item.active?"Ativa":"Inativa"}</span>
           {item.active&&<form action={disableLoyaltyReward}>
             <input type="hidden" name="tenantCode" value={tenantCode}/>
@@ -126,6 +131,6 @@ export async function LoyaltyPointsManager({tenantCode,shopId,ws,isOwner,query}:
       </div>)}
       {!pending.length&&<p>Não há resgates pendentes de entrega.</p>}</div>
     </section>
-    <p className={styles.note}>Pontos só são creditados após pagamento confirmado. O resgate apenas reserva pontos e aguarda confirmação de entrega. Produtos resgatados são retirados do estoque ao confirmar a entrega; serviços exigem confirmação manual.</p>
+    <p className={styles.note}>Pontos por serviço são creditados aos assinantes ativos, sem cobrança vencida, após o fechamento da comanda. Indicações pontuam para o assinante indicador. O resgate apenas reserva pontos e aguarda confirmação de entrega. Produtos resgatados são retirados do estoque ao confirmar a entrega; serviços exigem confirmação manual.</p>
   </section>;
 }

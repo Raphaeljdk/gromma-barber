@@ -10,7 +10,7 @@
   --gold-2: #99d8d6;
   --success: #52c785;
   --danger: #ef6b6b;
-  --warning: #bbbdc0;
+  --warning: #f0b85d;
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); }

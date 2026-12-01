@@ -68,6 +68,20 @@ export async function createLoyaltyReward(form:FormData){
   }catch{redirect(url(ctx.tenant)+"?erro=recompensa");}
   redirect(url(ctx.tenant)+"?ok=recompensa");
 }
+export async function updateLoyaltyRewardPoints(form:FormData){
+  const ctx=await owner(form),id=value(form,"rewardId",100),raw=value(form,"points",8),points=Number(raw);
+  if(!id||!raw||!Number.isSafeInteger(points)||points<1||points>1000000)redirect(url(ctx.tenant)+"?erro=recompensa");
+  try{
+    const details:{rewardId:string;previousPoints?:number;points:number}={rewardId:id,points};
+    await update(ctx,"LOYALTY_REWARD_POINTS_UPDATED",details,ws=>{
+      const reward=ws.loyaltyRewards.find(item=>item.id===id&&item.active);
+      if(!reward)throw Error("Recompensa indisponível");
+      details.previousPoints=reward.points;
+      reward.points=points;
+    });
+  }catch{redirect(url(ctx.tenant)+"?erro=recompensa");}
+  redirect(url(ctx.tenant)+"?ok=recompensa");
+}
 export async function disableLoyaltyReward(form:FormData){
   const ctx=await owner(form),id=value(form,"rewardId",100);
   try{
