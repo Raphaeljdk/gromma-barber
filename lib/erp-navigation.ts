@@ -163,7 +163,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
           { id:"financeiro-relatorio-saida",label:"Relatório de saída",route:"financeiro-relatorio-saida" },
           { id:"financeiro-portal-contador",label:"Portal do contador",route:"financeiro-portal-contador" },
         ] },
-      { id: "gromma-nf", label: "Gromma NF" },
+      { id: "gromma-nf", label: "Gromma NF", route: "financeiro-gromma-nf" },
     ],
   },
   {
