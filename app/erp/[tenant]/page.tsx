@@ -183,7 +183,6 @@ const AUDIENCE_LABELS: Record<string, string> = {
 
 const PENDING_MODULE_DESCRIPTIONS: Record<string, string> = {
   performance: "Área reservada à análise de desempenho. Nenhum novo indicador foi ativado nesta tela.",
-  "financeiro-gromma-nf": "Área reservada à emissão e consulta de notas fiscais. Ainda não é possível emitir, transmitir ou consultar notas por esta tela.",
   precificacao: "Área reservada à precificação de produtos e serviços. Esta tela não altera preços cadastrados.",
 };
 
@@ -1293,6 +1292,30 @@ export async function TenantERPView({
             <span className="badge">Plano {plan.name}</span>
           </div>}
         </header>
+
+        {activeModule === "financeiro-gromma-nf" && (
+          <section className="demo-section gromma-financial-subpage" aria-label="Gromma NF">
+            <div className="section-head">
+              <div><div className="eyebrow">Financeiro / Fiscal</div><h2>Central de notas fiscais</h2></div>
+              <span className="badge">Aguardando configuração</span>
+            </div>
+            <p className="small muted">Gerencie futuramente os documentos fiscais de cada estabelecimento. A transmissão fiscal ainda não está habilitada.</p>
+            <div className="card" style={{padding:16,margin:"12px 0"}}>
+              <h3>Configuração fiscal</h3>
+              <p>Antes de emitir, valide com a contabilidade o CNPJ da filial, inscrições aplicáveis, município, UF, regime tributário, códigos fiscais, certificado digital e credenciamento no ambiente autorizador.</p>
+              <p className="small muted">NF-e de produtos: SEFAZ autorizadora. NFS-e de serviços: autorizador municipal ou padrão nacional aplicável.</p>
+            </div>
+            <div className="card" style={{padding:16,margin:"12px 0"}}>
+              <h3>Emissão e consulta</h3>
+              <p className="small muted">A emissão de NF-e e NFS-e, consulta de situação, cancelamento e download de documentos serão habilitados após integração e homologação.</p>
+              <button type="button" className="btn secondary" disabled>Emitir nota fiscal</button>
+            </div>
+            <div className="card" style={{padding:16,margin:"12px 0"}}>
+              <h3>Histórico fiscal</h3>
+              <p className="small muted">Consulta de documentos ainda indisponível. Não há conexão com o autorizador configurada nesta tela.</p>
+            </div>
+          </section>
+        )}
 
         {PENDING_MODULE_DESCRIPTIONS[activeModule] && (
           <section className="card" aria-label={activeModuleTitle} style={{ maxWidth: 860, padding: "20px 22px" }}>

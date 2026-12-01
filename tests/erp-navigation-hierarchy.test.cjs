@@ -92,7 +92,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
     "financeiro-contas-pagar", "financeiro-contas-receber", "financeiro-criar-receita",
     "financeiro-criar-despesa", "financeiro-despesas", "financeiro-categorias",
     "financeiro-contas-bancarias", "financeiro-formas-comanda", "financeiro-formas-despesas",
-    "financeiro-contabilidade", "financeiro-cardex", "financeiro-relatorio-entrada", "financeiro-relatorio-saida", "financeiro-portal-contador",
+    "financeiro-contabilidade", "financeiro-gromma-nf", "financeiro-cardex", "financeiro-relatorio-entrada", "financeiro-relatorio-saida", "financeiro-portal-contador",
     "agenda-feriados", "clientes-bloqueados", "clientes-ranking", "clientes-historico-compras", "caixa-historico", "estoque-balanco", "estoque-compras", "auditoria-estoque", "auditoria-agendamentos", "auditoria-fechamento-caixa", "auditoria-produtividade", "notificacoes",
   ]);
   const all = [...ERP_NAVIGATION.flatMap(group => flatten(group.items)), ...flatten(ERP_NAVIGATION_EXTRA)];
@@ -108,7 +108,12 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
   assert.deepEqual(finance.items.map(item => item.label), [
     "Contas a pagar", "Contas a receber", "Despesas", "Cadastros", "Contabilidade", "Gromma NF",
   ]);
-  assert.equal(finance.items.at(-1).route, undefined, "NF sem página fictícia");
+  assert.equal(finance.items.at(-1).route, "financeiro-gromma-nf", "NF opens the real fiscal center");
+  const modulePage = fs.readFileSync(path.join(root, "app/erp/[tenant]/[module]/page.tsx"), "utf8");
+  const tenantPage = fs.readFileSync(path.join(root, "app/erp/[tenant]/page.tsx"), "utf8");
+  assert.match(modulePage, /"financeiro-gromma-nf"/);
+  assert.match(tenantPage, /activeModule === "financeiro-gromma-nf"/);
+  assert.match(tenantPage, /disabled>Emitir nota fiscal/);
   assert.equal(ERP_NAVIGATION.at(-2).id, "precificacao", "Precificação avulsa antes de Totem");
   assert.ok(!gestao.items.some(item => item.id === "notificacoes"), "Sem Notificações duplicadas na barra lateral");
   assert.ok(gestao.items.some(item => item.id === "extra-alertas"), "Alertas fica na Gestão");
