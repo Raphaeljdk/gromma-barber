@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {FinanceReportLinks} from "./finance-report-links";
 import {CheckCircle2, Plus} from "lucide-react";
 import {prisma} from "@/lib/prisma";
 import {markFinancialPaid} from "@/app/erp/[tenant]/actions";
@@ -92,6 +93,8 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
     </form>
     <section className={styles.panel}>
       <h3>Totalizadores</h3>
+      {!invalid&&<FinanceReportLinks tenantCode={tenantCode} view={payable?"contas-pagar":"contas-receber"} from={first} to={last} filters={{filial,taxas:tab==="taxas"?"1":"0"}}/>}
+      {!payable&&<p className={styles.warning}>O relatório de recebíveis é um borderô interno, não arquivo de remessa CNAB.</p>}
       {isOwner&&<div className={styles.actions}>
         <Link className={styles.pay} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-despesa"}><Plus size={15}/> Adicionar conta a pagar</Link>
         <Link className={styles.receive} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-receita"}><Plus size={15}/> Adicionar conta a receber</Link>

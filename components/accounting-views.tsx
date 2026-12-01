@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {FinanceReportLinks} from "./finance-report-links";
+import {FiscalAccountingReport} from "./fiscal-accounting-report";
 import {AccountantPortal} from "./accountant-portal";
 import {Calculator,Download,FileCode2,FileSpreadsheet,FileUp,Plus} from "lucide-react";
 import {prisma} from "@/lib/prisma";
@@ -16,8 +18,8 @@ type Props={
 };
 const sections=[
   {id:"financeiro-cardex",name:"Kardex",detail:"Todas as entradas, saídas e saldos de estoque"},
-  {id:"financeiro-relatorio-entrada",name:"Relatório de entrada",detail:"Movimentações que aumentaram o estoque"},
-  {id:"financeiro-relatorio-saida",name:"Relatório de saída",detail:"Movimentações que reduziram o estoque"},
+  {id:"financeiro-relatorio-entrada",name:"Relatório de entrada",detail:"Notas fiscais recebidas de fornecedores"},
+  {id:"financeiro-relatorio-saida",name:"Relatório de saída",detail:"Notas fiscais emitidas pela empresa"},
   {id:"financeiro-portal-contador",name:"Portal do contador",detail:"XMLs de NF-e e documentos para conferência"},
 ] as const;
 const dateLabel=(iso:string)=>new Intl.DateTimeFormat("pt-BR",{
@@ -30,9 +32,9 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
   const today=isoDateToday(),from=accountingDate(p("kInicio"),today.slice(0,8)+"01");
   const to=accountingDate(p("kFim"),today);
   const cat=workspace.stockCategories.includes(p("kCategoria"))?p("kCategoria"):"";
-  const isReport=view==="financeiro-cardex"||view==="financeiro-relatorio-entrada"||view==="financeiro-relatorio-saida";
+  const isReport=view==="financeiro-cardex";
   const invalid=from>to;
-  const result=isReport&&!invalid?await loadKardex({shopId,workspace,from,to,category:cat,view}):null;
+  const result=isReport&&!invalid?await loadKardex({shopId,workspace,from,to,category:cat,view:"financeiro-cardex"}):null;
   const reportQuery=new URLSearchParams({kInicio:from,kFim:to,kCategoria:cat,view});
   const products=isOwner&&view==="financeiro-cardex"?await prisma.product.findMany({
     where:{barberShopId:shopId,active:true},
@@ -52,9 +54,11 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
         <strong>{item.name}</strong><span>{item.detail}</span>
       </Link>)}
     </div>}
+    {(view==="financeiro-relatorio-entrada"||view==="financeiro-relatorio-saida")&&<FiscalAccountingReport tenantCode={tenantCode} shopId={shopId} from={from} to={to} direction={view==="financeiro-relatorio-entrada"?"entrada":"saida"}/>}
     {isReport&&<>
       <div className={styles.exportBar}>
         <span>Exportação das movimentações filtradas</span>
+        <FinanceReportLinks tenantCode={tenantCode} view="cardex" from={from} to={to} filters={{categoria:cat}}/>
         <Link href={"/api/erp/"+encodeURIComponent(tenantCode)+"/accounting/export?"+reportQuery.toString()+"&format=csv"}>
           <FileSpreadsheet size={16}/> Excel (CSV)
         </Link>
@@ -64,9 +68,9 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
       </div>
       {result&&<>
         <div className={styles.metrics}>
-          {view!=="financeiro-relatorio-saida"&&<div className={styles.metric}><span>Total de entrada</span>
+          {<div className={styles.metric}><span>Total de entrada</span>
             <strong>{quantityText(result.incomingMilli)}</strong><small>Unidades movimentadas</small></div>}
-          {view!=="financeiro-relatorio-entrada"&&<div className={styles.metric}><span>Total de saída</span>
+          {<div className={styles.metric}><span>Total de saída</span>
             <strong>{quantityText(result.outgoingMilli)}</strong><small>Unidades movimentadas</small></div>}
           {view==="financeiro-cardex"&&<>
             <div className={styles.metric}><span>Custo estimado das saídas</span>
@@ -130,6 +134,7 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
       </details>}
     </>}
     {view==="financeiro-portal-contador"&&<AccountantPortal tenantCode={tenantCode} shopId={shopId} isOwner={isOwner} canImport={canImport} tab={p("portal")}/>}
+    {view==="financeiro-portal-contador"&&!["documentos","solicitacoes"].includes(p("portal"))&&<><form className={styles.filters} method="get" action={href(tenantCode,view)}><input type="hidden" name="portal" value="relatorios"/><label>De<input className="input" type="date" name="kInicio" defaultValue={from} required/></label><label>Até<input className="input" type="date" name="kFim" defaultValue={to} required/></label><button className="btn">Filtrar período</button></form>{!invalid&&<div className={styles.cards}>{[{id:"cardex",name:"Kardex"},{id:"entrada",name:"Relatório de entrada"},{id:"saida",name:"Relatório de saída"},{id:"despesas",name:"Despesas"},{id:"contas-pagar",name:"Contas a pagar"},{id:"contas-receber",name:"Borderô de recebíveis"}].map(item=><div key={item.id} className={styles.moduleCard}><strong>{item.name}</strong><FinanceReportLinks tenantCode={tenantCode} view={item.id} from={from} to={to}/>{(item.id==="entrada"||item.id==="saida")&&<a className="btn secondary" href={base+"financeiro-gromma-nf/exportar?"+new URLSearchParams({tipo:item.id,de:from,ate:to})}>XMLs fiscais (ZIP)</a>}</div>)}</div>}</>}
     {view==="financeiro-portal-contador"&&!["documentos","solicitacoes"].includes(p("portal"))&&<>
       <div className={styles.moduleCard}><h3>Importar XML de NF-e</h3>
         <p>Envie o XML original da nota fiscal para consulta do contador. Este portal
@@ -143,13 +148,13 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
       </div>
       <div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr><th>NF</th><th>Emissão</th><th>Chave de acesso</th><th>Valor</th><th>Arquivo</th></tr></thead>
-        <tbody>{workspace.accountingXmlDocuments.map(item=><tr key={item.id}>
+        <tbody>{workspace.accountingXmlDocuments.filter(item=>item.issueDate.slice(0,10)>=from&&item.issueDate.slice(0,10)<=to).map(item=><tr key={item.id}>
           <td>{item.number||"—"}</td><td>{item.issueDate?item.issueDate.slice(0,10):"—"}</td>
           <td><code>{item.accessKey}</code></td><td>{money(Math.round(item.amount*100))}</td>
           <td><Link href={"/api/erp/"+encodeURIComponent(tenantCode)+"/accounting/xml/"+encodeURIComponent(item.id)}>
             <Download size={14}/> Baixar XML</Link></td>
         </tr>)}
-        {!workspace.accountingXmlDocuments.length&&<tr><td colSpan={5} className={styles.empty}>Nenhum XML importado.</td></tr>}
+        {!workspace.accountingXmlDocuments.some(item=>item.issueDate.slice(0,10)>=from&&item.issueDate.slice(0,10)<=to)&&<tr><td colSpan={5} className={styles.empty}>Nenhum XML importado.</td></tr>}
         </tbody>
       </table></div>
       <p className={styles.hint}>Documentos privados e limitados à empresa; o XML é mantido para download autorizado. A importação não valida a autenticidade fiscal da NF-e.</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {FinanceReportLinks} from "./finance-report-links";
 import {CheckCheck, Filter, Plus, Search} from "lucide-react";
 import {prisma} from "@/lib/prisma";
 import {markFinancialPaidBulk} from "@/app/erp/[tenant]/actions";
@@ -103,6 +104,7 @@ export async function FinancialExpensesOverview({tenantCode,shopId,query,units,i
       </div>)}</div>
     </section>
     <section id="expense-list" className={styles.panel}>
+      {!invalid&&<FinanceReportLinks tenantCode={tenantCode} view="despesas" from={fromText} to={toText} filters={{filial:unit,categoria:category,busca:search,status}}/>}
       <div className={styles.heading}><div><h3>Listagem de despesas</h3><p>{filtered.length} registro(s) encontrados</p></div></div>
       <div className={styles.statusTabs} role="navigation" aria-label="Situação das despesas">
         {[["todos","Todos"],["PENDING","Pendentes"],["PAID","Pago"],["CANCELED","Cancelado"]].map(([key,label])=>
