@@ -108,6 +108,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
   assert.deepEqual(finance.items.map(item => item.label), [
     "Contas a pagar", "Contas a receber", "Despesas", "Cadastros", "Contabilidade", "Gromma NF",
   ]);
+  assert.equal(finance.items.find(item => item.id === "financeiro-contabilidade").children, undefined);
   assert.equal(finance.items.at(-1).route, "financeiro-gromma-nf", "NF opens the real fiscal center");
   const modulePage = fs.readFileSync(path.join(root, "app/erp/[tenant]/[module]/page.tsx"), "utf8");
   const tenantPage = fs.readFileSync(path.join(root, "app/erp/[tenant]/page.tsx"), "utf8");

@@ -7,8 +7,8 @@ import { useRouter } from "next/navigation";
 import type { InventoryNotice } from "@/lib/inventory-notifications";
 
 type Props = { tenantCode: string; notices: InventoryNotice[] };
-const icons = { compra: ShoppingCart, estoque: PackageMinus, divergencia: ClipboardCheck };
-const labels = { compra: "Compras", estoque: "Estoque baixo", divergencia: "Divergências" };
+const icons = { compra: ShoppingCart, estoque: PackageMinus, divergencia: ClipboardCheck, contabilidade: ClipboardCheck };
+const labels = { compra: "Compras", estoque: "Estoque baixo", divergencia: "Divergências", contabilidade: "Contabilidade" };
 
 export function InventoryNotificationBell({ tenantCode, notices }: Props) {
   const [open, setOpen] = useState(false);

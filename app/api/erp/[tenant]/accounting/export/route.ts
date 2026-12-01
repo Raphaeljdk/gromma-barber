@@ -25,6 +25,7 @@ export async function GET(request:Request,{params}:{params:Promise<{tenant:strin
   const to=accountingDate(q.get("kFim")??undefined,today);
   const cat=ws.stockCategories.includes(q.get("kCategoria")??"")?q.get("kCategoria")??"":"";
   if(from>to)return new Response("Período inválido",{status:400});
+  if(view!=="financeiro-cardex"){const target=new URL("/api/erp/"+encodeURIComponent(tenant)+"/finance-reports",request.url);target.search=new URLSearchParams({view:view==="financeiro-relatorio-entrada"?"entrada":"saida",format:fmt==="xml"?"xml":"xlsx",de:from,ate:to}).toString();return Response.redirect(target,307);}
   const data=await loadKardex({shopId:shop.id,workspace:ws,from,to,category:cat,view:view as AccountingView});
   if(data.truncated)return new Response("Período excede limite; reduza as datas",{status:422});
   const columns=["Data","Produto","SKU","Categoria","Filial","Tipo","Quantidade","Saldo anterior","Saldo final","Custo estimado","Motivo"];
