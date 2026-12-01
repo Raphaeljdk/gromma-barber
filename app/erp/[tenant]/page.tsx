@@ -70,6 +70,7 @@ import { AppointmentManagementAudit } from "@/components/management-appointment-
 import { ManagementCashClosing } from "@/components/management-cash-closing";
 import { ManagementProductivity } from "@/components/management-productivity";
 import { StockPurchases } from "@/components/stock-purchases";
+import { StockInvoices } from "@/components/stock-invoices";
 import { StockNotifications } from "@/components/stock-notifications";
 import { InventoryNotificationBell } from "@/components/inventory-notification-bell";
 import { loadInventoryNotifications } from "@/lib/inventory-notifications";
@@ -240,6 +241,7 @@ const MODULE_TITLES: Record<string, string> = {
   estoque: "Estoque",
   "estoque-balanco": "Balanço de estoque",
   "estoque-compras": "Solicitação de compra",
+  "estoque-notas": "Notas fiscais de entrada",
   "auditoria-estoque": "Auditoria de estoque",
   "auditoria-agendamentos": "Auditoria de agendamentos",
   "auditoria-fechamento-caixa": "Fechamento de caixa",
@@ -2127,6 +2129,7 @@ export async function TenantERPView({
           blocks={workspace.agendaBlocks} settings={workspace.settings} clubMembers={workspace.clubMembers} professionalProfiles={workspace.professionalProfiles} isOwner={isOwner}/>}
 
         {activeModule === "notificacoes" && <StockNotifications tenantCode={tenantCode} isOwner={isOwner} query={qs} notices={inventoryNotices} />}
+        {activeModule === "estoque-notas" && <StockInvoices shopId={shop.id} tenantCode={tenantCode} canManage={canManage} result={valueOf("resultado")} />}
         {activeModule === "estoque-compras" && <StockPurchases shopId={shop.id} tenantCode={tenantCode}
           units={shop.units.filter(unit => unit.active).map(unit => ({ id: unit.id, name: unit.name }))}
           canManage={canManage} query={qs} />}
@@ -2136,7 +2139,7 @@ export async function TenantERPView({
 
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
         <section id="estoque" className="demo-section" hidden={Boolean(moduleId && moduleId !== "estoque")}>
-          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link></div>
+          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link></div>
           {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
           {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
