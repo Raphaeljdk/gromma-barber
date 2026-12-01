@@ -28,7 +28,7 @@ const EXPECTED = {
       "Troca de assinatura", "Cancelados por período", "Históricos de transações",
       "Quantidade de assinantes", "Vendas novas por período", "Vendas por origem", "Resgate de pontos",
     ],
-    "relatorios-financeiro": ["Estornos", "Faturamento", "Movimentações", "Vendas e lucro"],
+    "relatorios-financeiro": ["Estornos", "Faturamento", "Saídas", "Movimentações", "Vendas e lucro"],
     "relatorios-clientes": [
       "Frequência do cliente", "Histórico de agendamento", "Histórico de vendas de produtos",
       "Serviços", "Clientes novos", "Período e serviços",
@@ -85,7 +85,7 @@ test("every referenced subitem remains in its exact hierarchy", () => {
 test("routes are real ERP modules and all node identifiers are unique", () => {
   const existing = new Set([
     "dashboard", "agenda", "clientes", "caixa", "comandas", "estoque", "assinaturas",
-    "assinaturas-trocas", "assinaturas-cancelados", "assinaturas-transacoes", "assinaturas-vendas", "assinaturas-origem", "assinaturas-resgate-pontos",
+    "assinaturas-trocas", "assinaturas-cancelados", "assinaturas-transacoes", "assinaturas-vendas", "assinaturas-origem", "assinaturas-resgate-pontos", "rel-fin-estornos", "rel-fin-faturamento", "rel-fin-saidas", "rel-fin-movimentacoes", "rel-fin-vendas-lucro",
     "assinantes", "clube-pag", "clube-reajustes", "clube-pagamentos", "clube-recebiveis", "clube-cancelados", "clube-novos", "clube-ativos", "clube-planos", "clube-pote", "clube-inadimplentes", "clube-saques", "clube-transacoes", "auditoria", "relatorios", "comissoes", "promocoes", "avaliacoes", "equipe",
     "servicos", "unidades", "dados", "identidade", "clube-config", "equipe/novo", "plano", "fatura", "grupos-acesso", "funcionarios-destaque", "configuracoes", "financeiro", "gerencial",
     "alertas", "mensagens", "gromma-ia", "marketing-parceiros", "marketing-pontos", "marketing-cupons", "marketing-promocoes-servicos", "marketing-promocoes-produtos", "marketing-aniversariantes", "relatorios-clientes-novos", "documentos", "treinamentos", "totem",

@@ -11,6 +11,8 @@ import { unitPolicy } from "@/lib/unit-operations-policy";
 import { SubscriptionReports } from "@/components/subscription-reports";
 import { ClubManagementPanels, CLUB_MANAGEMENT_MODULES, type ClubManagementModule } from "@/components/erp-club-management";
 import { SUBSCRIPTION_REPORTS } from "@/lib/subscription-reports";
+import { FINANCIAL_MANAGEMENT_REPORTS } from "@/lib/management-finance-model";
+import { ManagementFinanceReport } from "@/components/management-finance-report";
 import { createClubInvite } from "./subscription-actions";
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
@@ -196,6 +198,7 @@ const PENDING_MODULE_DESCRIPTIONS: Record<string, string> = {
 
 const MODULE_TITLES: Record<string, string> = {
   ...SUBSCRIPTION_REPORTS,
+  ...FINANCIAL_MANAGEMENT_REPORTS,
   assinantes: "Quantidade de assinantes",
   dashboard: "Dashboard",
   agenda: "Agenda",
@@ -430,7 +433,7 @@ export async function TenantERPView({
   const financeSelectedUnit = shop.units.some(unit=>unit.id===valueOf("finFilial")&&unit.active) ? valueOf("finFilial") : "";
   const controlledModulePermission = ["clube-pag","clube-pagamentos","clube-recebiveis","clube-pote","clube-transacoes"].includes(activeModule) ? "VIEW_FINANCE"
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
-    : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf") ? "VIEW_FINANCE"
+    : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf" || Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule)) ? "VIEW_FINANCE"
     : activeModule === "comissoes" ? "VIEW_COMMISSIONS"
     : activeModule === "relatorios" || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
     : activeModule.startsWith("auditoria") ? "VIEW_AUDIT" : null;
@@ -1799,6 +1802,7 @@ export async function TenantERPView({
             isOwner={isOwner} ok={actionOk} error={actionError}/>}
 
         {activeModule==="clube-planos"&&<ClubPlansPanel tenantCode={tenantCode} plans={workspace.clubPlans} services={shop.services.map(s=>({id:s.id,name:s.name}))} products={await prisma.product.findMany({where:{barberShopId:shop.id,active:true},select:{id:true,name:true}})} categories={workspace.stockCategories.map(s=>({id:s,name:s}))} professionals={shop.users.filter(u=>["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=>({id:u.id,name:u.name}))} isOwner={isOwner} ok={actionOk} error={actionError}/>}
+        {Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule) && <ManagementFinanceReport view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
         {SUBSCRIPTION_REPORTS[activeModule] && <SubscriptionReports report={activeModule} tenantCode={tenantCode} shopId={shop.id} workspace={workspace} canFinance={isOwner} searchParams={qs} />}
 
         <section id="assinaturas" className="demo-section" hidden={Boolean(moduleId && moduleId !== "assinaturas")}>
