@@ -1,0 +1,8 @@
+const test=require("node:test"),assert=require("node:assert/strict"),ts=require("typescript"),fs=require("node:fs"),path=require("node:path");
+const mod={exports:{}};
+new Function("module","exports",ts.transpileModule(fs.readFileSync(path.join(__dirname,"../lib/bank-ofx.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports);
+const {parseOfx,compatibleAccount,uniqueMatches}=mod.exports;
+const txn="<STMTTRN><DTPOSTED>20261201120000[-3:BRT]<TRNAMT>-100.00<FITID>abc<MEMO>PIX Fornecedor Teste</STMTTRN>";
+const ofx=t=>"<OFX><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>001<ACCTID>12345</BANKACCTFROM><BANKTRANLIST>"+t+"</BANKTRANLIST></STMTRS></OFX>";
+test("OFX validates bank, amount and date",()=>{const s=parseOfx(ofx(txn));assert.equal(s.transactions[0].cents,-10000);assert.equal(s.transactions[0].date,"2026-12-01");assert.equal(compatibleAccount(s,"001","1234-5"),true);assert.equal(compatibleAccount(s,"002","1234-5"),false);assert.throws(()=>parseOfx(ofx(txn+txn)));assert.throws(()=>parseOfx(ofx(txn.replace("20261201","20260230"))));});
+test("OFX refuses ambiguous or repeated matching",()=>{const t=parseOfx(ofx(txn)).transactions;const entry={id:"x",date:"2026-12-01",cents:10000,description:"Fornecedor Teste",status:"PENDING"};assert.equal(uniqueMatches(t,[entry])[0].entry.id,"x");assert.equal(uniqueMatches(t,[entry,{...entry,id:"y",status:"PAID"}])[0].entry,null);assert.equal(uniqueMatches(t,[{...entry,description:"Outro Fornecedor"}])[0].entry,null);assert.equal(uniqueMatches([...t,{...t[0],id:"def"}],[entry])[0].entry,null);});

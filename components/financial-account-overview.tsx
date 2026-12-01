@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {reconcileOfx} from "@/app/erp/[tenant]/bank-reconcile-actions";
 import {FinanceReportLinks} from "./finance-report-links";
 import {CheckCircle2, Plus} from "lucide-react";
 import {prisma} from "@/lib/prisma";
@@ -93,6 +94,18 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
     </form>
     <section className={styles.panel}>
       <h3>Totalizadores</h3>
+      {payable&&isOwner&&<details className={styles.panel}><summary>Importar extrato bancário OFX</summary>
+        <p>Baixa automática apenas para coincidência única de conta, valor, data de vencimento e descrição. Divergências ficam sem baixa. A importação não movimenta dinheiro.</p>
+        <form action={reconcileOfx} style={{display:"grid",gap:10}}>
+          <input type="hidden" name="tenantCode" value={tenantCode}/>
+          <label>Conta bancária<select name="accountId" className="select" required defaultValue=""><option value="" disabled>Selecione a conta</option>{workspace.financialBankAccounts.filter(a=>a.active).map(a=><option key={a.id} value={a.id}>{a.name} · {a.bankName}</option>)}</select></label>
+          <label>Extrato OFX<input type="file" name="ofx" accept=".ofx" required/></label>
+          <label><input type="checkbox" name="confirm" value="1" required/> Confirmo a baixa automática dos lançamentos com correspondência única.</label>
+          <button className="btn" type="submit">Importar e conciliar OFX</button>
+        </form>
+      </details>}
+      {param("ok")==="ofx"&&<p role="status">Baixados: {param("baixados")} · Pendentes de conferência: {param("pendentes")} · Já importados: {param("duplicados")}</p>}
+      {param("erro")==="ofx"&&<p role="alert">Não foi possível conciliar. Confira o formato OFX, a conta bancária, as datas e o tamanho do arquivo.</p>}
       {!invalid&&<FinanceReportLinks tenantCode={tenantCode} view={payable?"contas-pagar":"contas-receber"} from={first} to={last} filters={{filial,taxas:tab==="taxas"?"1":"0"}}/>}
       {!payable&&<p className={styles.warning}>O relatório de recebíveis é um borderô interno, não arquivo de remessa CNAB.</p>}
       {isOwner&&<div className={styles.actions}>

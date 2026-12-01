@@ -50,7 +50,7 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
         {item.name}</Link>)}
     </nav>
     {view==="financeiro-contabilidade"&&<div className={styles.cards}>
-      {sections.map(item=><Link href={href(tenantCode,item.id)} className={styles.moduleCard} key={item.id}>
+      {sections.map(item=><Link scroll={false} href={href(tenantCode,item.id)} className={styles.moduleCard} key={item.id}>
         <strong>{item.name}</strong><span>{item.detail}</span>
       </Link>)}
     </div>}
