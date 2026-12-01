@@ -15,9 +15,12 @@ export async function StockInvoices({ shopId, tenantCode, canManage, result }: {
   if (!canManage) return <section className="demo-section"><p className="notice">Seu perfil não possui acesso às notas de entrada.</p></section>;
   const [units, products, invoices] = await Promise.all([
     prisma.barberShopUnit.findMany({ where: { barberShopId: shopId, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.product.findMany({ where: { barberShopId: shopId, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { barberShopId: shopId, active: true }, select: { id: true, name: true, sku: true, barcode: true, costPrice: true }, orderBy: { name: "asc" } }),
     prisma.adminAuditLog.findMany({ where: { barberShopId: shopId, action: "STOCK_INVOICE_RECEIVED" }, orderBy: { createdAt: "desc" }, take: 100 }),
   ]);
+  const suppliers: Record<string, string> = {};
+  for (const invoice of invoices) { const d = record(invoice.details); if (typeof d.supplierCnpj === "string" && /^\d{14}$/.test(d.supplierCnpj) && typeof d.supplier === "string" && !suppliers[d.supplierCnpj]) suppliers[d.supplierCnpj] = d.supplier; }
+  const receivedDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const messages: Record<string, string> = {
     registrada: "Nota registrada e estoque atualizado.",
     duplicada: "Esta nota já foi registrada. Nenhuma nova entrada foi realizada.",
@@ -30,7 +33,7 @@ export async function StockInvoices({ shopId, tenantCode, canManage, result }: {
     {messages[result] && <p role="status" className={"notice " + (result === "registrada" ? "success" : "error-notice")}>{messages[result]}</p>}
     <details className="erp-quick-create"><summary>+ Registrar nota fiscal <small>Entrada de mercadorias</small></summary>
       {(!products.length || !units.length) && <p className="muted">Cadastre produtos e uma filial ativa antes de registrar a nota.</p>}
-      <StockInvoiceForm tenantCode={tenantCode} units={units} products={products} />
+      <StockInvoiceForm tenantCode={tenantCode} units={units} products={products.map(p => ({ ...p, costPrice: p.costPrice.toString() }))} suppliers={suppliers} receivedDate={receivedDate} />
     </details>
     <h3>Histórico de entradas (últimos 100 lançamentos)</h3>
     <div className="table-wrap"><table><thead><tr><th>Nota / Série</th><th>Fornecedor</th><th>Filial</th><th>Entrada</th><th>Valor</th><th>Detalhes</th></tr></thead>

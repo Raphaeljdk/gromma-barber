@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
+import { decodeInvoiceKey } from "@/lib/stock-invoice-import";
 
 const read = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const digits = (value: string) => value.replace(/\D/g, "");
@@ -30,6 +31,7 @@ export async function registerStockInvoice(form: FormData) {
   const number = read(form, "number").replace(/^0+(?=\d)/, "");
   const series = read(form, "series").replace(/^0+(?=\d)/, "");
   const accessKey = digits(read(form, "accessKey"));
+  const keyData = accessKey ? decodeInvoiceKey(accessKey) : null;
   const supplier = read(form, "supplier");
   const supplierCnpj = digits(read(form, "supplierCnpj"));
   const issuedOn = read(form, "issuedOn");
@@ -41,14 +43,14 @@ export async function registerStockInvoice(form: FormData) {
   const costs = form.getAll("unitCost").map(String);
   const ncms = form.getAll("ncm").map(String);
   const cfops = form.getAll("cfop").map(String);
-  if (!unitId || !/^\d{1,9}$/.test(number) || Number(number) === 0 ||
+  if (read(form, "reviewed") !== "yes" || !unitId || !/^\d{1,9}$/.test(number) || Number(number) === 0 ||
       !/^\d{1,3}$/.test(series) || !supplier || supplier.length > 160 ||
-      !/^\d{14}$/.test(supplierCnpj) || (accessKey && !/^\d{44}$/.test(accessKey)) ||
+      !/^\d{14}$/.test(supplierCnpj) || (accessKey && (!keyData || keyData.number !== number || keyData.series !== series || keyData.supplierCnpj !== supplierCnpj)) ||
       !dateOk(issuedOn) || !dateOk(receivedOn) || receivedOn < issuedOn ||
       !decimal(total, 2) || notes.length > 1000 || ids.length < 1 || ids.length > 50 ||
       [quantities, costs, ncms, cfops].some(values => values.length !== ids.length) ||
       ids.some((id, i) => !id || !decimal(quantities[i], 3) || Number(quantities[i]) <= 0 ||
-        !decimal(costs[i], 2) || (ncms[i] && !/^\d{8}$/.test(ncms[i])) ||
+        !decimal(costs[i], 10) || (ncms[i] && !/^\d{8}$/.test(ncms[i])) ||
         (cfops[i] && !/^\d{4}$/.test(cfops[i])))) redirect(target("invalido"));
 
   // The invoice and its stock movements commit together. Serializable isolation
