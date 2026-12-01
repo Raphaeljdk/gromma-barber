@@ -1681,6 +1681,7 @@ export async function TenantERPView({
               <div className="gromma-service-extra-row">
                 <label><span className="label">Tempo em fichas (min)</span><input className="input" name="ticketValue" type="number" min="1" max="600" step="1" placeholder="Usar duração padrão"/></label>
                 <label><span className="label">Período para recompra (dias)</span><input className="input" name="repurchaseDays" type="number" min="0" max="3650" step="1" placeholder="Opcional" /></label>
+                <label><span className="label">Custo unitário (R$)</span><input className="input" name="costPrice" type="number" min="0" max="99999999" step="0.01" placeholder="Informe o custo direto" required/></label>
                 <label><span className="label">Pontos por serviço</span><input className="input" name="pointsEarned" type="number" min="0" max="10000" step="1" defaultValue="0"/><small className="muted">Pontuação do serviço por unidade realizada; 0 não pontua.</small></label>
                 <label><span className="label">Categoria</span><input className="input" name="category" list="gromma-service-categories"
                   maxLength={80} placeholder="Selecione ou digite uma categoria"/></label>
@@ -1715,13 +1716,14 @@ export async function TenantERPView({
           />
 
           <div className="table-wrap gromma-services-list"><table>
-            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Pontuação do serviço</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Custo</th><th>Pontuação do serviço</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody>{servicesTotal ? services.map(service=>{
               const meta=workspace.serviceCatalogSettings[service.id];
               return <tr key={service.id}>
                 <td><strong>{service.name}</strong></td>
                 <td>{effectiveServiceMinutes(service.durationMinutes,meta)} min{meta?.walkIn?" · Encaixe":""}</td>
                 <td>{brl(Number(service.price))}</td>
+                <td>{meta?.costPrice==null?"Não informado":brl(meta.costPrice)}</td>
                 <td>{meta?.pointsEarned??0} pontos</td>
                 <td><span className={"badge "+(meta?.hidden?"pending":"approved")}>{meta?.hidden?"Oculto / exclusivo":"Ativo"}</span></td>
                 <td>{isOwner?<div className="gromma-service-row-actions">
@@ -1731,7 +1733,7 @@ export async function TenantERPView({
                   <ArchiveServiceButton tenantCode={tenantCode} serviceId={service.id} name={service.name}/>
                 </div>:<span className="small muted">Somente proprietário</span>}</td>
               </tr>;
-            }) : <tr><td colSpan={6} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={7} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/servicos`} searchParams={qs} param="servicosPage" page={servicosPage} total={servicesTotal} pageSize={pageSize} hash="servicos" label="serviços" />
         </section>
