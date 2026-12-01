@@ -73,7 +73,7 @@ export async function FinancialExpensesOverview({tenantCode,shopId,query,units,i
   const queryUrl=(nextStatus:string,pg=1)=>{
     const params=new URLSearchParams({expInicio:fromText,expFim:toText,expFilial:unit,
       expCategoria:category,expBusca:search,expStatus:nextStatus,expPage:String(pg)});
-    return base+"?"+params.toString()+"#expense-list";
+    return base+"?"+params.toString();
   };
   const returnQuery=new URLSearchParams({expInicio:fromText,expFim:toText,expFilial:unit,
     expCategoria:category,expBusca:search,expStatus:status}).toString();
@@ -106,7 +106,7 @@ export async function FinancialExpensesOverview({tenantCode,shopId,query,units,i
       <div className={styles.heading}><div><h3>Listagem de despesas</h3><p>{filtered.length} registro(s) encontrados</p></div></div>
       <div className={styles.statusTabs} role="navigation" aria-label="Situação das despesas">
         {[["todos","Todos"],["PENDING","Pendentes"],["PAID","Pago"],["CANCELED","Cancelado"]].map(([key,label])=>
-          <Link key={key} href={queryUrl(key)} aria-current={status===key?"page":undefined} className={status===key?styles.selected:""}>{label}</Link>)}
+          <Link scroll={false} key={key} href={queryUrl(key)} aria-current={status===key?"page":undefined} className={status===key?styles.selected:""}>{label}</Link>)}
       </div>
       {truncated&&<p className={styles.warning}>Mais de 10.000 lançamentos no período. Reduza o intervalo para consultar os totais completos.</p>}
       <form action={markFinancialPaidBulk}>
@@ -133,8 +133,8 @@ export async function FinancialExpensesOverview({tenantCode,shopId,query,units,i
       </form>
       {lastPage>1&&<nav className={styles.pagination} aria-label="Paginação de despesas">
         <span>Página {current} de {lastPage}</span>
-        {current>1&&<Link href={queryUrl(status,current-1)}>Anterior</Link>}
-        {current<lastPage&&<Link href={queryUrl(status,current+1)}>Próxima</Link>}
+        {current>1&&<Link scroll={false} href={queryUrl(status,current-1)}>Anterior</Link>}
+        {current<lastPage&&<Link scroll={false} href={queryUrl(status,current+1)}>Próxima</Link>}
       </nav>}
     </section>
     <p className={styles.disclaimer}>Os valores consideram despesas com vencimento no período. Lançamentos cancelados aparecem na listagem, mas não compõem os totalizadores. A baixa em lote exige motivo e registra auditoria.</p>

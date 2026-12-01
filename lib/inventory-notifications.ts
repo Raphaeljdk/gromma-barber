@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatQuantityMilli, stockBalanceMilli } from "@/lib/stock-balance";
 
-export type InventoryNoticeKind = "compra" | "estoque" | "divergencia";
+export type InventoryNoticeKind = "compra" | "estoque" | "divergencia" | "contabilidade";
 export type PurchaseDecision = "PENDENTE" | "APROVADA" | "RECUSADA";
 export type InventoryNotice = {
   id: string;
@@ -50,7 +50,7 @@ export async function loadInventoryNotifications(
   const actions = [
     "STOCK_PURCHASE_REQUESTED", "STOCK_PURCHASE_READ",
     "STOCK_PURCHASE_APPROVED", "STOCK_PURCHASE_REJECTED",
-    "STOCK_COUNT_RECORDED", "STOCK_NOTIFICATION_READ",
+    "STOCK_COUNT_RECORDED", "STOCK_NOTIFICATION_READ", "ACCOUNTANT_REQUESTED", "ACCOUNTANT_REQUEST_RESOLVED",
   ];
   const [logs, products] = await Promise.all([
     prisma.adminAuditLog.findMany({
@@ -69,6 +69,7 @@ export async function loadInventoryNotifications(
   for (const log of logs) {
     const d = detailsOf(log.details);
     if (log.action === "STOCK_PURCHASE_READ") seen.add(text(d.requestId, ""));
+    if (log.action === "ACCOUNTANT_REQUEST_RESOLVED") seen.add(text(d.requestId, ""));
     if (log.action === "STOCK_NOTIFICATION_READ") seen.add(text(d.notificationId, ""));
     if (log.action === "STOCK_PURCHASE_APPROVED" || log.action === "STOCK_PURCHASE_REJECTED") {
       const id = text(d.requestId, "");
@@ -84,6 +85,9 @@ export async function loadInventoryNotifications(
     const productName = text(d.productName, "Produto");
     const unitName = text(d.unitName, "Unidade");
     const sku = typeof d.sku === "string" ? d.sku : null;
+    if (log.action === "ACCOUNTANT_REQUESTED") {
+      notices.push({id:log.id,kind:"contabilidade",title:"Solicitação do contador",description:text(d.message,"Nova solicitação").slice(0,200),occurredAt:log.createdAt.toISOString(),href:base+"/financeiro-portal-contador?portal=solicitacoes",read:seen.has(log.id),productName:text(d.subject,"Solicitação"),unitName:"Contabilidade",sku:null,responsible:log.adminEmail});
+    }
     if (log.action === "STOCK_PURCHASE_REQUESTED") {
       const status = purchaseDecisionFor(log.id, decisions);
       notices.push({

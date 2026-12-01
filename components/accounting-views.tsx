@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {AccountantPortal} from "./accountant-portal";
 import {Calculator,Download,FileCode2,FileSpreadsheet,FileUp,Plus} from "lucide-react";
 import {prisma} from "@/lib/prisma";
 import {loadKardex,isoDateToday,accountingDate,quantityText,money,resolveStockCategory,
@@ -42,7 +43,7 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
       <h2>{sections.find(s=>s.id===view)?.name??"Contabilidade"}</h2>
     </div></div>
     <nav aria-label="Módulos da contabilidade" className={styles.nav}>
-      {sections.map(item=><Link href={href(tenantCode,item.id)} key={item.id}
+      {sections.map(item=><Link scroll={false} href={href(tenantCode,item.id)} key={item.id}
         aria-current={view===item.id?"page":undefined} className={view===item.id?styles.current:""}>
         {item.name}</Link>)}
     </nav>
@@ -128,7 +129,8 @@ export async function AccountingViews({tenantCode,shopId,view,workspace,isOwner,
         </div>
       </details>}
     </>}
-    {view==="financeiro-portal-contador"&&<>
+    {view==="financeiro-portal-contador"&&<AccountantPortal tenantCode={tenantCode} shopId={shopId} isOwner={isOwner} canImport={canImport} tab={p("portal")}/>}
+    {view==="financeiro-portal-contador"&&!["documentos","solicitacoes"].includes(p("portal"))&&<>
       <div className={styles.moduleCard}><h3>Importar XML de NF-e</h3>
         <p>Envie o XML original da nota fiscal para consulta do contador. Este portal
           não emite nem autoriza notas e não substitui a verificação na SEFAZ.</p>

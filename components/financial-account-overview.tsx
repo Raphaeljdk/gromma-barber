@@ -75,7 +75,7 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
   const url="/erp/"+encodeURIComponent(tenantCode)+"/"+view;
   const link=(target:string,number:number)=>{
     const q=new URLSearchParams({accInicio:first,accFim:last,accFilial:filial,accTab:target,accPage:String(number)});
-    return url+"?"+q.toString()+"#finance-listagem";
+    return url+"?"+q.toString();
   };
   return <div className={styles.wrapper}>
     <form className={styles.filters} method="get" action={url}>
@@ -101,8 +101,8 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
     <section className={styles.panel} id="finance-listagem">
       <h3>Listagem</h3>
       <nav aria-label="Tipo de listagem" className={styles.tabs}>
-        <Link className={tab==="movimentacoes"?styles.selected:""} aria-current={tab==="movimentacoes"?"page":undefined} href={link("movimentacoes",1)}>{payable?"Contas a pagar":"Contas a receber"}</Link>
-        <Link className={tab==="taxas"?styles.selected:""} aria-current={tab==="taxas"?"page":undefined} href={link("taxas",1)}>Taxas</Link>
+        <Link scroll={false} className={tab==="movimentacoes"?styles.selected:""} aria-current={tab==="movimentacoes"?"page":undefined} href={link("movimentacoes",1)}>{payable?"Contas a pagar":"Contas a receber"}</Link>
+        <Link scroll={false} className={tab==="taxas"?styles.selected:""} aria-current={tab==="taxas"?"page":undefined} href={link("taxas",1)}>Taxas</Link>
       </nav>
       {truncated&&<p className={styles.warning}>Mais de 10.000 lançamentos encontrados. Reduza o período para consultar os totais completos.</p>}
       <div className={styles.tableScroll}><table className={styles.table}>
@@ -129,8 +129,8 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
       </table></div>
       {lastPage>1&&<div className={styles.pagination}>
         <span>Página {current} de {lastPage}</span>
-        {current>1&&<Link href={link(tab,current-1)}>Anterior</Link>}
-        {current<lastPage&&<Link href={link(tab,current+1)}>Próxima</Link>}
+        {current>1&&<Link scroll={false} href={link(tab,current-1)}>Anterior</Link>}
+        {current<lastPage&&<Link scroll={false} href={link(tab,current+1)}>Próxima</Link>}
       </div>}
     </section>
     <p className={styles.disclaimer}>Os totais consideram os lançamentos com vencimento no período. Taxas cadastradas são exibidas separadamente; registrar uma conta não efetua pagamento bancário.</p>

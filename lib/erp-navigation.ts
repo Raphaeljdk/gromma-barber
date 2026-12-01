@@ -158,12 +158,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
             { id: "financeiro-formas-despesas", label: "Despesas", route: "financeiro-formas-despesas" },
           ] },
         ] },
-        { id: "financeiro-contabilidade", label: "Contabilidade", route: "financeiro-contabilidade", children: [
-          { id:"financeiro-cardex",label:"Kardex",route:"financeiro-cardex" },
-          { id:"financeiro-relatorio-entrada",label:"Relatório de entrada",route:"financeiro-relatorio-entrada" },
-          { id:"financeiro-relatorio-saida",label:"Relatório de saída",route:"financeiro-relatorio-saida" },
-          { id:"financeiro-portal-contador",label:"Portal do contador",route:"financeiro-portal-contador" },
-        ] },
+        { id: "financeiro-contabilidade", label: "Contabilidade", route: "financeiro-contabilidade" },
       { id: "gromma-nf", label: "Gromma NF", route: "financeiro-gromma-nf" },
     ],
   },
@@ -209,6 +204,7 @@ function firstNavigationRouteId(nodes: readonly ErpNavigationNode[], route: stri
 }
 
 export function primaryNavigationItemId(route: string): string | undefined {
+  if (["financeiro-cardex","financeiro-relatorio-entrada","financeiro-relatorio-saida","financeiro-portal-contador"].includes(route)) return "financeiro-contabilidade";
   for (const group of ERP_NAVIGATION) {
     const result = firstNavigationRouteId(group.items, route);
     if (result) return result;
