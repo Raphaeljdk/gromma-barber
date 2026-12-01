@@ -53,6 +53,7 @@ import {ArchiveServiceButton} from "@/components/archive-service-button";
 import {FinancialSubpage,FINANCIAL_SUBMODULES,type FinancialSubmodule} from "@/components/financial-subpages";
 import {ClubPartnerManager} from "@/components/marketing-partners";
 import {LoyaltyPointsManager} from "@/components/loyalty-points-manager";
+import {LoyaltyRedemptionsReport} from "@/components/loyalty-redemptions-report";
 import {MarketingPromotions} from "@/components/marketing-promotions";
 import {couponPayments} from "@/lib/coupon-analytics";
 import {planColor,planLabel} from "@/lib/plan-colors";
@@ -219,6 +220,7 @@ const MODULE_TITLES: Record<string, string> = {
   "clube-transacoes": "Transações financeiras",
   mensagens: "Mensagens",
   "marketing-pontos":"Pontos e recompensas",
+  "assinaturas-resgate-pontos":"Resgate de pontos",
   "marketing-cupons":"Cupons",
   "marketing-promocoes-servicos":"Promoções · Serviços",
   "marketing-promocoes-produtos":"Promoções · Produtos e bebidas",
@@ -429,7 +431,7 @@ export async function TenantERPView({
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
     : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf") ? "VIEW_FINANCE"
     : activeModule === "comissoes" ? "VIEW_COMMISSIONS"
-    : activeModule === "relatorios" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
+    : activeModule === "relatorios" || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
     : activeModule.startsWith("auditoria") ? "VIEW_AUDIT" : null;
   if (viewer.type === "TENANT" && controlledModulePermission &&
       !hasStaffPermission(viewer.role, workspace.rolePermissions, controlledModulePermission)) notFound();
@@ -1678,7 +1680,7 @@ export async function TenantERPView({
               <div className="gromma-service-extra-row">
                 <label><span className="label">Tempo em fichas (min)</span><input className="input" name="ticketValue" type="number" min="1" max="600" step="1" placeholder="Usar duração padrão"/></label>
                 <label><span className="label">Período para recompra (dias)</span><input className="input" name="repurchaseDays" type="number" min="0" max="3650" step="1" placeholder="Opcional" /></label>
-                <label><span className="label">Pontos por atendimento pago</span><input className="input" name="pointsEarned" type="number" min="0" max="10000" step="1" defaultValue="0"/></label>
+                <label><span className="label">Pontos por serviço</span><input className="input" name="pointsEarned" type="number" min="0" max="10000" step="1" defaultValue="0"/><small className="muted">Pontuação do serviço por unidade realizada; 0 não pontua.</small></label>
                 <label><span className="label">Categoria</span><input className="input" name="category" list="gromma-service-categories"
                   maxLength={80} placeholder="Selecione ou digite uma categoria"/></label>
                 <datalist id="gromma-service-categories">{[...new Set(Object.values(workspace.serviceCatalogSettings).map(config=>config.category).filter(Boolean))].map(category=><option key={category} value={category}/>)}</datalist>
@@ -1712,13 +1714,14 @@ export async function TenantERPView({
           />
 
           <div className="table-wrap gromma-services-list"><table>
-            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Pontuação do serviço</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody>{servicesTotal ? services.map(service=>{
               const meta=workspace.serviceCatalogSettings[service.id];
               return <tr key={service.id}>
                 <td><strong>{service.name}</strong></td>
                 <td>{effectiveServiceMinutes(service.durationMinutes,meta)} min{meta?.walkIn?" · Encaixe":""}</td>
                 <td>{brl(Number(service.price))}</td>
+                <td>{meta?.pointsEarned??0} pontos</td>
                 <td><span className={"badge "+(meta?.hidden?"pending":"approved")}>{meta?.hidden?"Oculto / exclusivo":"Ativo"}</span></td>
                 <td>{isOwner?<div className="gromma-service-row-actions">
                   <ServiceEditDialog tenantCode={tenantCode} service={{
@@ -1727,7 +1730,7 @@ export async function TenantERPView({
                   <ArchiveServiceButton tenantCode={tenantCode} serviceId={service.id} name={service.name}/>
                 </div>:<span className="small muted">Somente proprietário</span>}</td>
               </tr>;
-            }) : <tr><td colSpan={5} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={6} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/servicos`} searchParams={qs} param="servicosPage" page={servicosPage} total={servicesTotal} pageSize={pageSize} hash="servicos" label="serviços" />
         </section>
@@ -1775,6 +1778,7 @@ export async function TenantERPView({
         </section>
 
         {activeModule==="relatorios-clientes-novos"&&<NewCustomersReport shopId={shop.id}/>}
+        {activeModule==="assinaturas-resgate-pontos"&&<LoyaltyRedemptionsReport tenantCode={tenantCode} shopId={shop.id} ws={workspace} activeCustomerIds={activePlanCustomerIds} query={qs}/>}
         {activeModule==="marketing-pontos"&&<LoyaltyPointsManager tenantCode={tenantCode}
           shopId={shop.id} ws={workspace} isOwner={isOwner} query={qs}/>}
         {["promocoes","marketing-cupons","marketing-aniversariantes"].includes(activeModule)&&

@@ -318,12 +318,18 @@ export async function checkoutCommand(form: FormData) {
         return {id:item.id,kind:item.kind,quantity:Number(item.quantity),
           description:item.description,serviceId};
       });
+      const dueEntries=await tx.financialEntry.findMany({where:{barberShopId:shopId,id:{in:workspace.clubCharges.map(ch=>ch.entryId)},status:"PENDING",dueDate:{lte:now}},select:{id:true}});
+      const dueIds=new Set(dueEntries.map(entry=>entry.id));
+      const blocked=new Set(workspace.clubCharges.filter(ch=>dueIds.has(ch.entryId)).map(ch=>ch.memberId));
+      const originalMembers=workspace.clubMembers;
+      workspace.clubMembers=originalMembers.filter(member=>!blocked.has(member.id));
       const earned=awardPaidServices(workspace,command.id,command.customerId,resolved);
       const referred=rewardReferral(workspace,{
         commandId:command.id,customerId:command.customerId,
         phone:command.customer?.phone??command.customer?.whatsapp??"",
         customerCreatedAt:command.customer?.createdAt??null,
       });
+      workspace.clubMembers=originalMembers;
       if(earned||referred)await tx.adminAuditLog.create({data:{
         barberShopId:shopId,adminEmail:actor,action:"LOYALTY_POINTS_CREDITED",
         details:{commandId:command.id,customerId:command.customerId,

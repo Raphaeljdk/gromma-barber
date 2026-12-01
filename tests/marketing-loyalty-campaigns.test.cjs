@@ -16,6 +16,7 @@ const loyalty=load("lib/loyalty.ts"),birth=load("lib/marketing-birthday.ts");
 const fixture=()=>({
  loyaltySettings:{enabled:true,referralPoints:50},
  loyaltyMovements:[],loyaltyReferrals:[],
+ clubMembers:["customer1","c1","referrer"].map(customerId=>({customerId,status:"ACTIVE",startedAt:"2000-01-01T00:00:00Z",nextBillingAt:"2099-01-01T00:00:00Z"})),
  serviceCatalogSettings:{s1:{pointsEarned:15}},
  loyaltyRewards:[],loyaltyAccess:[],
 });
@@ -78,4 +79,12 @@ test("Promoções privadas, avaliação autenticada, Gromma IA e navegação",()
  assert.match(actions,/VERIFIED_CLIENT_REVIEW/);
  assert.match(checkout,/awardPaidServices/);
  assert.match(checkout,/undoCheckoutRewards/);
+});
+
+test("Pontuação por serviço só para assinantes ativos e indicação só para assinante indicador",()=>{
+ const ws=fixture(),line={id:"line",kind:"SERVICE",quantity:1,serviceId:"s1",description:"Corte"};
+ assert.equal(loyalty.awardPaidServices(ws,"cmd","avulso",[line]),0);
+ ws.clubMembers[0].status="PAST_DUE";
+ assert.equal(loyalty.awardPaidServices(ws,"cmd","customer1",[line]),0);
+ assert.equal(loyalty.awardPaidServices(ws,"cmd","c1",[line]),15);
 });

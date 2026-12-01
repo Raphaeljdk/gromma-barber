@@ -1,0 +1,14 @@
+/* Linhas estruturais discretas; cores dos planos e status continuam independentes. */
+html .tenant-erp { --erp-panel-3:var(--gx-paper-soft); }
+html .tenant-erp .agenda-interactive .agenda-lane-grid .agenda-professional-head,
+html .tenant-erp .agenda-interactive .agenda-professional-lane {
+ border-left:1px solid rgba(49,139,153,.16) !important;
+}
+html .tenant-erp .agenda-interactive .agenda-lane-grid .agenda-professional-head {
+ border-top:1px solid rgba(49,139,153,.19) !important;
+}
+html[data-theme="dark"] .tenant-erp .agenda-interactive .agenda-lane-grid .agenda-professional-head,
+html[data-theme="dark"] .tenant-erp .agenda-interactive .agenda-professional-lane {
+ border-left-color:rgba(130,193,204,.18) !important;
+ border-top-color:rgba(130,193,204,.20) !important;
+}
