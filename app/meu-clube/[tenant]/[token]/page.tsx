@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {CustomerSubscriptionInvoices} from "@/components/customer-subscription-invoices";
 import {notFound} from "next/navigation";
 import {prisma} from "@/lib/prisma";
 import {readWorkspace} from "@/lib/erp-workspace";
@@ -7,7 +8,7 @@ import {requestLoyaltyReward} from "@/app/erp/[tenant]/loyalty-actions";
 import {createVerifiedCustomerReview} from "@/app/erp/[tenant]/marketing-offer-actions";
 import {customerBirthdayThisWeek,customerBirthdayForPeriod,marketingTodayISO} from "@/lib/marketing-birthday";
 export const dynamic="force-dynamic";
-export const metadata={title:"Meus pontos | GROMMA",robots:{index:false,follow:false},referrer:"no-referrer"};
+export const metadata={title:"Meu clube | GROMMA",robots:{index:false,follow:false},referrer:"no-referrer"};
 const panel={background:"#192129",padding:17,borderRadius:10,border:"1px solid #374151"};
 export default async function CustomerPointsPage({params,searchParams}:{
  params:Promise<{tenant:string;token:string}>;
@@ -50,6 +51,7 @@ export default async function CustomerPointsPage({params,searchParams}:{
  return <main style={{minHeight:"100vh",background:"#111820",color:"#f4f5f7",fontFamily:"system-ui,sans-serif",padding:"22px 14px"}}>
   <div style={{maxWidth:860,margin:"auto",display:"grid",gap:14}}>
    <header><small>{shop.tradeName} · Clube do cliente</small><h1 style={{margin:"6px 0"}}>Olá, {customer.name}</h1></header>
+   <CustomerSubscriptionInvoices tenant={tenant} token={token} shopId={shop.id} customerId={customer.id} ws={ws} ok={q.faturaOk} error={q.faturaErro}/>
    <section style={panel}><span>Meus pontos</span><h2 style={{fontSize:38,margin:"6px 0"}}>{balance.toLocaleString("pt-BR")}</h2>
     <small>{ws.loyaltySettings.enabled?"Troque seus pontos por recompensas disponíveis.":"Programa temporariamente desativado."}</small></section>
    {q.ok&&<p role="status">Solicitação recebida. Aguarde confirmação da equipe.</p>}

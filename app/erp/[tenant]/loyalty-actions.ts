@@ -94,7 +94,7 @@ export async function createCustomerPointsLink(form:FormData){
         createdAt:today(),expiresAt:new Date(Date.now()+90*24*60*60*1000).toISOString()});
     });
   }catch{redirect(url(ctx.tenant)+"?erro=cliente");}
-  redirect(url(ctx.tenant)+"?ok=link&cliente="+encodeURIComponent(customerId)+
+  redirect((form.get("returnModule")==="clientes"?"/erp/"+encodeURIComponent(ctx.tenant)+"/clientes":url(ctx.tenant))+"?ok=link&cliente="+encodeURIComponent(customerId)+
     "&acesso="+encodeURIComponent(token));
 }
 async function redeem(tenant:string,token:string,rewardId:string){
