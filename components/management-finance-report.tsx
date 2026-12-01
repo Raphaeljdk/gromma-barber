@@ -2,6 +2,7 @@ import Link from "next/link";
 import type {ErpWorkspace} from "@/lib/erp-workspace";
 import {loadManagementFinanceReport} from "@/lib/management-finance-report";
 import styles from "./management-finance-report.module.css";
+import {FinanceCategoryFilter} from "./finance-category-filter";
 type Query=Record<string,string|string[]|undefined>;
 export async function ManagementFinanceReport({view,shopId,tenantCode,workspace,query}:{view:string;shopId:string;tenantCode:string;workspace:ErpWorkspace;query:Query}){
  const r=await loadManagementFinanceReport(shopId,workspace,view,query),f=r.filters,base="/erp/"+encodeURIComponent(tenantCode)+"/"+view;
@@ -19,8 +20,7 @@ export async function ManagementFinanceReport({view,shopId,tenantCode,workspace,
    <label>De<input className="input" type="date" name="de" defaultValue={f.from} required/></label><label>Até<input className="input" type="date" name="ate" defaultValue={f.to} required/></label>
    <label>Filial<select className="select" name="filial" defaultValue={f.unit}><option value="">Todas</option>{r.units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
    {itemView&&<label>Profissional<select className="select" name="profissional" defaultValue={f.professional}><option value="">Todos</option>{r.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>}
-   {view!=="rel-fin-estornos"&&<label>Categoria<select className="select" name="categoria" defaultValue={f.category}><option value="">Todas</option>{r.categories.map(c=><option key={c}>{c}</option>)}</select></label>}
-   {itemView&&<label>Item da categoria<select className="select" name="item" defaultValue={f.item}><option value="">Todos</option>{r.items.filter(i=>!f.category||i.category===f.category).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
+   {view!=="rel-fin-estornos"&&<FinanceCategoryFilter key={f.category+"|"+f.item} categories={r.categories} items={r.items} category={f.category} item={f.item} withItems={itemView}/>}
    {(itemView||view==="rel-fin-estornos")&&<label>Cliente<input className="input" name="cliente" defaultValue={f.customer} placeholder="Nome do cliente"/></label>}
    <button className="btn" type="submit">Filtrar</button>
   </div><nav className={styles.actions}>{presets.map(([name,de,ate])=><Link className="btn secondary" key={name} href={base+"?"+new URLSearchParams({...params,de,ate})}>{name}</Link>)}</nav></form>
