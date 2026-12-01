@@ -189,7 +189,8 @@ html .tenant-erp .erp-nav-sector[data-sector="operacional"] > .erp-nav-sector-wa
 html .tenant-erp .erp-nav-sector[data-sector="gestao"] > .erp-nav-sector-watermark,
 html .tenant-erp .erp-nav-sector[data-sector="financeiro"] > .erp-nav-sector-watermark,
 html .tenant-erp .erp-nav-sector[data-sector="marketing"] > .erp-nav-sector-watermark,
-html .tenant-erp .erp-nav-sector[data-sector="assinaturas"] > .erp-nav-sector-watermark {
+html .tenant-erp .erp-nav-sector[data-sector="assinaturas"] > .erp-nav-sector-watermark,
+html .tenant-erp .erp-nav-standalone > .erp-nav-sector-watermark {
   display:flex;align-items:center;gap:9px;
   min-height:28px;padding:9px 8px 3px;
   border:0!important;border-radius:0;
@@ -268,3 +269,13 @@ html .tenant-erp .erp-nav-sector[data-sector="assinaturas"] > .erp-nav-sector-wa
   white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:normal;
 }
 html .tenant-erp .erp-nav-sector[data-sector="assinaturas"] > .erp-nav-sector-watermark::after { min-width:0; }
+
+/* Tools: o título avulso segue o padrão de marca-d'água dos setores. */
+html .tenant-erp .erp-nav-standalone > .erp-nav-sector-watermark .erp-nav-sector-copy {
+  flex:0 0 auto; min-width:max-content;
+}
+html .tenant-erp .erp-nav-standalone > .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+  white-space:nowrap; overflow:visible; text-overflow:clip;
+}
+html .tenant-erp .erp-nav-standalone > .erp-nav-sector-watermark::after { min-width:0; }
+html .tenant-erp .erp-sidebar.is-collapsed .erp-nav-standalone > .erp-nav-sector-watermark { display:none; }
