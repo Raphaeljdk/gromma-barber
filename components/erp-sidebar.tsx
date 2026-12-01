@@ -89,7 +89,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   avaliacoes: Star, unidades: Building2, equipe: UserRoundCog, servicos: Store,
   documentos: FileText, treinamentos: BookOpenCheck, configuracoes: Settings2,
   plano: BadgeDollarSign, financeiro: WalletCards, alertas: BellRing, totem: Store,
-  "gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles,
+  "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles,
   "standalone-performance": LineChart, "standalone-precificacao": Calculator,
 };
 
