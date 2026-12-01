@@ -28,3 +28,14 @@ test("product matching prefers unique GTIN and does not silently resolve conflic
  assert.equal(normalizeInvoiceDecimal("1.0000"),"1");
  assert.equal(normalizeInvoiceDecimal("1.23450"),"1.2345");
 });
+
+test("CNPJ accepts all 14 digits including when pasted with punctuation", () => {
+ const { formatSupplierCnpj, onlyDigits } = mod.exports;
+ const digits = "12345678000123";
+ assert.equal(formatSupplierCnpj(digits), "12.345.678/0001-23");
+ assert.equal(formatSupplierCnpj("12.345.678/0001-23"), "12.345.678/0001-23");
+ assert.equal(onlyDigits(formatSupplierCnpj(digits)), digits);
+ assert.equal(formatSupplierCnpj("12345678"), "12.345.678");
+ assert.equal(formatSupplierCnpj("123456789"), "12.345.678/9");
+ assert.equal(formatSupplierCnpj("1234567800012345"), "12.345.678/0001-23");
+});

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { registerStockInvoice } from "@/app/erp/[tenant]/stock-invoice-actions";
-import { decodeInvoiceKey, onlyDigits, parseInvoiceXml, matchInvoiceProduct, type InvoiceProduct } from "@/lib/stock-invoice-import";
+import { decodeInvoiceKey, onlyDigits, formatSupplierCnpj, parseInvoiceXml, matchInvoiceProduct, type InvoiceProduct } from "@/lib/stock-invoice-import";
 
 type Option = { id: string; name: string };
 type Row = { id: number; productId: string; quantity: string; unitCost: string; ncm: string; cfop: string; description: string; unit: string; imported: boolean };
@@ -66,8 +66,8 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
     </div>
     <div className="grid grid-2">
       <label><span className="label">Fornecedor</span><input className="input" name="supplier" required maxLength={160} value={header.supplier} onChange={e => setField("supplier", e.target.value)} /></label>
-      <label><span className="label">CNPJ do fornecedor</span><input className="input" name="supplierCnpj" required inputMode="numeric" pattern="[0-9]{14}" maxLength={14} value={header.supplierCnpj} onChange={e => {
-        const value = onlyDigits(e.target.value);
+      <label><span className="label">CNPJ do fornecedor</span><input className="input" name="supplierCnpj" required inputMode="numeric" pattern="[0-9]{2}[.][0-9]{3}[.][0-9]{3}/[0-9]{4}-[0-9]{2}" maxLength={18} placeholder="00.000.000/0000-00" title="Informe os 14 dígitos do CNPJ" value={formatSupplierCnpj(header.supplierCnpj)} onChange={e => {
+        const value = onlyDigits(e.target.value).slice(0, 14);
         setHeader(old => ({ ...old, supplierCnpj: value, supplier: suppliers[value] ?? old.supplier }));
       }} /></label>
     </div>

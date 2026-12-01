@@ -1,6 +1,13 @@
 export type InvoiceProduct = { id: string; name: string; sku: string | null; barcode: string | null; costPrice: string };
 export type ImportedItem = { description: string; code: string; barcode: string; quantity: string; unitCost: string; ncm: string; cfop: string; unit: string };
 export const onlyDigits = (value: string) => value.replace(/\D/g, "");
+/** The 14 numeric positions are counted independently of display punctuation. */
+export function formatSupplierCnpj(raw: string): string {
+  const digits = onlyDigits(raw).slice(0, 14);
+  return [digits.slice(0, 2), digits.slice(2, 5), digits.slice(5, 8)].filter(Boolean).join(".")
+    + (digits.length > 8 ? "/" + digits.slice(8, 12) : "")
+    + (digits.length > 12 ? "-" + digits.slice(12, 14) : "");
+}
 export function decodeInvoiceKey(raw: string) {
   const key = onlyDigits(raw);
   if (!/^\d{44}$/.test(key) || key.slice(20, 22) !== "55" || !/^(0[1-9]|1[0-2])$/.test(key.slice(4, 6))) return null;
