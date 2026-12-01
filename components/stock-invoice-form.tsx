@@ -20,6 +20,7 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [xmlBase64, setXmlBase64] = useState("");
   const setField = (key: keyof typeof header, value: string) => setHeader(old => ({ ...old, [key]: value }));
   const setRow = (id: number, patch: Partial<Row>) => setRows(old => old.map(row => row.id === id ? { ...row, ...patch } : row));
   function fillKey() {
@@ -32,7 +33,10 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
     setBusy(true); setError(""); setMessage("");
     try {
       if (file.size > 2_000_000) throw Error("Arquivo acima do limite de 2 MB.");
-      const data = parseInvoiceXml(await file.text());
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const data = parseInvoiceXml(new TextDecoder("utf-8", { fatal:true }).decode(bytes));
+      let binary = ""; for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+      setXmlBase64(data.hasAuthorizationProtocol ? btoa(binary) : "");
       setHeader({ number: data.number, series: data.series, accessKey: data.accessKey, supplier: data.supplier, supplierCnpj: data.supplierCnpj,
         issuedOn: data.issuedOn, receivedOn: today(), total: data.total, notes: data.notes.slice(0, 1000) });
       setRows(data.items.map(item => ({ id: next.current++, productId: matchInvoiceProduct(item, products), quantity: item.quantity,
@@ -44,6 +48,7 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
   }
   return <form action={registerStockInvoice} className="erp-quick-form">
     <input type="hidden" name="tenantCode" value={tenantCode} />
+    <input type="hidden" name="xmlBase64" value={xmlBase64} />
     <div className="card">
       <h3>Preenchimento automático</h3>
       <label><span className="label">Importar XML da NF-e</span>
@@ -51,10 +56,11 @@ export function StockInvoiceForm({ tenantCode, units, products, suppliers, recei
           onChange={event => { const file = event.target.files?.[0]; if (file && (header.number || rows.some(r => r.productId)) &&
             !window.confirm("Substituir os dados atuais do formulário pelo XML?")) { event.target.value = ""; return; } if (file) void importXml(file); }} />
       </label>
-      <p className="muted small">Importação opcional. O arquivo é lido localmente no navegador; o XML original não é arquivado. Nenhuma entrada é efetuada até confirmar.</p>
+      <p className="muted small">Importação opcional. XML com protocolo informado será arquivado junto à entrada após confirmação e conferência do CNPJ. Nenhuma entrada é efetuada até confirmar.</p>
       {message && <p role="status" className="notice">{message}</p>}
       {error && <p role="alert" className="notice error-notice">{error}</p>}
     </div>
+    {xmlBase64 && <p className="small muted">XML original anexado. <button type="button" className="btn secondary" onClick={()=>setXmlBase64("")}>Remover anexo</button></p>}
     <div className="grid grid-2">
       <label><span className="label">Chave de acesso da NF-e (44 dígitos)</span><input className="input" name="accessKey" inputMode="numeric" pattern="[0-9]{44}" maxLength={44} value={header.accessKey} onChange={e => setField("accessKey", onlyDigits(e.target.value))} /></label>
       <div className="actions"><button type="button" className="btn secondary" disabled={busy || header.accessKey.length !== 44} onClick={fillKey}>Preencher pela chave</button></div>

@@ -25,6 +25,7 @@ export async function StockInvoices({ shopId, tenantCode, canManage, result }: {
     registrada: "Nota registrada e estoque atualizado.",
     duplicada: "Esta nota já foi registrada. Nenhuma nova entrada foi realizada.",
     invalido: "Confira os dados da nota, os produtos e a filial.",
+    xml: "XML não arquivado: confira chave, data, protocolo e CNPJ destinatário da filial. Configure o CNPJ ou remova o anexo para lançar manualmente.",
     permissao: "Seu perfil não possui permissão.",
     erro: "Não foi possível confirmar a entrada. Confira o histórico antes de tentar novamente.",
   };

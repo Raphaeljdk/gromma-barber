@@ -71,6 +71,7 @@ import { ManagementCashClosing } from "@/components/management-cash-closing";
 import { ManagementProductivity } from "@/components/management-productivity";
 import { StockPurchases } from "@/components/stock-purchases";
 import { StockInvoices } from "@/components/stock-invoices";
+import { FiscalXmlExports } from "@/components/fiscal-xml-exports";
 import { StockNotifications } from "@/components/stock-notifications";
 import { InventoryNotificationBell } from "@/components/inventory-notification-bell";
 import { loadInventoryNotifications } from "@/lib/inventory-notifications";
@@ -1322,6 +1323,7 @@ export async function TenantERPView({
               <h3>Histórico fiscal</h3>
               <p className="small muted">Consulta de documentos ainda indisponível. Não há conexão com o autorizador configurada nesta tela.</p>
             </div>
+            <FiscalXmlExports tenantCode={tenantCode} units={shop.units.map(unit=>({id:unit.id,name:unit.name}))} today={todayDate}/>
           </section>
         )}
 
