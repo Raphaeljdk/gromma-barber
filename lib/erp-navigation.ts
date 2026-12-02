@@ -92,12 +92,12 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
           { id: "rel-fin-vendas-lucro", label: "Vendas e lucro" },
         ] },
         { id: "relatorios-clientes", label: "Clientes", children: [
-          { id: "rel-cli-frequencia", label: "Frequência do cliente" },
-          { id: "rel-cli-agendamento", label: "Histórico de agendamento" },
-          { id: "rel-cli-vendas-produtos", label: "Histórico de vendas de produtos" },
-          { id: "rel-cli-servicos", label: "Serviços" },
+          { id: "rel-cli-frequencia", label: "Frequência do cliente", route: "rel-cli-frequencia" },
+          { id: "rel-cli-agendamento", label: "Histórico de agendamento", route: "rel-cli-agendamento" },
+          { id: "rel-cli-vendas-produtos", label: "Histórico de vendas de produtos", route: "rel-cli-vendas-produtos" },
+          { id: "rel-cli-servicos", label: "Serviços", route: "rel-cli-servicos" },
           { id: "rel-cli-novos", label: "Clientes novos", route: "relatorios-clientes-novos" },
-          { id: "rel-cli-periodo", label: "Período e serviços" },
+          { id: "rel-cli-periodo", label: "Período e serviços", route: "rel-cli-periodo" },
         ] },
         { id: "relatorios-profissionais", label: "Profissionais", children: [
           { id: "rel-pro-comissoes", label: "Comissões", route: "comissoes" },
