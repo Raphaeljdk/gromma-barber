@@ -12,3 +12,8 @@ html[data-theme="dark"] .tenant-erp .agenda-interactive .agenda-professional-lan
  border-left-color:rgba(130,193,204,.18) !important;
  border-top-color:rgba(130,193,204,.20) !important;
 }
+
+/* Superfícies neutras da agenda; preservar cores dos cartões e dos planos. */
+html[data-theme="light"] .tenant-erp .agenda-interactive :is(.agenda-professional-lane,.agenda-professional-head,.agenda-time-column,.agenda-time-header){background:#fff!important;}
+html[data-theme="light"] .tenant-erp .agenda-interactive .agenda-slot:not(:disabled):not(:hover):not(:focus-visible){background:transparent!important;}
+html[data-theme="light"] .tenant-erp .agenda-interactive .agenda-slot:not(:disabled):is(:hover,:focus-visible){background:#edf4f6!important;}

@@ -11,6 +11,10 @@ import { unitPolicy } from "@/lib/unit-operations-policy";
 import { SubscriptionReports } from "@/components/subscription-reports";
 import { ClubManagementPanels, CLUB_MANAGEMENT_MODULES, type ClubManagementModule } from "@/components/erp-club-management";
 import { SUBSCRIPTION_REPORTS } from "@/lib/subscription-reports";
+import { FINANCIAL_MANAGEMENT_REPORTS } from "@/lib/management-finance-model";
+import { ManagementFinanceReport } from "@/components/management-finance-report";
+import {PROFESSIONAL_REPORTS} from "@/lib/professional-reports-model";
+import {ProfessionalReports} from "@/components/professional-reports";
 import { createClubInvite } from "./subscription-actions";
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
@@ -197,6 +201,8 @@ const PENDING_MODULE_DESCRIPTIONS: Record<string, string> = {
 
 const MODULE_TITLES: Record<string, string> = {
   ...SUBSCRIPTION_REPORTS,
+  ...FINANCIAL_MANAGEMENT_REPORTS,
+  ...PROFESSIONAL_REPORTS,
   assinantes: "Quantidade de assinantes",
   dashboard: "Dashboard",
   agenda: "Agenda",
@@ -431,6 +437,7 @@ export async function TenantERPView({
   const financeSelectedUnit = shop.units.some(unit=>unit.id===valueOf("finFilial")&&unit.active) ? valueOf("finFilial") : "";
   const controlledModulePermission = ["clube-pag","clube-pagamentos","clube-recebiveis","clube-pote","clube-transacoes"].includes(activeModule) ? "VIEW_FINANCE"
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
+    : Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule) || Object.hasOwn(PROFESSIONAL_REPORTS,activeModule) ? "VIEW_FINANCE"
     : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf") ? "VIEW_FINANCE"
     : activeModule === "comissoes" ? "VIEW_COMMISSIONS"
     : activeModule === "relatorios" || Object.hasOwn(CUSTOMER_REPORTS,activeModule) || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
@@ -1682,6 +1689,7 @@ export async function TenantERPView({
               <div className="gromma-service-extra-row">
                 <label><span className="label">Tempo em fichas (min)</span><input className="input" name="ticketValue" type="number" min="1" max="600" step="1" placeholder="Usar duração padrão"/></label>
                 <label><span className="label">Período para recompra (dias)</span><input className="input" name="repurchaseDays" type="number" min="0" max="3650" step="1" placeholder="Opcional" /></label>
+                <label><span className="label">Custo unitário (R$)</span><input className="input" name="costPrice" type="number" min="0" max="99999999" step="0.01" placeholder="Informe o custo direto" required/></label>
                 <label><span className="label">Pontos por serviço</span><input className="input" name="pointsEarned" type="number" min="0" max="10000" step="1" defaultValue="0"/><small className="muted">Pontuação do serviço por unidade realizada; 0 não pontua.</small></label>
                 <label><span className="label">Categoria</span><input className="input" name="category" list="gromma-service-categories"
                   maxLength={80} placeholder="Selecione ou digite uma categoria"/></label>
@@ -1716,13 +1724,14 @@ export async function TenantERPView({
           />
 
           <div className="table-wrap gromma-services-list"><table>
-            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Pontuação do serviço</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Serviço</th><th>Tempo de agenda</th><th>Valor</th><th>Custo</th><th>Pontuação do serviço</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody>{servicesTotal ? services.map(service=>{
               const meta=workspace.serviceCatalogSettings[service.id];
               return <tr key={service.id}>
                 <td><strong>{service.name}</strong></td>
                 <td>{effectiveServiceMinutes(service.durationMinutes,meta)} min{meta?.walkIn?" · Encaixe":""}</td>
                 <td>{brl(Number(service.price))}</td>
+                <td>{meta?.costPrice==null?"Não informado":brl(meta.costPrice)}</td>
                 <td>{meta?.pointsEarned??0} pontos</td>
                 <td><span className={"badge "+(meta?.hidden?"pending":"approved")}>{meta?.hidden?"Oculto / exclusivo":"Ativo"}</span></td>
                 <td>{isOwner?<div className="gromma-service-row-actions">
@@ -1732,7 +1741,7 @@ export async function TenantERPView({
                   <ArchiveServiceButton tenantCode={tenantCode} serviceId={service.id} name={service.name}/>
                 </div>:<span className="small muted">Somente proprietário</span>}</td>
               </tr>;
-            }) : <tr><td colSpan={6} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={7} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/servicos`} searchParams={qs} param="servicosPage" page={servicosPage} total={servicesTotal} pageSize={pageSize} hash="servicos" label="serviços" />
         </section>
@@ -1798,6 +1807,8 @@ export async function TenantERPView({
             isOwner={isOwner} ok={actionOk} error={actionError}/>}
 
         {activeModule==="clube-planos"&&<ClubPlansPanel tenantCode={tenantCode} plans={workspace.clubPlans} services={shop.services.map(s=>({id:s.id,name:s.name}))} products={await prisma.product.findMany({where:{barberShopId:shop.id,active:true},select:{id:true,name:true}})} categories={workspace.stockCategories.map(s=>({id:s,name:s}))} professionals={shop.users.filter(u=>["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=>({id:u.id,name:u.name}))} isOwner={isOwner} ok={actionOk} error={actionError}/>}
+        {Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule) && <ManagementFinanceReport view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
+        {Object.hasOwn(PROFESSIONAL_REPORTS,activeModule) && <ProfessionalReports view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
         {SUBSCRIPTION_REPORTS[activeModule] && <SubscriptionReports report={activeModule} tenantCode={tenantCode} shopId={shop.id} workspace={workspace} canFinance={isOwner} searchParams={qs} />}
 
         <section id="assinaturas" className="demo-section" hidden={Boolean(moduleId && moduleId !== "assinaturas")}>

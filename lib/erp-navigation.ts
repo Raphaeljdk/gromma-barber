@@ -86,10 +86,11 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
           { id: "rel-ass-pontos", label: "Resgate de pontos", route: "assinaturas-resgate-pontos" },
         ] },
         { id: "relatorios-financeiro", label: "Financeiro", children: [
-          { id: "rel-fin-estornos", label: "Estornos" },
-          { id: "rel-fin-faturamento", label: "Faturamento" },
-          { id: "rel-fin-movimentacoes", label: "Movimentações" },
-          { id: "rel-fin-vendas-lucro", label: "Vendas e lucro" },
+          { id: "rel-fin-estornos", label: "Estornos", route: "rel-fin-estornos" },
+          { id: "rel-fin-faturamento", label: "Faturamento", route: "rel-fin-faturamento" },
+          { id: "rel-fin-saidas", label: "Saídas", route: "rel-fin-saidas" },
+          { id: "rel-fin-movimentacoes", label: "Movimentações", route: "rel-fin-movimentacoes" },
+          { id: "rel-fin-vendas-lucro", label: "Vendas e lucro", route: "rel-fin-vendas-lucro" },
         ] },
         { id: "relatorios-clientes", label: "Clientes", children: [
           { id: "rel-cli-frequencia", label: "Frequência do cliente", route: "rel-cli-frequencia" },
@@ -101,9 +102,9 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
         ] },
         { id: "relatorios-profissionais", label: "Profissionais", children: [
           { id: "rel-pro-comissoes", label: "Comissões", route: "comissoes" },
-          { id: "rel-pro-mc", label: "MC por profissional" },
-          { id: "rel-pro-ticket-clientes", label: "Ticket médio por clientes distintos" },
-          { id: "rel-pro-ticket-atendimento", label: "Ticket médio por atendimento" },
+          { id: "rel-pro-mc", label: "MC por profissional", route: "rel-pro-mc" },
+          { id: "rel-pro-ticket-clientes", label: "Ticket médio por clientes distintos", route: "rel-pro-ticket-clientes" },
+          { id: "rel-pro-ticket-atendimento", label: "Ticket médio por atendimento", route: "rel-pro-ticket-atendimento" },
         ] },
       ] },
       { id: "extra-gerencial", label: "Gerencial", route: "gerencial" },
