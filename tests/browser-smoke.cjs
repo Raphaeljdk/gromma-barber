@@ -74,6 +74,30 @@ async function run() {
         await page.screenshot({ path: path.join(snapshots, device.name + "-login.png"),
           fullPage: true });
 
+        // Fixture tests actual compiled application CSS with a non-default brand,
+        // no production token or database access required.
+        await page.evaluate(() => {
+          const fixture=document.createElement("div");
+          fixture.id="kiosk-theme-fixture";
+          fixture.style.cssText="position:fixed;inset:0;z-index:99999;overflow:auto";
+          fixture.innerHTML='<main class="gromma-kiosk" data-totem-brand style="--kiosk-bg:#123456;--kiosk-wallpaper:linear-gradient(225deg,#123456 0%,#654321 100%);--kiosk-surface:#345678;--kiosk-text:#ffffff;--kiosk-accent:#abcd12;--kiosk-on-accent:#111111"><div class="kiosk-shell"><header><h1>Totem de teste</h1></header><div class="kiosk-modules"><button><strong>Novo agendamento</strong><span>Escolha um horário</span></button></div><form><label>Nome<input placeholder="Nome"/></label><button class="kiosk-primary" type="button"><span>Confirmar</span></button></form></div></main>';
+          document.body.appendChild(fixture);
+        });
+        for(const theme of ["light","dark"]){
+          const colors=await page.evaluate(theme=>{
+            document.documentElement.dataset.theme=theme;
+            const root=document.querySelector("#kiosk-theme-fixture"),style=s=>getComputedStyle(root.querySelector(s));
+            return {gradient:style("main").backgroundImage,heading:style("h1").color,surface:style(".kiosk-modules button").backgroundColor,field:style("input").backgroundColor,primary:style(".kiosk-primary").backgroundColor,primaryText:style(".kiosk-primary span").color};
+          },theme);
+          assert.match(colors.gradient,/linear-gradient\(225deg, rgb\(18, 52, 86\).*rgb\(101, 67, 33\)/);
+          assert.equal(colors.heading,"rgb(255, 255, 255)");
+          assert.equal(colors.surface,"rgb(52, 86, 120)");
+          assert.equal(colors.field,"rgb(52, 86, 120)");
+          assert.equal(colors.primary,"rgb(171, 205, 18)");
+          assert.equal(colors.primaryText,"rgb(17, 17, 17)");
+        }
+        await page.screenshot({path:path.join(snapshots,device.name+"-totem-theme.png")});
+        await page.evaluate(()=>{document.querySelector("#kiosk-theme-fixture")?.remove();document.documentElement.dataset.theme="light";});
         assert.deepEqual(errors, [], "Erros de renderização JS nas páginas públicas");
         process.stdout.write("OK Chromium " + device.name + " (home e login sem overflow)\n");
       } finally {
