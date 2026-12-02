@@ -805,6 +805,8 @@ export async function createService(formData: FormData) {
   const hidden = formData.get("hidden")==="on";
   const walkIn = formData.get("walkIn")==="on";
   const pointsEarned=Number(text(formData,"pointsEarned",8)||"0");
+  const costRaw=text(formData,"costPrice",28);
+  const costPrice=costRaw?decimal(formData,"costPrice"):null;
 
   if (
     name.length < 2 ||
@@ -816,6 +818,7 @@ export async function createService(formData: FormData) {
     price > 99999999 ||
     (ticketValue!==null && (!Number.isSafeInteger(ticketValue)||ticketValue<1||ticketValue>600)) ||
     (repurchaseDays!==null && (!Number.isSafeInteger(repurchaseDays)||repurchaseDays<0||repurchaseDays>3650)) ||
+    (costPrice!==null&&(!Number.isFinite(costPrice)||costPrice<0||costPrice>99999999))||
     !Number.isSafeInteger(pointsEarned)||pointsEarned<0||pointsEarned>10000
   ) {
     redirect(`${path}?erro=servico#servicos`);
@@ -832,14 +835,14 @@ export async function createService(formData: FormData) {
       });
       const ws=readWorkspace(fresh.enabledFeatures);
       ws.serviceCatalogSettings[created.id]={
-        ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned,
+        ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned,costPrice,
       };
       await tx.barberShop.update({where:{id:shop.id},data:{
         enabledFeatures:writeWorkspace(fresh.enabledFeatures,ws),
       }});
       await tx.adminAuditLog.create({data:{
         barberShopId:shop.id,adminEmail:viewer.email,action:"SERVICE_CREATED",
-        details:{serviceId:created.id,category,startingFrom,hidden,walkIn,pointsEarned}
+        details:{serviceId:created.id,category,startingFrom,hidden,walkIn,pointsEarned,costPrice}
       }});
     },{isolationLevel:"Serializable"});
   } catch (error) {
@@ -872,12 +875,15 @@ export async function updateService(formData:FormData){
   const hidden=formData.get("hidden")==="on";
   const walkIn=formData.get("walkIn")==="on";
   const pointsEarned=Number(text(formData,"pointsEarned",8)||"0");
+  const costRaw=text(formData,"costPrice",28);
+  const costPrice=costRaw?decimal(formData,"costPrice"):null;
   if(!serviceId||name.length<2||!Number.isSafeInteger(durationMinutes)||
      durationMinutes<5||durationMinutes>600||
      !Number.isFinite(price)||price<0||price>99999999||
      (ticketValue!==null&&(!Number.isSafeInteger(ticketValue)||ticketValue<1||ticketValue>600))||
      (repurchaseDays!==null&&(!Number.isSafeInteger(repurchaseDays)||repurchaseDays<0||repurchaseDays>3650))||
-     !Number.isSafeInteger(pointsEarned)||pointsEarned<0||pointsEarned>10000)
+     (costPrice!==null&&(!Number.isFinite(costPrice)||costPrice<0||costPrice>99999999))||
+    !Number.isSafeInteger(pointsEarned)||pointsEarned<0||pointsEarned>10000)
     redirect(`${path}?erro=servico#servicos`);
   try{
     await prisma.$transaction(async tx=>{
@@ -892,7 +898,7 @@ export async function updateService(formData:FormData){
       const ws=readWorkspace(fresh.enabledFeatures);
       const oldMeta=ws.serviceCatalogSettings[serviceId]??null;
       ws.serviceCatalogSettings[serviceId]={
-        ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned,
+        ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned,costPrice,
       };
       await tx.barberShop.update({where:{id:shop.id},data:{
         enabledFeatures:writeWorkspace(fresh.enabledFeatures,ws),
@@ -901,7 +907,7 @@ export async function updateService(formData:FormData){
         barberShopId:shop.id,adminEmail:viewer.email,action:"SERVICE_UPDATED",
         details:{
           serviceId,previous:{name:old.name,price:String(old.price),durationMinutes:old.durationMinutes,metadata:oldMeta},
-          updated:{name,price,durationMinutes,ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned},
+          updated:{name,price,durationMinutes,ticketValue,repurchaseDays,category,startingFrom,hidden,walkIn,pointsEarned,costPrice},
         } as Prisma.InputJsonValue,
       }});
     },{isolationLevel:"Serializable"});

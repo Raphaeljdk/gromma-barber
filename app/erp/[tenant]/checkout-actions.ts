@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { readWorkspace, writeWorkspace, workspaceId, type ErpWorkspace } from "@/lib/erp-workspace";
 import { cents, paymentAmounts, PAYMENT_METHODS, PAYMENT_LABELS, validatePayments, sessionTotals, calculateCheckoutPricing, parseAppliedItemDiscounts, servicesFromCommandLines, canReopenCommand, type CheckoutDiscountInput } from "@/lib/checkout";
 import { unitPolicy } from "@/lib/unit-operations-policy";
+import { estimatePaymentFees } from "@/lib/management-finance-model";
 import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
 import { hasProfessionalPermission } from "@/lib/professional-profile";
 import {awardPaidServices,rewardReferral,undoCheckoutRewards} from "@/lib/loyalty";
@@ -336,7 +337,15 @@ export async function checkoutCommand(form: FormData) {
           earnedPoints:earned,referralPoints:referred},
       }});
     }
-    workspace.commandPayments.push({ id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(), amounts,
+    const costSnapshots:Record<string,number|null>={};
+    for(const item of command.items){
+      const serviceId=workspace.serviceLines.find(line=>line.itemId===item.id)?.serviceId;
+      const productId=workspace.productLines.find(line=>line.itemId===item.id)?.productId;
+      if(item.kind==="SERVICE")costSnapshots[item.id]=serviceId?workspace.serviceCatalogSettings[serviceId]?.costPrice??null:null;
+      else if(item.kind==="PRODUCT"&&productId){const product=await tx.product.findFirst({where:{id:productId,barberShopId:shopId},select:{costPrice:true}});costSnapshots[item.id]=product?.costPrice==null?null:Number(product.costPrice);}
+    }
+    const feeSnapshotCents=estimatePaymentFees(amounts,workspace.unitPolicies[command.unitId]);
+    workspace.commandPayments.push({ costSnapshots,feeSnapshotCents,id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(), amounts,
       couponCode: pricing.couponCode || undefined, couponId:pricing.couponCode?coupon?.id:undefined,
       couponCents:pricing.couponCode?pricing.couponCents:undefined,
       customerId:command.customerId??undefined,operatorId:actor,paidTotalCents:pricing.totalCents,

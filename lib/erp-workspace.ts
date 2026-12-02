@@ -253,6 +253,7 @@ export type ServiceCatalogMetadata={
   hidden:boolean;
   walkIn:boolean;
   pointsEarned?:number;
+  costPrice?:number|null;
 };
 /** Keep tenant timezone validation safe in isolated workspace replays as well as runtime. */
 function isValidBusinessTimeZone(value:string):boolean{
@@ -751,6 +752,7 @@ export function readWorkspace(value: Prisma.JsonValue | null | undefined): ErpWo
         const meta=record(raw);
         const optionalNumber=(value:unknown,max:number)=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=max?value:null;
         return [id,{
+          costPrice:optionalNumber(meta.costPrice,99999999),
           ticketValue:optionalNumber(meta.ticketValue,1000000),
           repurchaseDays:optionalNumber(meta.repurchaseDays,3650),
           category:typeof meta.category==="string"?meta.category.slice(0,80):"",
