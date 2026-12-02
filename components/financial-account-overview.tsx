@@ -117,7 +117,7 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
         <Link className={styles.pay} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-despesa"}><Plus size={15}/> Adicionar conta a pagar</Link>
         <Link className={styles.receive} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-receita"}><Plus size={15}/> Adicionar conta a receber</Link>
       </div>}
-      <div className={styles.metrics}>{metrics.map(metric=><div key={metric.label} className={[styles.metric,styles[metric.tone]].join(" ")}><span>{metric.label}</span><strong>{brl(metric.value)}</strong></div>)}</div>
+      <div className={styles.metrics+" gromma-kpis"}>{metrics.map(metric=><div key={metric.label} data-finance-tone={payable||metric.label==="Taxas"?"out":"in"} className={[styles.metric,styles[metric.tone]].join(" ")}><span>{metric.label}</span><strong>{brl(metric.value)}</strong></div>)}</div>
     </section>
     <section className={styles.panel} id="finance-listagem">
       <h3>Listagem</h3>

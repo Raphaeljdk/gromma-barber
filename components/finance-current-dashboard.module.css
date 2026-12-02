@@ -50,3 +50,5 @@ button.metric:hover,.categoryHeader:hover,.barButton:hover{background:color-mix(
 @media(max-width:1200px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.filterFields{grid-template-columns:repeat(2,minmax(0,1fr))}.filterFields label:first-child{grid-column:1 / -1}.submit{grid-column:1 / -1}.filters,.section{padding:14px}}
 @media(max-width:480px){.metrics{grid-template-columns:minmax(0,1fr)}.metric{min-height:118px}.filterFields{grid-template-columns:minmax(0,1fr)}.filterFields label:first-child,.submit{grid-column:auto}.metricValue{font-size:1.4rem}}
+
+.metric{border-bottom-width:1px;min-height:84px}.metricTop{display:none}.metricNote{margin-top:0}.categoryMetric{padding:0}.categoryTotal,.barTrack span{color:var(--gromma-flow,var(--metric-color))}.barTrack span{background:var(--gromma-flow,var(--metric-color))}

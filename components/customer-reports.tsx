@@ -16,7 +16,7 @@ export async function CustomerReports({view,shopId,tenantCode,workspace,query,ca
  const select=(name:string,label:string,value:string,choices:{id:string;name:string}[],empty="Todos")=><label>{label}<select className="select" name={name} defaultValue={value}><option value="">{empty}</option>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>;
  return <section className={styles.wrap}>
   <header><div className="eyebrow">Relatórios / Clientes</div><h2>{r.title}</h2><p className="muted">Indicadores e histórico do período selecionado.</p></header>
-  <div className={styles.metrics}>{r.metrics.map(m=><article key={m.label}><span>{m.label}</span><strong>{m.value}</strong></article>)}</div>
+  <div className={styles.metrics+" gromma-kpis"}>{r.metrics.map(m=><article key={m.label}><span>{m.label}</span><strong>{m.value}</strong></article>)}</div>
   <form method="get" action={base} className={styles.panel}><h3>Filtros</h3><div className={styles.filters}>
    <label>De<input className="input" type="date" name="de" defaultValue={f.from} required/></label><label>Até<input className="input" type="date" name="ate" defaultValue={f.to} required/></label>
    {!simple&&select("filial","Filial",f.unit,r.units,"Todas")}

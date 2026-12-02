@@ -136,7 +136,7 @@ export async function ClubManagementPanels({tenantCode,shopId,workspace,view,mon
     {view==="clube-pag"&&<div className={styles.dashboard}>
       <article className={styles.summaryCard}>
         <div className={styles.cardHeading}><span className={styles.headingIcon}><UsersRound size={17}/></span>Clientes ativos</div>
-        <div className={styles.customerGrid}>
+        <div className={styles.customerGrid+" gromma-kpis"}>
           {[
             {label:"Total",value:String(eligibleMembers.length)},
             {label:"Em dia",value:String(onTimeMembers)},
@@ -151,7 +151,7 @@ export async function ClubManagementPanels({tenantCode,shopId,workspace,view,mon
       <div className={styles.summaryRow}>
         <article className={styles.ticketCard}>
           <div className={styles.cardHeading}><span className={styles.headingIcon}><ReceiptText size={17}/></span>Ticket médio</div>
-          <div className={styles.ticketGrid}>
+          <div className={styles.ticketGrid+" gromma-kpis"}>
             <div><span className={styles.statLabel}>Ticket médio das assinaturas</span><strong className={styles.statValue}>{brl(subscriptionTicket)}</strong></div>
             <div><span className={styles.statLabel}>Ticket médio das comandas</span><strong className={styles.statValue}>{brl(commandTicketAverage)}</strong></div>
           </div>

@@ -46,7 +46,7 @@ function Select({ name, label, value, options }: { name: string; label: string; 
   return <label className={styles.field}><span>{label}</span><select className="select" name={name} defaultValue={value}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
 }
 function Summary({ items }: { items: { label: string; value: string; detail?: string }[] }) {
-  return <div className={styles.summary}>{items.map(item => <article className={styles.stat} key={item.label}><span>{item.label}</span><strong>{item.value}</strong>{item.detail && <small>{item.detail}</small>}</article>)}</div>;
+  return <div className={styles.summary+" gromma-kpis"}>{items.map(item => <article className={styles.stat} key={item.label}><span>{item.label}</span><strong>{item.value}</strong>{item.detail && <small>{item.detail}</small>}</article>)}</div>;
 }
 function Table({ columns, rows, empty }: { columns: string[]; rows: { id: string; cells: React.ReactNode[] }[]; empty: string }) {
   return <div className={"table-wrap " + styles.list}><table><thead><tr>{columns.map(column => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.length ? rows.map(row => <tr key={row.id}>{row.cells.map((cell, i) => <td key={i}>{cell}</td>)}</tr>) : <tr><td colSpan={columns.length}>{empty}</td></tr>}</tbody></table></div>;

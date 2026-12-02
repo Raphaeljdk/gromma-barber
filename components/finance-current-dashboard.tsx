@@ -65,11 +65,11 @@ export function FinanceCurrentDashboard({
 
   const card = (key: FinanceDetail, label: string, value: number, tone: string, Icon: typeof WalletCards, note: string) => (
     <button type="button" key={key} aria-pressed={detail === key}
-      className={[styles.metric, styles[tone], detail === key ? styles.active : ""].join(" ")}
+      data-finance-tone={["despesas","estornos"].includes(key)||value<0?"out":"in"} className={[styles.metric, "gromma-kpi-card", styles[tone], detail === key ? styles.active : ""].join(" ")}
       onClick={() => openDetail(key)}>
       <span className={styles.metricTop}><span className={styles.metricIcon}><Icon size={19} /></span><ChevronDown size={17} className={styles.cardChevron}/></span>
       <span className={styles.metricLabel}>{label}</span>
-      <strong className={styles.metricValue}>{money(value)}</strong>
+      <strong data-finance-value className={styles.metricValue}>{money(value)}</strong>
       <span className={styles.metricNote}>{note}</span>
     </button>
   );
@@ -98,19 +98,19 @@ export function FinanceCurrentDashboard({
     <section className={styles.section} aria-labelledby="finance-cash-title">
       <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Módulo 01</span><h2 id="finance-cash-title">Demonstrativo do caixa</h2></div><span className={styles.periodPill}>{date(startDate + "T12:00:00-03:00")} a {date(endDate + "T12:00:00-03:00")}</span></div>
       <div className={styles.metrics}>
-        {card("bruto", "Faturamento bruto", totals.bruto, "blue", ArrowUpRight, "Receitas recebidas no período")}
+        {card("bruto", "Faturamento bruto", totals.bruto, "green", ArrowUpRight, "Receitas recebidas no período")}
         {card("despesas", "Despesas", totals.despesas, "red", ArrowDownRight, "Despesas pagas no período")}
         {card("liquido", "Faturamento líquido", totals.liquido, "green", WalletCards, "Recebimentos menos despesas")}
-        {card("receber", "A receber", totals.receber, "amber", ReceiptText, "Receitas com vencimento no período")}
+        {card("receber", "A receber", totals.receber, "green", ReceiptText, "Receitas com vencimento no período")}
       </div>
     </section>
 
     <section className={styles.section} aria-labelledby="finance-breakdown-title">
       <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Módulo 02</span><h2 id="finance-breakdown-title">Receita / Despesa detalhada</h2></div></div>
       <div className={styles.metrics}>
-        {card("assinaturas", "Receita de assinaturas", totals.assinaturas, "violet", WalletCards, "Recebimentos confirmados do clube")}
-        {card("comandas", "Receita de comandas", totals.comandas, "cyan", FileText, "Comandas pagas no período")}
-        <div className={[styles.metric, styles.categoryMetric, styles.gold, ["categorias","operacionais","fixas","comissoes"].includes(detail || "") ? styles.active : ""].join(" ")}>
+        {card("assinaturas", "Receita de assinaturas", totals.assinaturas, "green", WalletCards, "Recebimentos confirmados do clube")}
+        {card("comandas", "Receita de comandas", totals.comandas, "green", FileText, "Comandas pagas no período")}
+        <div data-finance-tone="out" className={[styles.metric, "gromma-kpi-card", styles.categoryMetric, styles.red, ["categorias","operacionais","fixas","comissoes"].includes(detail || "") ? styles.active : ""].join(" ")}>
           <button type="button" aria-pressed={detail === "categorias"} className={styles.categoryHeader} onClick={() => openDetail("categorias")}>
             <span className={styles.metricTop}><span className={styles.metricIcon}><ArrowDownRight size={19}/></span><ChevronDown size={17} className={styles.cardChevron}/></span>
             <span className={styles.metricLabel}>Despesas por categoria</span>
@@ -123,7 +123,7 @@ export function FinanceCurrentDashboard({
             </button>)}
           </div>
         </div>
-        {card("estornos", "Estornos", totals.estornos, "rose", RotateCcw, refundPending + " solicitação(ões) pendente(s)")}
+        {card("estornos", "Estornos", totals.estornos, "red", RotateCcw, refundPending + " solicitação(ões) pendente(s)")}
       </div>
     </section>
 
