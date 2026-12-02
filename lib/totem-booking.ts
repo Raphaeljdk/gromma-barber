@@ -67,8 +67,12 @@ export async function book(tx:Prisma.TransactionClient,c:Ctx,i:{identity:Identit
  return {code:a.id,service:service.name,professional:slot.barberName,day:i.day,time:i.time};
 }
 export async function checkin(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string,code:string){
- if(!/^\d{10,11}$/.test(phone)||(!code&&!validCpf(cpf)))throw Error("Informe telefone com DDD e CPF válido, ou o código do agendamento.");
- const ids=(await phoneMatches(tx,c,phone)).filter(x=>x.active&&(code||!!x.cpf&&digits(x.cpf)===cpf)).map(x=>x.id);
+ const phoneOk=/^\d{10,11}$/.test(phone),cpfOk=validCpf(cpf);
+ if(code?!phoneOk:phoneOk===cpfOk)throw Error("Escolha telefone com DDD ou CPF válido.");
+ const formatted=cpfOk?cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9):"";
+ const matches=phoneOk?await phoneMatches(tx,c,phone):await tx.customer.findMany({where:{barberShopId:c.shop.id,active:true,OR:[{cpf},{cpf:formatted}]},select:{id:true,active:true},take:2});
+ const ids=matches.filter(x=>x.active).map(x=>x.id);
+ if(!code&&ids.length!==1)throw Error("Não foi possível realizar check-in. Use o código do agendamento ou procure a recepção.");
  const now=new Date(),start=new Date(dayKey(now)+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const found=await tx.appointment.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:{in:ids},status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN"]},startsAt:{gte:start,lt:end},...(code?{id:code}:{})},select:{id:true,status:true,startsAt:true,endsAt:true,customerId:true,barberId:true}});
  const eligible=found.filter(a=>a.startsAt.getTime()-now.getTime()<=3600000&&(a.endsAt??a.startsAt).getTime()+3600000>=now.getTime());

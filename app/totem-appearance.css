@@ -13,3 +13,20 @@ html[data-theme] body [data-totem-brand].gromma-kiosk .kiosk-modules button:hove
 @media(max-width:950px){.ta-editor{grid-template-columns:1fr}.ta-preview-panel{position:static}}@media(max-width:430px){.ta-color-grid{grid-template-columns:1fr}.ta-palettes{grid-template-columns:repeat(3,minmax(0,1fr))}.ta-preview-frame{border-width:4px}.ta-live-preview .kiosk-modules button{min-height:100px!important}}
 
 .ta-controls{border:0;padding:0;margin:0;min-width:0}.ta-saved{font-size:.82rem;color:#18794e;line-height:1.5;margin:0}.ta-controls:disabled{opacity:.8}.ta-controls:disabled button{cursor:wait}
+
+/* Cards retain the time geometry, prioritize the customer and never overlay labels. */
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card{box-sizing:border-box!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;min-width:0!important;min-height:0!important;margin:2px 0 0!important;padding:4px 7px!important;gap:2px!important;overflow:hidden!important;container-type:inline-size;text-align:left!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card>strong,html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card>small{display:block;flex:none;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--erp-text)!important;line-height:1.2!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card>strong{font-size:12px!important;font-weight:750!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card>small{font-size:11px!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-card-top{flex:none;display:flex;min-width:0;gap:4px;align-items:center;justify-content:space-between;overflow:hidden}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card time{font-size:10px!important;color:var(--erp-text)!important;line-height:1.2!important;overflow:hidden;text-overflow:ellipsis}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-card-status{flex:0 1 auto;min-width:8px;max-width:48%;font-size:9px;line-height:1.15;padding:1px 4px}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-signals{position:static!important;flex:none;display:flex;gap:4px;overflow:hidden;max-width:100%;color:var(--erp-text)!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=short],[data-card-size=tiny],[data-card-mode=compact]){gap:0!important;padding:2px 5px!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=short],[data-card-size=tiny],[data-card-mode=compact])>small,html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=short],[data-card-size=tiny],[data-card-mode=compact]) .agenda-signals{display:none!important}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=short],[data-card-size=tiny],[data-card-mode=compact]) .agenda-card-status{width:8px;min-width:8px;height:8px;border:0;border-radius:50%;background:var(--gromma-status-color);font-size:0!important;color:transparent!important;padding:0}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card-size=tiny] .agenda-card-top{display:none}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card-size=medium] .gromma-agenda-plan-label{display:none!important}
+@container (max-width:150px){html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-card-status{width:8px;min-width:8px;height:8px;border:0;border-radius:50%;font-size:0!important;color:transparent!important;padding:0;background:var(--gromma-status-color)}html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-signals{display:none!important}}
+.kiosk-check-method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kiosk-check-method button{font-weight:700!important}
