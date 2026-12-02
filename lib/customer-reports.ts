@@ -46,12 +46,19 @@ export async function loadCustomerReport(shopId:string,ws:ErpWorkspace,view:stri
    if(frequency){
     const months=monthKeys(from,to),grouped=new Map<string,{name:string;professional:string;counts:number[]}>();
     for(const a of list){if(!a.customerId||!a.customer)continue;const key=a.customerId+"|"+(a.barberId??""),r=grouped.get(key)??{name:a.customer.name,professional:a.barber?.name??"Sem preferência",counts:months.map(()=>0)};const i=months.indexOf(dayKey(a.startsAt).slice(0,7));if(i>=0)r.counts[i]++;grouped.set(key,r);}
-    const ids=new Set(list.filter(a=>a.customerId&&a.customer).map(a=>a.customerId!)),visits=sum([...grouped.values()].map(r=>sum(r.counts))),withClub=[...ids].filter(hasClub).length;
+    const ids=new Set(list.filter(a=>a.customerId&&a.customer).map(a=>a.customerId!));
+    // Walk-in service commands with no appointment are additional visits, never count linked commands twice.
+    if(!f.professional){
+      const walkins=await prisma.serviceCommand.findMany({where:{barberShopId:shopId,...unitWhere,appointmentId:null,status:"CLOSED",customerId:{not:null},closedAt:{gte:period.start,lt:period.end},items:{some:{kind:"SERVICE"}}},select:{customerId:true,closedAt:true,customer:{select:{name:true,active:true}}},take:10001});
+      if(walkins.length>10000){result.error="Mais de 10.000 atendimentos avulsos. Reduza o período.";return result;}
+      for(const c of walkins){if(!c.customerId||!c.customer||!c.closedAt||!customerMatches(c.customer)||!clubMatches(c.customerId))continue;const key=c.customerId+"|walkin",r=grouped.get(key)??{name:c.customer.name,professional:"Avulso / não identificado",counts:months.map(()=>0)};const i=months.indexOf(dayKey(c.closedAt).slice(0,7));if(i>=0){r.counts[i]++;ids.add(c.customerId);}grouped.set(key,r);}
+    }
+    const visits=sum([...grouped.values()].map(r=>sum(r.counts))),withClub=[...ids].filter(hasClub).length;
     metric("Clientes atendidos",ids.size);metric("Total de visitas",visits);metric("Média por cliente",ids.size?(visits/ids.size).toFixed(1):"0");metric("Com clube",withClub);metric("Sem clube",ids.size-withClub);
     columns.push("Cliente","Profissional",...months.map(m=>m.slice(5)+"/"+m.slice(0,4)),"Total");
     for(const [id,r] of [...grouped].sort((a,b)=>a[1].name.localeCompare(b[1].name,"pt-BR")))rows.push({id,cells:[r.name,r.professional,...r.counts.map(String),String(sum(r.counts))]});
     totals.push("Total","",...months.map((_,i)=>String(sum([...grouped.values()].map(r=>r.counts[i])))),String(visits));
-    notes.push("Frequência = agendamentos finalizados com cliente identificado, por mês e profissional. Visitas avulsas sem agendamento não estão incluídas.");
+    notes.push("Frequência = agendamentos finalizados e comandas avulsas de serviços fechadas, com cliente identificado. Comandas vinculadas a agendamentos não são contadas duas vezes. Avulsos sem profissional identificado não entram no filtro por profissional.");
    }else{
     metric("Agendamentos",list.length);metric("Finalizados",list.filter(a=>a.status==="COMPLETED").length);metric("Cancelados",list.filter(a=>a.status==="CANCELED").length);metric("Não compareceram",list.filter(a=>a.status==="NO_SHOW").length);metric("Com clube",list.filter(a=>hasClub(a.customerId)).length);metric("Sem clube",list.filter(a=>a.customerId&&!hasClub(a.customerId)).length);
     columns.push("Filial","Profissional","Cliente","Telefone","E-mail","Serviço","Origem","Clube","Data e hora","Status","Cadastro");
@@ -82,20 +89,23 @@ export async function loadCustomerReport(shopId:string,ws:ErpWorkspace,view:stri
       const catalogId=linked??(matches.length===1?matches[0].id:"");
       const item=catalogMap.get(catalogId);
       if((f.item&&f.item!==catalogId)||(!f.inactive&&item&&!item.active))continue;
-      const professionalId=(products?sellers.get(line.id):undefined)??command.appointment?.barberId??"";
+      const professionalId=products?(sellers.get(line.id)??""):(command.appointment?.barberId??"");
       if(f.professional&&f.professional!==professionalId)continue;
-      sales.push({id:line.id,itemId:catalogId||"legacy:"+line.description,name:item?.name??line.description,customerId:command.customerId,customer:command.customer?.name??"Cliente não identificado",phone:command.customer?.phone??"—",professional:names.get(professionalId)??command.appointment?.barber?.name??"Não identificado",unit:command.unit.name,quantity:Number(line.quantity),price:Math.round(Number(line.unitPrice)*100),amount:allocations[index],at:command.closedAt!});
+      sales.push({id:line.id,itemId:catalogId||"legacy:"+line.description,name:item?.name??line.description,customerId:command.customerId,customer:command.customer?.name??"Cliente não identificado",phone:command.customer?.phone??"—",professional:names.get(professionalId)??(!products?command.appointment?.barber?.name:undefined)??"Não identificado",unit:command.unit.name,quantity:Number(line.quantity),price:Math.round(Number(line.unitPrice)*100),amount:allocations[index],at:command.closedAt!});
     }
    }
    const unique=new Set(sales.filter(s=>s.customerId).map(s=>s.customerId!)),amount=sum(sales.map(s=>s.amount)),quantity=sum(sales.map(s=>s.quantity));
    if(products){
     metric("Total vendido",money(amount));metric("Quantidade vendida",quantity);metric("Clientes compradores",unique.size);metric("Itens de venda",sales.length);
+    const rank=(key:"name"|"professional")=>{const map=new Map<string,number>();for(const s of sales){if(s[key]==="Não identificado")continue;map.set(s[key],(map.get(s[key])??0)+(key==="name"?s.quantity:s.amount));}return [...map].sort((a,b)=>b[1]-a[1])[0]?.[0]??"—";};
+    metric("Produto mais vendido",rank("name"));metric("Profissional com maior venda",rank("professional"));
     columns.push("Produto","Cliente","Telefone","Profissional","Filial","Data da compra","Quantidade","Valor");
     for(const s of sales)rows.push({id:s.id,cells:[s.name,s.customer,s.phone,s.professional,s.unit,date(s.at),qty(s.quantity),money(s.amount)]});
     totals.push("Total","","","","","",qty(quantity),money(amount));
    }else if(services){
     metric("Total faturado",money(amount));metric("Serviços realizados",quantity);metric("Clientes atendidos",unique.size);metric("Receita média por serviço",money(quantity?Math.round(amount/quantity):0));
     const byItem=new Map<string,Sale[]>();for(const s of sales){const list=byItem.get(s.itemId)??[];list.push(s);byItem.set(s.itemId,list);}
+    metric("Serviço mais realizado",[...byItem.values()].sort((a,b)=>sum(b.map(s=>s.quantity))-sum(a.map(s=>s.quantity)))[0]?.[0].name??"—");
     columns.push("Serviço","Valor unitário praticado","Faturado","Quantidade realizada");
     for(const [id,list] of [...byItem].sort((a,b)=>a[1][0].name.localeCompare(b[1][0].name,"pt-BR"))){const prices=new Set(list.map(s=>s.price));rows.push({id,cells:[list[0].name,prices.size===1?money(list[0].price):"Variável",money(sum(list.map(s=>s.amount))),qty(sum(list.map(s=>s.quantity)))]});}
     totals.push("Total","",money(amount),qty(quantity));
