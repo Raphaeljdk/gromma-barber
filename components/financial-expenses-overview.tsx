@@ -99,7 +99,7 @@ export async function FinancialExpensesOverview({tenantCode,shopId,query,units,i
       <div className={styles.heading}><div><h3>{category?"Dashboard da categoria: "+category:"Resumo de despesas"}</h3><p>Valores da filial e do período selecionados</p></div>
         {isOwner&&<Link className={styles.new} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-criar-despesa"}><Plus size={15}/> Criar despesa</Link>}
       </div>
-      <div className={styles.metrics}>{summary.map(metric=><div key={metric.label} className={[styles.metric,styles[metric.tone]].join(" ")}>
+      <div className={styles.metrics+" gromma-kpis"}>{summary.map(metric=><div key={metric.label} data-finance-tone="out" className={[styles.metric,styles[metric.tone]].join(" ")}>
         <span>{metric.label}</span><strong>{money(metric.value)}</strong>
       </div>)}</div>
     </section>

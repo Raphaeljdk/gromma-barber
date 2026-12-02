@@ -177,7 +177,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
     items: [{ id: "standalone-precificacao", label: "Precificação" }],
   },
   {
-    id: "totem", label: "Totem / Check-in", description: "Etapa futura",
+    id: "totem", label: "Totem / Check-in", description: "Autoatendimento por filial",
     items: [
       { id: "extra-totem", label: "Totem / Check-in", route: "totem", proOnly: true, children:[{id:"totem-personalizacao",label:"Personalização do totem",route:"totem-personalizacao",proOnly:true,adminOnly:true}] },
     ],

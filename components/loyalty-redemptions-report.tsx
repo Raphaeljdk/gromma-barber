@@ -31,7 +31,7 @@ export async function LoyaltyRedemptionsReport({tenantCode,shopId,ws,activeCusto
  const href=(vista:string,p=1)=>base+"?"+new URLSearchParams({vista,q:search,de:from,ate:to,pagina:String(p)});
  return <section className={styles.wrap}>
   <header><div className="eyebrow">Relatórios / Assinaturas</div><h2>Resgate de pontos</h2><p>Consulte quem possui pontos disponíveis e quem já concluiu um resgate. Esta tela não altera saldos.</p></header>
-  <div className={styles.metrics}>
+  <div className={styles.metrics+" gromma-kpis"}>
    <div><span>Assinantes com pontos</span><strong>{eligible.length}</strong></div>
    <div><span>Pontos disponíveis</span><strong>{eligible.reduce((sum,c)=>sum+(balances.get(c.id)??0),0).toLocaleString("pt-BR")}</strong></div>
    <div><span>Clientes que resgataram</span><strong>{new Set(fulfilled.map(r=>r.customerId)).size}</strong></div>

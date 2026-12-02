@@ -59,7 +59,7 @@ const MODULES = [
   { id: "assinaturas-transacoes", label: "Históricos de transações", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas-vendas", label: "Vendas novas por período", group: "Gestão", icon: BadgeDollarSign },
   { id: "assinaturas-resgate-pontos", label: "Resgate de pontos", group: "Gestão", icon: BadgeDollarSign },
-  { id: "totem-personalizacao", label: "Personalização do totem", group: "Gestão", icon: Store },
+  { id: "totem-personalizacao", label: "Personalização do totem", group: "Gestão", icon: Store, proOnly: true, adminOnly: true },
   { id: "rel-fin-estornos", label: "Estornos", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-fin-faturamento", label: "Faturamento", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-fin-saidas", label: "Saídas", group: "Gestão", icon: BadgeDollarSign },

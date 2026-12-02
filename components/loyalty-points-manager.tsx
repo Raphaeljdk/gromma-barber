@@ -45,7 +45,7 @@ export async function LoyaltyPointsManager({tenantCode,shopId,ws,isOwner,query}:
       </label>
       <button type="submit" className="btn">Salvar configurações</button>
     </form>}
-    <div className={styles.metrics}>
+    <div className={styles.metrics+" gromma-kpis"}>
       <div><span>Clientes com pontos</span><strong>{withPoints.length}</strong></div>
       <div><span>Pontos disponíveis</span><strong>{withPoints.reduce((s,c)=>s+c.balance,0).toLocaleString("pt-BR")}</strong></div>
       <div><span>Resgates aguardando entrega</span><strong>{pending.length}</strong></div>
