@@ -1,30 +1,11 @@
 "use server";
 import {prisma} from "@/lib/prisma";
-import {readWorkspace,writeWorkspace,workspaceId} from "@/lib/erp-workspace";
-import {clean,readTotems,totemPath,validRequestDay,validTotemToken,phoneDigits} from "@/lib/totem-config";
-import {dayKey} from "@/lib/customer-reports-model";
-import {redirect} from "next/navigation";
-export async function requestTotemAppointment(form:FormData){
- const tenant=clean(form.get("tenant"),80).toUpperCase(),unit=clean(form.get("unit"),80),token=clean(form.get("token"),64);
- const path=totemPath(tenant,unit,token);let ok=false;
- try{
-  if(!validTotemToken(token))throw Error("Link inválido");
-  const name=clean(form.get("name"),100),phone=phoneDigits(clean(form.get("phone"),30)),service=clean(form.get("service"),80),barber=clean(form.get("barber"),80),day=clean(form.get("day"),10),time=clean(form.get("time"),5);
-  if(name.length<3||!/^\d{10,11}$/.test(phone)||!validRequestDay(day,dayKey(new Date()))||time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error("Dados inválidos");
-  await prisma.$transaction(async tx=>{
-   const shop=await tx.barberShop.findUnique({where:{tenantCode:tenant}});
-   const cfg=shop?readTotems(shop.enabledFeatures)[unit]:null;
-   if(!shop||shop.status!=="APPROVED"||!shop.accessReleased||(shop.activePlan??shop.requestedPlan)!=="PRO"||!cfg?.enabled||cfg.token!==token)throw Error("Link indisponível");
-   const ws=readWorkspace(shop.enabledFeatures);
-   const [u,s,b]=await Promise.all([tx.barberShopUnit.findFirst({where:{id:unit,barberShopId:shop.id,active:true},select:{id:true}}),tx.service.findFirst({where:{id:service,barberShopId:shop.id,active:true},select:{id:true}}),barber?tx.shopUser.findFirst({where:{id:barber,barberShopId:shop.id,active:true,role:{in:["BARBER","OWNER","MANAGER"]},OR:[{unitId:unit},{unitId:null}]},select:{id:true}}):Promise.resolve(null)]);
-   if(!u||!s||ws.serviceCatalogSettings[service]?.hidden||(barber&&!b))throw Error("Seleção inválida");
-   const existing=ws.waitlist.filter(w=>w.unitId===unit);
-   if(existing.some(w=>phoneDigits(w.phone)===phone&&w.requestedDate===day&&w.serviceId===service))return;
-   if(existing.length>=200||existing.filter(w=>w.notes.startsWith("Totem")&&Date.now()-Date.parse(w.createdAt)<60000).length>=8)throw Error("Fila indisponível");
-   ws.waitlist.push({id:workspaceId("totem"),customerName:name,phone,serviceId:service,barberId:barber||null,unitId:unit,requestedDate:day,notes:"Totem · solicitação de agendamento"+(time?" · horário desejado "+time:""),createdAt:new Date().toISOString()});
-   await tx.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(shop.enabledFeatures,ws)}});
-  },{isolationLevel:"Serializable"});
-  ok=true;
- }catch{}
- redirect(path+(ok?"?enviado=1":"?erro=1"));
-}
+import {revalidatePath} from "next/cache";
+import {accessTotem,slots,book,checkin,type Access,type Identity} from "@/lib/totem-booking";
+import {clean,phoneDigits} from "@/lib/totem-config";
+import {digits} from "@/lib/totem-booking-model";
+const message=(e:unknown)=>e instanceof Error&&e.message.length<180&&!/prisma|invocation|transaction|database|constraint|connection/i.test(e.message)?e.message:"Não foi possível concluir. Atualize os horários ou procure a recepção.";
+async function limit(a:Access){await prisma.$transaction(async tx=>{const c=await accessTotem(tx,a),actor="totem:"+c.branch.id;const count=await tx.adminAuditLog.count({where:{barberShopId:c.shop.id,action:"TOTEM_ATTEMPT",adminEmail:actor,createdAt:{gte:new Date(Date.now()-60000)}}});if(count>=15)throw Error("Muitas tentativas. Tente novamente em um minuto.");await tx.adminAuditLog.create({data:{barberShopId:c.shop.id,action:"TOTEM_ATTEMPT",adminEmail:actor,details:{unitId:c.branch.id}}});},{isolationLevel:"Serializable"});}
+export async function getSlots(a:Access,s:string,b:string,d:string){try{const c=await accessTotem(prisma,a);return {ok:true as const,data:(await slots(prisma,c,clean(s,80),clean(b,80),clean(d,10))).slots};}catch(e){return {ok:false as const,error:message(e)};}}
+export async function confirmBooking(a:Access,i:{identity:Identity;serviceId:string;barberId:string;day:string;time:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>book(tx,await accessTotem(tx,a),{identity:i.identity,serviceId:clean(i.serviceId,80),barberId:clean(i.barberId,80),day:clean(i.day,10),time:clean(i.time,5)}),{isolationLevel:"Serializable"});revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/agenda");return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
+export async function confirmCheckin(a:Access,i:{phone:string;cpf:string;code:string}){try{await limit(a);await prisma.$transaction(async tx=>checkin(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20)),clean(i.code,80)),{isolationLevel:"Serializable"});revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/agenda");return {ok:true as const};}catch(e){return {ok:false as const,error:message(e)};}}
