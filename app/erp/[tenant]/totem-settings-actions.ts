@@ -25,7 +25,7 @@ async function persistTotem(form:FormData){
    if(file.size>200*1024)throw Error("A imagem precisa ser otimizada. Selecione novamente o logotipo.");
    uploaded="data:"+file.type+";base64,"+bytes.toString("base64");
   }
-  for(let attempt=0;;attempt++){try{await prisma.$transaction(async tx=>{
+  for(let attempt=0;;attempt++){try{saved=await prisma.$transaction(async tx=>{
    const fresh=await tx.barberShop.findUniqueOrThrow({where:{id:shop.id}});
    if(fresh.status!=="APPROVED"||!fresh.accessReleased||(fresh.activePlan??fresh.requestedPlan)!=="PRO")throw Error("Acesso indisponível.");
    const before=readTotems(fresh.enabledFeatures)[unit];
@@ -39,8 +39,9 @@ async function persistTotem(form:FormData){
    const confirmed=readTotems(updated.enabledFeatures)[unit];if(!confirmed||confirmed.logo!==cfg.logo||confirmed.accent!==cfg.accent||confirmed.background!==cfg.background||confirmed.text!==cfg.text||confirmed.backgroundMode!==cfg.backgroundMode&&mode==="save"||confirmed.enabled!==cfg.enabled)throw Error("Não foi possível confirmar a gravação.");
    const expected=readTotems(totemRoot(fresh.enabledFeatures,unit,cfg))[unit];
    if(JSON.stringify(confirmed)!==JSON.stringify(expected))throw Error("Não foi possível confirmar todas as configurações.");
-   const {token:_,...visible}=confirmed;saved=visible;
+   const {token:_,...visible}=confirmed;
    await tx.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:viewer.email,action:"TOTEM_SETTINGS_UPDATED",details:{unitId:unit,mode,enabled:cfg.enabled}}});
+   return visible;
   },{isolationLevel:"Serializable"});break;}catch(e){if(!(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==="P2034")||attempt>=2)throw e;}}
  }catch(e){error=e instanceof Error&&!/prisma|invocation|transaction|database|constraint|connection/i.test(e.message)?e.message.slice(0,160):"Não foi possível salvar. Tente novamente.";saved=null;}
  if(!error&&publicPath)revalidatePath(publicPath);
