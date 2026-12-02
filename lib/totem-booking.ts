@@ -67,7 +67,7 @@ export async function book(tx:Prisma.TransactionClient,c:Ctx,i:{identity:Identit
  return {code:a.id,service:service.name,professional:slot.barberName,day:i.day,time:i.time};
 }
 export async function checkin(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string,code:string){
- if(!/^\d{10,11}$/.test(phone)||(!code&&!validCpf(cpf)))throw Error("Informe telefone e CPF ou código de agendamento.");
+ if(!/^\d{10,11}$/.test(phone)||(!code&&!validCpf(cpf)))throw Error("Informe telefone com DDD e CPF válido, ou o código do agendamento.");
  const ids=(await phoneMatches(tx,c,phone)).filter(x=>x.active&&(code||!!x.cpf&&digits(x.cpf)===cpf)).map(x=>x.id);
  const now=new Date(),start=new Date(dayKey(now)+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const found=await tx.appointment.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:{in:ids},status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN"]},startsAt:{gte:start,lt:end},...(code?{id:code}:{})},select:{id:true,status:true,startsAt:true,endsAt:true,customerId:true,barberId:true}});
