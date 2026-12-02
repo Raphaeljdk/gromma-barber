@@ -1,6 +1,7 @@
 import {prisma} from "@/lib/prisma";
 import type {ErpWorkspace} from "@/lib/erp-workspace";
 import {calculateCommission} from "@/lib/commission-calculation";
+import {validReceipt} from "@/lib/professional-reports-model";
 import {classifyFinanceExpense} from "@/lib/finance-overview";
 import {categoryName} from "@/lib/product-commission-rules";
 import {PAYMENT_LABELS,type PaymentMethod} from "@/lib/checkout";
@@ -71,17 +72,20 @@ export async function loadManagementFinanceReport(shopId:string,ws:ErpWorkspace,
   type Sale={id:string;itemId:string;name:string;category:string;unit:string;unitId:string;professional:string;professionalId:string;quantity:number;revenue:number;cost:number|null;commission:number|null;fee:number|null;fixed:number;customer:string;commandId:string;at:string;methods:string};
   const sales:Sale[]=[];let legacy=0,unreconciled=0;
   for(const command of commands){
-   const payment=receipts.get(command.id),total=moneyCents(command.total),paid=payment?sum(Object.values(payment.amounts??{}).filter(n=>Number.isSafeInteger(n)&&n>=0)):0;
-   if(!payment||paid!==total){unreconciled++;continue;}
-   const lines=command.items.filter(i=>i.kind==="SERVICE"||i.kind==="PRODUCT"),allocated=distributeCents(total,lines.map(i=>moneyCents(i.total)));
+   const payment=receipts.get(command.id),total=moneyCents(command.total);
+   if(!payment||!command.closedAt||!validReceipt(total,payment.amounts,payment.paidAt,command.closedAt)){unreconciled++;continue;}
+   const lines=command.items,weights=lines.map(i=>Math.max(0,moneyCents(i.total)));
+   if(!sum(weights)&&total!==0){unreconciled++;continue;}
+   const allocated=distributeCents(total,weights);
    const fee=payment.feeSnapshotCents!==undefined?payment.feeSnapshotCents:estimatePaymentFees(payment.amounts,ws.unitPolicies[command.unitId]),allocatedFees=fee===null?null:distributeCents(fee,allocated);
    for(const [index,line] of lines.entries()){
+    if(view==="rel-fin-vendas-lucro"&&line.kind!=="PRODUCT"&&line.kind!=="SERVICE")continue;
     const productId=productLinks.get(line.id),serviceId=serviceLinks.get(line.id)??command.appointment?.serviceId??undefined,catalogId=line.kind==="PRODUCT"?productId:serviceId;
-    const itemId=line.kind+":"+(catalogId??line.description),cat=line.kind==="PRODUCT"?categoryName(productId?ws.productCategoryAssignments[productId]:undefined):serviceId?ws.serviceCatalogSettings[serviceId]?.category||"Serviços":"Serviços";
+    const itemId=line.kind+":"+(catalogId??line.description),cat=line.kind==="PRODUCT"?categoryName(productId?ws.productCategoryAssignments[productId]:undefined):line.kind==="SERVICE"?(serviceId?ws.serviceCatalogSettings[serviceId]?.category||"Serviços":"Serviços"):"Outros lançamentos";
     const profId=(line.kind==="PRODUCT"?sellers.get(line.id):null)??command.appointment?.barberId??"",snapshot=payment.costSnapshots;
     if(!snapshot||!Object.hasOwn(snapshot,line.id)||payment.feeSnapshotCents===undefined)legacy++;
     const cost=snapshot&&Object.hasOwn(snapshot,line.id)?snapshot[line.id]:line.kind==="PRODUCT"?(productId&&productMap.has(productId)?Number(productMap.get(productId)!.costPrice):null):(serviceId?ws.serviceCatalogSettings[serviceId]?.costPrice??null:null);
-    sales.push({id:line.id,itemId,name:line.description,category:cat,unit:command.unit.name,unitId:command.unitId,professional:userNames.get(profId)??"Sem profissional",professionalId:profId,quantity:Number(line.quantity),revenue:allocated[index],cost:cost===null?null:Math.round(cost*Number(line.quantity)*100),commission:commissionMap.has(line.id)?commissionMap.get(line.id)!:null,fee:allocatedFees?allocatedFees[index]:null,fixed:0,customer:command.customer?.name??payment.customerName,commandId:command.id,at:date(command.closedAt!),methods:Object.entries(payment.amounts).filter(([,v])=>v>0).map(([k])=>PAYMENT_LABELS[k as PaymentMethod]??k).join(" + ")||"Sem recebimento"});
+    sales.push({id:line.id,itemId,name:line.description,category:cat,unit:command.unit.name,unitId:command.unitId,professional:userNames.get(profId)??"Sem profissional",professionalId:profId,quantity:Number(line.quantity),revenue:allocated[index],cost:cost===null?null:Math.round(cost*Number(line.quantity)*100),commission:commissionMap.has(line.id)?commissionMap.get(line.id)!:allocated[index]===0?0:null,fee:allocatedFees?allocatedFees[index]:null,fixed:0,customer:command.customer?.name??payment.customerName,commandId:command.id,at:date(command.closedAt!),methods:Object.entries(payment.amounts).filter(([,v])=>v>0).map(([k])=>PAYMENT_LABELS[k as PaymentMethod]??k).join(" + ")||"Sem recebimento"});
    }
   }
   if(unreconciled)notes.push(unreconciled+" comanda(s) sem recibo conciliável não integram os totais.");
@@ -95,7 +99,7 @@ export async function loadManagementFinanceReport(shopId:string,ws:ErpWorkspace,
    let reversed=0;
    for(const r of reversals){const d=rec(r.details),u=String(d.unitId??"");if((unit&&unit!==u)||professional||category||item||customer)continue;const amounts=rec(d.originalAmounts),amount=sum(Object.values(amounts).map(v=>typeof v==="number"&&Number.isSafeInteger(v)?v:0));reversed+=amount;rows.push({id:r.id,cells:[String(d.commandId??"—"),unitNames.get(u)??"Geral","—","—","Reabertura de comanda","Reversão interna",Object.keys(amounts).filter(k=>Number(amounts[k])>0).map(k=>PAYMENT_LABELS[k as PaymentMethod]??k).join(" + "),brl(-amount),date(r.createdAt)],amount:-amount,unit:unitNames.get(u)??"Geral",professional:""});}
    metric("Total de comandas recebidas vigentes",sum(visible.map(s=>s.revenue)));metrics.push({label:"Comandas",value:String(new Set(visible.map(s=>s.commandId)).size)});metric("Reversões internas",reversed);
-   notes.push("Valores por item rateados proporcionalmente após descontos; pagamentos são do recibo da comanda. Comandas reabertas não integram os recebimentos vigentes: as reversões são apresentadas separadamente, sem descontar duas vezes. Reversões antigas sem identificação por item ficam fora dos filtros específicos.");
+   notes.push("Valores por item rateados proporcionalmente após descontos, considerando todos os itens da comanda; pagamentos são do recibo da comanda. Comandas reabertas não integram os recebimentos vigentes: as reversões são apresentadas separadamente, sem descontar duas vezes. Reversões antigas sem identificação por item ficam fora dos filtros específicos.");
   }else{
    const entries=await prisma.financialEntry.findMany({where:{barberShopId:shopId,...unitWhere,type:"PAYABLE",status:"PAID",paidAt:{gte:start,lt:end}},select:{id:true,category:true,amount:true,unitId:true}});
    const fixedEntries=entries.filter(e=>{const sub=ws.financialEntryMetadata[e.id]?.subcategory??"";const cfg=ws.financialCategories.find(c=>c.name===e.category&&c.subcategory===sub&&(c.type==="PAYABLE"||c.type==="BOTH"));return cfg?cfg.classification==="EXPENSE_FIXED":classifyFinanceExpense(e.category)==="fixas";});
