@@ -267,9 +267,10 @@ export function ErpAgendaBoard({
   const now = useSyncExternalStore(subscribeClock, clockSnapshot, () => 0);
   const preferenceKey = `gromma:agenda-view:${tenantCode}`;
   const preferenceSnapshot = useSyncExternalStore(subscribeToOrder, () => readOrder(preferenceKey), () => "{}");
-  let preferences: { compact?: boolean; width?: number; hideEmpty?: boolean } = {};
+  let preferences: { compact?: boolean; width?: number; hideEmpty?: boolean; cardMode?: "auto"|"compact"|"detailed" } = {};
   try { preferences = JSON.parse(preferenceSnapshot) || {}; } catch { /* use defaults */ }
-  const SLOT_HEIGHT = preferences.compact ? 56 : 84;
+  const cardMode=preferences.cardMode==="compact"||preferences.cardMode==="detailed"?preferences.cardMode:"auto";
+  const SLOT_HEIGHT = cardMode==="detailed"?Math.max(112,preferences.compact?56:84):preferences.compact?56:84;
   const columnWidth = [224, 280, 340].includes(preferences.width || 0) ? preferences.width! : 280;
   function savePreferences(change: typeof preferences) {
     const value = JSON.stringify({ ...preferences, ...change });
@@ -883,6 +884,12 @@ export function ErpAgendaBoard({
                   </select>
                 </label>
                 <label>
+                  Modelo da comanda
+                  <select value={cardMode} onChange={event=>savePreferences({cardMode:event.target.value as typeof cardMode})}>
+                    <option value="auto">Automático (recomendado)</option><option value="compact">Compacto</option><option value="detailed">Detalhado</option>
+                  </select>
+                </label>
+                <label>
                   Largura das colunas
                   <select
                     value={columnWidth}
@@ -1113,7 +1120,8 @@ export function ErpAgendaBoard({
                       return (
                         <button
                           type="button"
-                          className={`agenda-appointment ${statusClass(item.status)}${height < 65 ? " compact" : ""}`}
+                          className={`agenda-appointment ${statusClass(item.status)} agenda-readable-card${height < 65 ? " compact" : ""}`}
+                          data-card-mode={cardMode} data-card-size={height<37?"tiny":height<65?"short":height<104?"medium":"tall"}
                           key={item.id}
                           draggable={canOperate && ["SCHEDULED", "CONFIRMED"].includes(item.status) && !item.command}
                           onDragStart={event => { setMoving(item); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); }}
@@ -1122,7 +1130,7 @@ export function ErpAgendaBoard({
                             top:
                               ((start - openMinutes) / slotMinutes) *
                               SLOT_HEIGHT,
-                            height: Math.max(24, height - 6),
+                            height: Math.max(1, height - Math.min(6,height/5)),
                             left: `calc(${(track / tracks) * 100}% + 5px)`,
                             width: `calc(${100 / tracks}% - 10px)`,
                             borderLeft:`4px solid ${planColor(item.planName,planNames)}`,
@@ -1144,7 +1152,7 @@ export function ErpAgendaBoard({
                           </span>
                           <strong>{item.customerName}</strong>
                           <small>{item.serviceName}</small>
-                          {height>=65&&<small className="gromma-agenda-plan-label" style={{color:planColor(item.planName,planNames)}}>{planLabel(item.planName)}</small>}
+                          {height>=104&&<small className="gromma-agenda-plan-label" style={{color:planColor(item.planName,planNames)}}>{planLabel(item.planName)}</small>}
                           <AppointmentSignals appointment={item} />
                         </button>
                       );

@@ -1,0 +1,2 @@
+import {CalendarDays,CheckCircle2,Smartphone,UserPlus} from "lucide-react";
+export const modules=[{id:"existing",title:"Já sou cliente",description:"Identifique-se e agende",icon:Smartphone},{id:"new",title:"Primeiro acesso",description:"Cadastro rápido e agendamento",icon:UserPlus},{id:"checkin",title:"Fazer check-in",description:"Já tenho agendamento",icon:CheckCircle2},{id:"booking",title:"Novo agendamento",description:"Consulte horários disponíveis",icon:CalendarDays}] as const;

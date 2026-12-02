@@ -8,6 +8,6 @@ export const metadata={title:"Totem · Autoatendimento",robots:{index:false,foll
 export default async function PublicTotem({params}:{params:Promise<{tenant:string;unit:string;token:string}>}){
  const {tenant,unit,token}=await params,access={tenant:tenant.toUpperCase(),unit,token};
  const c=await accessTotem(prisma,access).catch(()=>null);if(!c)notFound();
- const {name,welcome,logo,accent,background,text,logoPosition,logoSize}=c.cfg;
- return <PublicTotemFlow access={access} brand={{name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
+ const {name,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText}=c.cfg;
+ return <PublicTotemFlow access={access} brand={{name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
 }
