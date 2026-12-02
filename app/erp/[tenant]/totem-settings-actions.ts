@@ -37,6 +37,8 @@ async function persistTotem(form:FormData){
    publicPath=totemPath(tenant,unit,cfg.token);
    const updated=await tx.barberShop.update({where:{id:shop.id},data:{enabledFeatures:totemRoot(fresh.enabledFeatures,unit,cfg) as Prisma.InputJsonValue},select:{enabledFeatures:true}});
    const confirmed=readTotems(updated.enabledFeatures)[unit];if(!confirmed||confirmed.logo!==cfg.logo||confirmed.accent!==cfg.accent||confirmed.background!==cfg.background||confirmed.text!==cfg.text||confirmed.backgroundMode!==cfg.backgroundMode&&mode==="save"||confirmed.enabled!==cfg.enabled)throw Error("Não foi possível confirmar a gravação.");
+   const expected=readTotems(totemRoot(fresh.enabledFeatures,unit,cfg))[unit];
+   if(JSON.stringify(confirmed)!==JSON.stringify(expected))throw Error("Não foi possível confirmar todas as configurações.");
    const {token:_,...visible}=confirmed;saved=visible;
    await tx.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:viewer.email,action:"TOTEM_SETTINGS_UPDATED",details:{unitId:unit,mode,enabled:cfg.enabled}}});
   },{isolationLevel:"Serializable"});break;}catch(e){if(!(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==="P2034")||attempt>=2)throw e;}}

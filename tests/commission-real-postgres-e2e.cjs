@@ -43,6 +43,8 @@ function load(relative){
 }
 const {readWorkspace,writeWorkspace}=load("lib/erp-workspace.ts");
 const {recordCommissionPayments}=load("app/erp/[tenant]/commission-payment-actions.ts");
+const {saveTotemEditor}=load("app/erp/[tenant]/totem-settings-actions.ts");
+const {readTotems}=load("lib/totem-config.ts");
 const p=new URLSearchParams();
 function form(values){
  const f=new FormData();for(const [k,v] of Object.entries({
@@ -131,6 +133,26 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const notOurs=await submit({userIds:foreignUser.id});
     assert.match(notOurs.searchParams.get("comissaoPagamentoErro"),/outra empresa/);
     assert.equal(await prisma.financialEntry.count({where:{barberShopId:shop.id,category:"Comissões"}}),1);
+    // Actual totem server action, isolated ephemeral PostgreSQL: save, reload,
+    // preserve existing logo on edits, and reject unauthorized/invalid writes.
+    await prisma.barberShop.update({where:{id:shop.id},data:{activePlan:"PRO"}});
+    const logo=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1XsAAAAASUVORK5CYII=","base64");
+    function totemForm(changes={},includeLogo=false){
+      const form=new FormData();
+      for(const [key,value] of Object.entries({tenantCode:tenant,unitId:unit.id,name:"QA Totem",welcome:"Bem-vindo ao QA",enabled:"on",logoPosition:"right",logoSize:"150",backgroundMode:"gradient",background:"#123456",backgroundEnd:"#654321",gradientAngle:"225",surface:"#345678",accent:"#abcd12",text:"#ffffff",buttonTextMode:"custom",buttonText:"#111111",...changes}))form.set(key,value);
+      if(includeLogo)form.set("logoFile",new Blob([logo],{type:"image/png"}),"qa.png");
+      return form;
+    }
+    const first=await saveTotemEditor(totemForm({},true));assert.equal(first.ok,true,JSON.stringify(first));
+    let current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+    const saved=readTotems(current.enabledFeatures)[unit.id];assert.equal(saved.logo,"data:image/png;base64,"+logo.toString("base64"));assert.equal(saved.backgroundMode,"gradient");assert.equal(saved.backgroundEnd,"#654321");assert.equal(saved.gradientAngle,225);assert.equal(saved.logoPosition,"right");assert.equal(saved.logoSize,150);assert.equal(saved.surface,"#345678");assert.equal(saved.buttonText,"#111111");assert.equal(saved.accent,"#abcd12");assert.equal(saved.enabled,true);
+    assert.ok(readWorkspace(current.enabledFeatures).commandPayments.some(x=>x.commandId===command.id));
+    assert.equal((await saveTotemEditor(totemForm({name:"QA Atualizado",background:"#223344"}))).ok,true);
+    current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});const second=readTotems(current.enabledFeatures)[unit.id];assert.equal(second.logo,saved.logo);assert.equal(second.token,saved.token);assert.equal(second.background,"#223344");assert.equal(second.name,"QA Atualizado");
+    const invalid=totemForm();invalid.set("logoFile",new Blob(["not an image"],{type:"image/png"}),"bad.png");assert.equal((await saveTotemEditor(invalid)).ok,false);
+    viewer={...viewer,role:"BARBER"};assert.equal((await saveTotemEditor(totemForm())).ok,false);viewer={...viewer,role:"OWNER"};
+    current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});assert.deepEqual(readTotems(current.enabledFeatures)[unit.id],second);
+    console.log("OK totem real: logo, gradiente, persistência, edição e permissões");
   }finally{
     await prisma.commissionPayment.deleteMany({where:{barberShopId:shop.id}});
     await prisma.barberShop.delete({where:{id:shop.id}});

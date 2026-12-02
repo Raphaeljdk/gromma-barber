@@ -44,6 +44,8 @@ async function optimizeLogo(file:File):Promise<File>{
 export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenantCode:string;unitId:string;branch:string;initial:Initial}){
  const [draft,D]=useState(()=>({...initial,...totemAppearance(initial),logoPosition:initial.logoPosition??"center",logoSize:initial.logoSize??100})),[newLogo,L]=useState(""),[remove,R]=useState(false),[device,V]=useState("tablet"),[pending,P]=useState(false),[message,M]=useState<{ok:boolean;text:string}|null>(null);
  const router=useRouter(),saving=useRef(false),fileInput=useRef<HTMLInputElement>(null);
+ const initialVersion=JSON.stringify(initial);
+ useEffect(()=>{if(!saving.current){D({...initial,...totemAppearance(initial),logoPosition:initial.logoPosition??"center",logoSize:initial.logoSize??100});}},[initialVersion]);
  useEffect(()=>()=>{if(newLogo)URL.revokeObjectURL(newLogo);},[newLogo]);
  const set=(key:string,value:string|number|boolean)=>{M(null);D(old=>({...old,[key]:value}));};
  const colors=totemAppearance(draft),logo=remove?"":newLogo||draft.logo,ratio=Math.min(contrastRatio(colors.text,colors.background),contrastRatio(colors.text,colors.surface),colors.backgroundMode==="gradient"?contrastRatio(colors.text,colors.backgroundEnd):21,contrastRatio(colors.buttonText||contrastText(colors.accent),colors.accent));
