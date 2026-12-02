@@ -3,6 +3,7 @@ import { TenantERPView } from "../page";
 
 const MODULES = new Set([
   "dashboard",
+  "totem-personalizacao",
   "agenda",
   "agenda-feriados",
   "clientes-bloqueados",

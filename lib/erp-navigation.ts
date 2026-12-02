@@ -179,7 +179,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
   {
     id: "totem", label: "Totem / Check-in", description: "Etapa futura",
     items: [
-      { id: "extra-totem", label: "Totem / Check-in", route: "totem", proOnly: true },
+      { id: "extra-totem", label: "Totem / Check-in", route: "totem", proOnly: true, children:[{id:"totem-personalizacao",label:"Personalização do totem",route:"totem-personalizacao",proOnly:true,adminOnly:true}] },
     ],
   },
 ] as const satisfies readonly ErpNavigationSector[];

@@ -62,6 +62,7 @@ import {MarketingPromotions} from "@/components/marketing-promotions";
 import {couponPayments} from "@/lib/coupon-analytics";
 import {planColor,planLabel} from "@/lib/plan-colors";
 import {eligibleForCampaign} from "@/lib/marketing-audience";
+import {TotemSettings} from "@/components/totem-settings";
 import {CustomerReports} from "@/components/customer-reports";
 import {CUSTOMER_REPORTS} from "@/lib/customer-reports-model";
 import {FinanceCurrentDashboard} from "@/components/finance-current-dashboard";
@@ -280,6 +281,7 @@ const MODULE_TITLES: Record<string, string> = {
   alertas: "Alertas",
   treinamentos: "Tutoriais / Cursos",
   totem: "Totem / Check-in",
+  "totem-personalizacao": "Personalização do totem",
   configuracoes: "Configurações",
   plano: "Plano",
   "funcionarios-destaque": "Funcionários em destaque",
@@ -899,6 +901,7 @@ export async function TenantERPView({
   const canManage = viewer.type === "ADMIN" || ["OWNER", "MANAGER"].includes(viewerRole);
   const canFinance = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "ACCOUNTANT"].includes(viewerRole);
   const isOwner = viewerRole === "ADMIN" || viewerRole === "OWNER";
+  if(activeModule==="totem-personalizacao"&&!canManage)notFound();
   if (!isOwner && ["grupos-acesso","funcionarios-destaque","fatura","clube-reajustes","clube-saques",
     "financeiro-criar-receita","financeiro-criar-despesa","financeiro-categorias",
     "financeiro-contas-bancarias","financeiro-formas-comanda","financeiro-formas-despesas",
@@ -1788,6 +1791,8 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/comandas`} searchParams={qs} param="comandasPage" page={comandasPage} total={commandsTotal} pageSize={pageSize} hash="comandas" label="comandas" />
         </section>
 
+        {activeModule==="totem-personalizacao"&&<TotemSettings tenantCode={tenantCode} tradeName={shop.tradeName} units={shop.units} features={shop.enabledFeatures} query={qs} isPro={isPro} canManage={canManage}/>}
+        {activeModule==="relatorios"&&hasStaffPermission(viewerRole,workspace.rolePermissions,"VIEW_FINANCE")&&<section className="card" style={{padding:16}}><h2>Relatórios financeiros</h2><div className="actions">{Object.entries(FINANCIAL_MANAGEMENT_REPORTS).map(([id,label])=><Link key={id} className="btn secondary" href={"/erp/"+encodeURIComponent(tenantCode)+"/"+id}>{label}</Link>)}</div></section>}
         {Object.hasOwn(CUSTOMER_REPORTS,activeModule)&&<CustomerReports view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs} canAudit={auditCanView}/>}
         {activeModule==="assinaturas-resgate-pontos"&&<LoyaltyRedemptionsReport tenantCode={tenantCode} shopId={shop.id} ws={workspace} activeCustomerIds={activePlanCustomerIds} query={qs}/>}
         {activeModule==="marketing-pontos"&&<LoyaltyPointsManager tenantCode={tenantCode}
@@ -2136,8 +2141,8 @@ export async function TenantERPView({
           </div>
           <CashRegister tenantCode={tenantCode} units={shop.units.filter(u => u.active).map(u => ({ id: u.id, name: u.name }))} sessions={workspace.cashSessions} payments={workspace.commandPayments} canOperate={canOperate || canFinance} /><h3 className="cash-consolidated">Visão financeira consolidada (todos os períodos)</h3>
           <div className="demo-metrics">
-            <article className="card demo-metric"><span className="small muted">Receitas / recebíveis</span><strong>{brl(receivables)}</strong><small>lançamentos carregados</small></article>
-            <article className="card demo-metric"><span className="small muted">Despesas / pagáveis</span><strong>{brl(payables)}</strong><small>lançamentos carregados</small></article>
+            <article className="card demo-metric" data-finance-tone="in"><span className="small muted">Receitas / recebíveis</span><strong>{brl(receivables)}</strong><small>lançamentos carregados</small></article>
+            <article className="card demo-metric" data-finance-tone="out"><span className="small muted">Despesas / pagáveis</span><strong>{brl(payables)}</strong><small>lançamentos carregados</small></article>
             <article className="card demo-metric"><span className="small muted">Saldo</span><strong>{brl(cashBalance)}</strong><small>visão consolidada</small></article>
             <article className="card demo-metric"><span className="small muted">Comandas abertas</span><strong>{openCommands}</strong><small>impacto operacional</small></article>
           </div>
