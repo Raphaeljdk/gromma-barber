@@ -1,4 +1,4 @@
-export const FINANCIAL_MANAGEMENT_REPORTS:Record<string,string>={"rel-fin-estornos":"Estornos","rel-fin-faturamento":"Faturamento","rel-fin-saidas":"Saídas","rel-fin-movimentacoes":"Movimentações","rel-fin-vendas-lucro":"Vendas e lucro"};
+export const FINANCIAL_MANAGEMENT_REPORTS:Record<string,string>={"rel-fin-estornos":"Estornos","rel-fin-faturamento":"Faturamento","rel-fin-saidas":"Despesas pagas","rel-fin-movimentacoes":"Movimentações","rel-fin-vendas-lucro":"Vendas e lucro"};
 export const moneyCents=(value:unknown)=>Math.round(Number(value)*100);
 export const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
 export function distributeCents(total:number,weights:number[]){

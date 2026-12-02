@@ -88,7 +88,7 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
         { id: "relatorios-financeiro", label: "Financeiro", children: [
           { id: "rel-fin-estornos", label: "Estornos", route: "rel-fin-estornos" },
           { id: "rel-fin-faturamento", label: "Faturamento", route: "rel-fin-faturamento" },
-          { id: "rel-fin-saidas", label: "Saídas", route: "rel-fin-saidas" },
+          { id: "rel-fin-saidas", label: "Despesas pagas", route: "rel-fin-saidas" },
           { id: "rel-fin-movimentacoes", label: "Movimentações", route: "rel-fin-movimentacoes" },
           { id: "rel-fin-vendas-lucro", label: "Vendas e lucro", route: "rel-fin-vendas-lucro" },
         ] },

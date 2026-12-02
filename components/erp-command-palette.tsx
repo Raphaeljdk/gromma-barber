@@ -12,6 +12,8 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MessageCircle,
+  Mic,
+  Square,
   PackageSearch,
   ReceiptText,
   ScrollText,
@@ -27,6 +29,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getSpeechRecognition, speechErrorMessage, type VoiceRecognition } from "@/lib/search-voice";
 import { ERP_NAVIGATION, type ErpNavigationNode } from "@/lib/erp-navigation";
 
 type Props = {
@@ -62,7 +65,7 @@ const MODULES = [
   { id: "totem-personalizacao", label: "Personalização do totem", group: "Gestão", icon: Store, proOnly: true, adminOnly: true },
   { id: "rel-fin-estornos", label: "Estornos", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-fin-faturamento", label: "Faturamento", group: "Gestão", icon: BadgeDollarSign },
-  { id: "rel-fin-saidas", label: "Saídas", group: "Gestão", icon: BadgeDollarSign },
+  { id: "rel-fin-saidas", label: "Despesas pagas", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-fin-movimentacoes", label: "Movimentações", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-fin-vendas-lucro", label: "Vendas e lucro", group: "Gestão", icon: BadgeDollarSign },
   { id: "rel-pro-mc", label: "MC por profissional", group: "Gestão", icon: BadgeDollarSign },
@@ -176,6 +179,54 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   const [query, setQuery] = useState("");
   const [aiIds, setAiIds] = useState<string[]>([]);
   const [aiStatus, setAiStatus] = useState<"idle"|"loading"|"ai"|"local">("idle");
+  const voiceRef = useRef<VoiceRecognition|null>(null);
+  const [listening,setListening]=useState(false);
+  const [voiceMessage,setVoiceMessage]=useState("");
+  const timeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
+  function clearVoiceTimer(){
+    if(timeoutRef.current!==null){clearTimeout(timeoutRef.current);timeoutRef.current=null;}
+  }
+  function cancelVoice(){
+    clearVoiceTimer();
+    const current=voiceRef.current;
+    voiceRef.current=null;
+    if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch{}}
+  }
+  function startVoice(){
+    setOpen(true);
+    if(voiceRef.current){try{voiceRef.current.stop();setVoiceMessage("Finalizando transcrição…");}catch{cancelVoice();setListening(false);}return;}
+    const Recognition=getSpeechRecognition(window);
+    if(!Recognition){setVoiceMessage("Este navegador não oferece reconhecimento de voz. Use a busca digitada.");return;}
+    let recognition:VoiceRecognition;
+    try{recognition=new Recognition();}catch{setVoiceMessage("Não foi possível iniciar o microfone. Use a busca digitada.");return;}
+    voiceRef.current=recognition;
+    recognition.lang="pt-BR";
+    recognition.continuous=false;
+    recognition.interimResults=false;
+    recognition.maxAlternatives=1;
+    recognition.onresult=(event)=>{
+      if(voiceRef.current!==recognition)return;
+      const phrase=Array.from(event.results).slice(event.resultIndex).filter(result=>result.isFinal).map(result=>result[0]?.transcript??"").join(" ").trim().slice(0,180);
+      if(phrase){setQuery(phrase);setVoiceMessage("Áudio transcrito. Confira a pesquisa e escolha um resultado.");}
+      else setVoiceMessage("Não consegui identificar a fala. Tente novamente ou digite.");
+    };
+    recognition.onerror=(event)=>{
+      if(voiceRef.current!==recognition)return;
+      setVoiceMessage(speechErrorMessage(event.error));cancelVoice();setListening(false);
+    };
+    recognition.onend=()=>{
+      if(voiceRef.current!==recognition)return;
+      clearVoiceTimer();voiceRef.current=null;setListening(false);
+      setVoiceMessage(previous=>previous==="Ouvindo… fale o que deseja pesquisar."||previous==="Finalizando transcrição…"?"Nenhuma fala reconhecida. Tente novamente ou digite.":previous);
+    };
+    try{recognition.start();setListening(true);setVoiceMessage("Ouvindo… fale o que deseja pesquisar.");timeoutRef.current=setTimeout(()=>{if(voiceRef.current===recognition){cancelVoice();setListening(false);setVoiceMessage("Tempo de escuta encerrado. Tente novamente ou digite.");}},30000);}
+    catch{cancelVoice();setListening(false);setVoiceMessage("Não foi possível iniciar o microfone. Verifique as permissões.");}
+  }
+  useEffect(()=>()=>cancelVoice(),[]);
+  useEffect(()=>{
+    if(!open){cancelVoice();setListening(false);setVoiceMessage("");}
+  },[open]);
+
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -232,7 +283,8 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   },[query,open,tenantCode]);
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
+    const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const normalized = normalize(query.trim());
     const accessible = SEARCH_MODULES.filter((item) =>
       (!("ownerOnly" in item) || !item.ownerOnly || isOwner) &&
       (!("adminOnly" in item) || !item.adminOnly || canManage)
@@ -244,6 +296,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       "agenda":["agenda","marcar horario","agendar","compromisso"],
       "financeiro-gromma-nf":["nota fiscal","notas fiscais","nf-e","nfs-e","sefaz","fiscal"],
       "financeiro":["receita","despesa","lucro","fluxo de caixa","saldo"],
+      "rel-fin-saidas":["despesas pagas","despesa paga","contas pagas","saidas pagas","gastos pagos","pagamentos realizados"],
       "caixa":["abrir caixa","fechar caixa","sangria"],
       "clientes":["cliente","consumidor","cadastro cliente"],
       "servicos":["serviço","servico","corte","barba","preço do corte"],
@@ -252,9 +305,9 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       "estoque":["estoque","produto","mercadoria","inventário"],
     };
     const ranked=accessible.map((item)=>{
-      const normalizedText=`${item.label} ${item.group}`.toLowerCase();
+      const normalizedText=normalize(`${item.label} ${item.group}`);
       const direct=normalizedText.includes(normalized)?10:0;
-      const synonyms=quickTerms[item.id]?.some(word=>normalized.includes(word))?5:0;
+      const synonyms=quickTerms[item.id]?.some(word=>normalized.includes(normalize(word)))?(item.id==="rel-fin-saidas"?15:5):0;
       const ai=aiIds.includes(item.id)?20-aiIds.indexOf(item.id):0;
       return {item,rank:direct+synonyms+ai};
     }).filter(x=>x.rank>0);
@@ -273,11 +326,14 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
 
   return (
     <>
-      <button className="erp-command-trigger" type="button" onClick={() => setOpen(true)}>
-        <Search size={16} />
-        <span>Busca com IA</span>
-        <kbd>⌘K</kbd>
-      </button>
+      <div className="erp-voice-search-trigger">
+        <button className="erp-command-trigger" type="button" onClick={() => setOpen(true)}>
+          <Search size={16} />
+          <span>Busca com IA</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <button className="erp-voice-mic" type="button" onClick={startVoice} aria-label="Pesquisar por voz" title="Pesquisar por voz"><Mic size={17}/></button>
+      </div>
 
       {open && (
         <div className="erp-command-overlay" role="presentation" onMouseDown={() => setOpen(false)}>
@@ -293,9 +349,9 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
               <input
                 ref={inputRef}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {if(voiceRef.current){cancelVoice();setListening(false);}setVoiceMessage("");setQuery(event.target.value);}}
                 onKeyDown={(event) => {
-                  if(event.key==="Enter"&&filtered.length>0){
+                  if(event.key==="Enter"&&!listening&&filtered.length>0){
                     event.preventDefault();
                     const first=filtered[0];
                     openModule(first.id,"proOnly" in first ? first.proOnly : false);
@@ -303,11 +359,13 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
                 }}
                 placeholder="Ex.: quero conferir minhas comissões"
               />
+              <button type="button" className="erp-voice-mic" aria-pressed={listening} aria-label={listening?"Parar escuta":"Pesquisar por voz"} title={listening?"Parar escuta":"Pesquisar por voz"} onClick={startVoice}>{listening?<Square size={16}/>:<Mic size={18}/>}</button>
               <button type="button" onClick={() => setOpen(false)} aria-label="Fechar busca">
                 <X size={18} />
               </button>
             </div>
 
+            {voiceMessage&&<div className="erp-voice-feedback" role="status">{voiceMessage}</div>}
             <div className="erp-ai-search-feedback" role="status">{aiStatus==="loading"?"Interpretando sua busca…":aiStatus==="ai"?"Sugestões por IA · nenhuma ação será executada automaticamente":query.trim()?"Sugestões locais · busca inteligente disponível quando o serviço de IA responder":"Digite o que deseja fazer no ERP"}</div>
             <div className="erp-command-results">
               {filtered.map((item) => {
