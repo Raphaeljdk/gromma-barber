@@ -1,16 +1,17 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {CalendarDays,CheckCircle2,Scissors,Smartphone,UserPlus,ArrowLeft} from "lucide-react";
+import {CheckCircle2,Scissors,ArrowLeft} from "lucide-react";
+import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
 import type {TotemConfig} from "@/lib/totem-config";
-import {contrastText} from "@/lib/totem-booking-model";
+import {totemStyle} from "@/lib/totem-theme";
 import {getSlots,confirmBooking,confirmCheckin} from "@/app/totem/[tenant]/[unit]/[token]/actions";
 type Brand=Omit<TotemConfig,"token"|"enabled">&{branch:string};
 type Catalog={services:{id:string;name:string;price:number;duration:number}[];users:{id:string;name:string}[]};
 type Slot={time:string;barberId:string;barberName:string};
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
-const modules=[{id:"existing",title:"Já sou cliente",description:"Identifique-se e agende",icon:Smartphone},{id:"new",title:"Primeiro acesso",description:"Cadastro rápido e agendamento",icon:UserPlus},{id:"checkin",title:"Fazer check-in",description:"Já tenho agendamento",icon:CheckCircle2},{id:"booking",title:"Novo agendamento",description:"Consulte horários disponíveis",icon:CalendarDays}] as const;
+
 export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;brand:Brand;catalog:Catalog;today:string}){
  const [screen,S]=useState<"home"|"identity"|"schedule"|"checkin"|"done"|"arrived">("home"),[identity,I]=useState(blank("booking")),[service,V]=useState(""),[barber,B]=useState(""),[day,D]=useState(today),[slots,L]=useState<Slot[]>([]),[selected,P]=useState<Slot|null>(null),[done,F]=useState<Done|null>(null),[code,C]=useState(""),[busy,U]=useState(false),[error,E]=useState(""),[searched,Q]=useState(false);
  const lock=useRef(false);
@@ -21,8 +22,8 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;U(true);E("");try{await fn();}catch{E("Não foi possível concluir. Confira com a recepção antes de tentar novamente.");}finally{lock.current=false;U(false);}}
  const field=(k:keyof Identity,v:string)=>I(i=>({...i,[k]:v}));
  const fields=<><label>Nome completo<input autoComplete="off" required minLength={3} maxLength={120} value={identity.name} onChange={e=>field("name",e.target.value)}/></label><label>Telefone com DDD<input autoComplete="off" type="tel" required maxLength={40} value={identity.phone} onChange={e=>field("phone",e.target.value)}/></label><label>CPF (se cadastrado)<input autoComplete="off" inputMode="numeric" maxLength={20} value={identity.cpf} onChange={e=>field("cpf",e.target.value)}/></label>{identity.mode==="new"&&<><label>E-mail (opcional)<input type="email" value={identity.email} onChange={e=>field("email",e.target.value)}/></label><label>Nascimento (opcional)<input type="date" max={today} value={identity.birthDate} onChange={e=>field("birthDate",e.target.value)}/></label></>}</>;
- const style={"--kiosk-bg":brand.background,"--kiosk-text":brand.text,"--kiosk-accent":brand.accent,"--kiosk-on-accent":contrastText(brand.accent),colorScheme:contrastText(brand.background)==="#ffffff"?"dark":"light"} as React.CSSProperties;
- return <main className="gromma-kiosk" style={style}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:brand.logoPosition==="left"?"flex-start":brand.logoPosition==="right"?"flex-end":"center"}}>{brand.logo?<img src={brand.logo} alt="Logotipo" referrerPolicy="no-referrer" style={{width:brand.logoSize??100,height:brand.logoSize??100}}/>:<Scissors size={42}/>}</div><p>{brand.branch}</p><h1>{brand.name}</h1><p>{brand.welcome==="Bem-vindo! Solicite seu atendimento."?"Bem-vindo! Escolha seu atendimento.":brand.welcome}</p></header>
+ const style=totemStyle(brand);
+ return <main className="gromma-kiosk" data-totem-brand style={style}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:brand.logoPosition==="left"?"flex-start":brand.logoPosition==="right"?"flex-end":"center"}}>{brand.logo?<img src={brand.logo} alt="Logotipo" referrerPolicy="no-referrer" style={{width:brand.logoSize??100,height:brand.logoSize??100}}/>:<Scissors size={42}/>}</div><p>{brand.branch}</p><h1>{brand.name}</h1><p>{brand.welcome==="Bem-vindo! Solicite seu atendimento."?"Bem-vindo! Escolha seu atendimento.":brand.welcome}</p></header>
  {screen!=="home"&&<button type="button" className="kiosk-back" disabled={busy} onClick={reset}><ArrowLeft size={18}/> Início</button>}
  {error&&<p className="kiosk-error" role="alert">{error}</p>}
  {screen==="home"&&<><h2>Como podemos ajudar?</h2><div className="kiosk-modules">{modules.map(m=><button key={m.id} onClick={()=>choose(m.id)}><m.icon size={32}/><strong>{m.title}</strong><span>{m.description}</span></button>)}</div></>}
