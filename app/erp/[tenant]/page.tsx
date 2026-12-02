@@ -58,7 +58,8 @@ import {MarketingPromotions} from "@/components/marketing-promotions";
 import {couponPayments} from "@/lib/coupon-analytics";
 import {planColor,planLabel} from "@/lib/plan-colors";
 import {eligibleForCampaign} from "@/lib/marketing-audience";
-import {NewCustomersReport} from "@/components/new-customers-report";
+import {CustomerReports} from "@/components/customer-reports";
+import {CUSTOMER_REPORTS} from "@/lib/customer-reports-model";
 import {FinanceCurrentDashboard} from "@/components/finance-current-dashboard";
 import {classifyFinanceExpense,classifyFinanceOrigin,type FinanceOverviewRow,type FinanceRefundRow} from "@/lib/finance-overview";
 import { ErpLanguagePicker } from "@/components/erp-language-picker";
@@ -226,7 +227,7 @@ const MODULE_TITLES: Record<string, string> = {
   "marketing-promocoes-servicos":"Promoções · Serviços",
   "marketing-promocoes-produtos":"Promoções · Produtos e bebidas",
   "marketing-aniversariantes":"Aniversariantes",
-  "relatorios-clientes-novos":"Clientes novos",
+  ...CUSTOMER_REPORTS,
   promocoes: "Promoções / Cupons",
   financeiro: "Financeiro",
   "financeiro-contas-pagar": "Contas a pagar",
@@ -432,7 +433,7 @@ export async function TenantERPView({
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
     : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf") ? "VIEW_FINANCE"
     : activeModule === "comissoes" ? "VIEW_COMMISSIONS"
-    : activeModule === "relatorios" || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
+    : activeModule === "relatorios" || Object.hasOwn(CUSTOMER_REPORTS,activeModule) || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
     : activeModule.startsWith("auditoria") ? "VIEW_AUDIT" : null;
   if (viewer.type === "TENANT" && controlledModulePermission &&
       !hasStaffPermission(viewer.role, workspace.rolePermissions, controlledModulePermission)) notFound();
@@ -1778,7 +1779,7 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/comandas`} searchParams={qs} param="comandasPage" page={comandasPage} total={commandsTotal} pageSize={pageSize} hash="comandas" label="comandas" />
         </section>
 
-        {activeModule==="relatorios-clientes-novos"&&<NewCustomersReport shopId={shop.id}/>}
+        {Object.hasOwn(CUSTOMER_REPORTS,activeModule)&&<CustomerReports view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs} canAudit={auditCanView}/>}
         {activeModule==="assinaturas-resgate-pontos"&&<LoyaltyRedemptionsReport tenantCode={tenantCode} shopId={shop.id} ws={workspace} activeCustomerIds={activePlanCustomerIds} query={qs}/>}
         {activeModule==="marketing-pontos"&&<LoyaltyPointsManager tenantCode={tenantCode}
           shopId={shop.id} ws={workspace} isOwner={isOwner} query={qs}/>}
