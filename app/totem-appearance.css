@@ -30,3 +30,5 @@ html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card
 html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card-size=medium] .gromma-agenda-plan-label{display:none!important}
 @container (max-width:150px){html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-card-status{width:8px;min-width:8px;height:8px;border:0;border-radius:50%;font-size:0!important;color:transparent!important;padding:0;background:var(--gromma-status-color)}html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card .agenda-signals{display:none!important}}
 .kiosk-check-method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kiosk-check-method button{font-weight:700!important}
+
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card-size=medium] .agenda-signals{display:none!important}

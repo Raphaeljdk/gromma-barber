@@ -98,6 +98,17 @@ async function run() {
         }
         await page.screenshot({path:path.join(snapshots,device.name+"-totem-theme.png")});
         await page.evaluate(()=>{document.querySelector("#kiosk-theme-fixture")?.remove();document.documentElement.dataset.theme="light";});
+        await page.evaluate(()=>{
+          const fixture=document.createElement("div");fixture.id="agenda-card-fixture";fixture.className="tenant-erp";fixture.style.cssText="position:fixed;inset:0;z-index:99999;overflow:auto;--erp-text:#182330;--erp-panel-2:#eaf0f3;--erp-panel:#ffffff;--erp-border:#cccccc";
+          fixture.innerHTML='<div class="agenda-interactive" style="position:relative;height:400px">'+[["compact","short",112,50],["auto","medium",180,79],["detailed","tall",260,125]].map(([mode,size,w,h],i)=>'<button class="agenda-appointment confirmed agenda-readable-card" data-card-mode="'+mode+'" data-card-size="'+size+'" style="top:'+(i*105)+'px;left:10px;width:'+w+'px;height:'+h+'px"><span class="agenda-card-top"><time>09:30 – 10:05</time><span class="agenda-card-status">Confirmado</span></span><strong>Cliente de teste com nome longo</strong><small>Corte de cabelo</small><span class="agenda-signals"><span>●</span></span></button>').join("")+'</div>';
+          document.body.append(fixture);
+        });
+        for(const theme of ["light","dark"]){
+          const results=await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;return [...document.querySelectorAll("#agenda-card-fixture .agenda-readable-card")].map(card=>{const name=card.querySelector("strong"),bounds=card.getBoundingClientRect(),n=name.getBoundingClientRect();return {nameVisible:n.height>0&&n.top>=bounds.top&&n.bottom<=bounds.bottom,color:getComputedStyle(name).color,font:getComputedStyle(name).fontSize,overflow:getComputedStyle(card).overflow,mode:card.dataset.cardMode};});},theme);
+          for(const r of results){assert.equal(r.nameVisible,true,JSON.stringify(r));assert.equal(r.font,"12px");assert.equal(r.overflow,"hidden");assert.notEqual(r.color,"rgba(0, 0, 0, 0)");}
+        }
+        await page.screenshot({path:path.join(snapshots,device.name+"-agenda-cards.png")});
+        await page.evaluate(()=>{document.querySelector("#agenda-card-fixture")?.remove();document.documentElement.dataset.theme="light";});
         assert.deepEqual(errors, [], "Erros de renderização JS nas páginas públicas");
         process.stdout.write("OK Chromium " + device.name + " (home e login sem overflow)\n");
       } finally {
