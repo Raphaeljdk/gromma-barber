@@ -26,15 +26,15 @@ export async function loadManagementFinanceReport(shopId:string,ws:ErpWorkspace,
  const group=(list:{name:string;amount:number}[])=>{const map=new Map<string,number>();for(const r of list)map.set(r.name,(map.get(r.name)??0)+r.amount);return [...map].map(([name,amount])=>({name,amount})).sort((a,b)=>b.amount-a.amount)};
  const metric=(label:string,value:number|null,note?:string)=>metrics.push({label,value:brl(value),note});
  if(view==="rel-fin-faturamento"||view==="rel-fin-saidas"){
-  const entries=await prisma.financialEntry.findMany({where:{barberShopId:shopId,...unitWhere,status:"PAID",paidAt:{gte:start,lt:end}},select:{id:true,description:true,category:true,type:true,amount:true,paidAt:true,unitId:true},orderBy:{paidAt:"desc"},take:10001});
+  const entries=await prisma.financialEntry.findMany({where:{barberShopId:shopId,...unitWhere,status:"PAID",...(view==="rel-fin-saidas"?{type:"PAYABLE" as const}:{}),paidAt:{gte:start,lt:end}},select:{id:true,description:true,category:true,type:true,amount:true,paidAt:true,unitId:true},orderBy:{paidAt:"desc"},take:10001});
   if(entries.length>10000){result.error="Mais de 10.000 lançamentos. Reduza o período.";return result;}
   const refundIds=new Set(ws.clubRefunds.filter(r=>r.status==="COMPLETED").map(r=>r.expenseId));
   const incoming=entries.filter(e=>e.type==="RECEIVABLE"),outgoing=entries.filter(e=>e.type==="PAYABLE"),refunds=outgoing.filter(e=>refundIds.has(e.id)||e.category==="Estorno de assinatura");
   const gross=sum(incoming.map(e=>moneyCents(e.amount))),expense=sum(outgoing.map(e=>moneyCents(e.amount))),refund=sum(refunds.map(e=>moneyCents(e.amount)));
   const list=view==="rel-fin-faturamento"?incoming:outgoing;
   categories.push(...new Set(list.map(e=>e.category)));const visible=list.filter(e=>!category||e.category===category);
-  if(view==="rel-fin-faturamento"){metric("Faturamento bruto recebido",gross);metric("Receita após estornos registrados",gross-refund);metric("Saídas pagas",expense);metric("Resultado de caixa",gross-expense,"Não é lucro contábil.");}
-  else{metric("Total de saídas pagas",expense);metric("Estornos registrados",refund);metric("Demais saídas",expense-refund);}
+  if(view==="rel-fin-faturamento"){metric("Faturamento bruto recebido",gross);metric("Receita após estornos registrados",gross-refund);metric("Despesas pagas",expense);metric("Resultado de caixa",gross-expense,"Não é lucro contábil.");}
+  else{metric("Total de despesas pagas",expense);metric("Estornos registrados",refund);metric("Demais despesas pagas",expense-refund);}
   if(category)metric("Total da categoria selecionada",sum(visible.map(e=>moneyCents(e.amount))));
   columns.push("Data","Descrição","Categoria","Filial","Valor");
   for(const e of visible){const amount=moneyCents(e.amount),name=unitNames.get(e.unitId??"")??"Geral";rows.push({id:e.id,cells:[date(e.paidAt!),e.description,e.category,name,brl(amount)],amount,unit:name,professional:""});}

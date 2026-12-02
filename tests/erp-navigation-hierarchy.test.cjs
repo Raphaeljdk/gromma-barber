@@ -28,7 +28,7 @@ const EXPECTED = {
       "Troca de assinatura", "Cancelados por período", "Históricos de transações",
       "Quantidade de assinantes", "Vendas novas por período", "Vendas por origem", "Resgate de pontos",
     ],
-    "relatorios-financeiro": ["Estornos", "Faturamento", "Saídas", "Movimentações", "Vendas e lucro"],
+    "relatorios-financeiro": ["Estornos", "Faturamento", "Despesas pagas", "Movimentações", "Vendas e lucro"],
     "relatorios-clientes": [
       "Frequência do cliente", "Histórico de agendamento", "Histórico de vendas de produtos",
       "Serviços", "Clientes novos", "Período e serviços",

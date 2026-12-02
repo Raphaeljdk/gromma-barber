@@ -992,3 +992,13 @@ html[data-theme] .tenant-erp input[type="file"]:not(.professional-file-native)::
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
   }
 }
+
+/* Busca por voz: mantém o campo de pesquisa compacto e o microfone separado. */
+.erp-voice-search-trigger{display:flex;align-items:center;gap:5px;width:100%;min-width:0}
+.erp-voice-search-trigger>.erp-command-trigger{flex:1;min-width:0;width:auto}
+html[data-theme] .tenant-erp .erp-voice-mic{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:1px solid var(--gx-stroke);border-radius:8px;color:var(--gx-ink);background:var(--gx-paper);cursor:pointer}
+html[data-theme] .tenant-erp .erp-voice-mic:hover{background:var(--gx-paper-soft)}
+html[data-theme] .tenant-erp .erp-voice-mic[aria-pressed="true"]{color:#b53e45;border-color:#b53e45}
+html[data-theme] .tenant-erp .erp-voice-mic:focus-visible{outline:2px solid #5596a2;outline-offset:2px}
+html[data-theme] .tenant-erp .erp-command-input-row{grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px}
+.erp-voice-feedback{padding:9px 16px;font-size:.78rem;color:var(--gx-muted);border-bottom:1px solid var(--gx-stroke)}
