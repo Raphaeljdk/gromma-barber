@@ -91,6 +91,8 @@ import { ErpOperationalSubpage } from "@/components/erp-operational-subpages";
 import { CustomerPurchaseHistory } from "@/components/customer-purchase-history";
 import { parseAgendaUnits } from "@/lib/agenda-unit-selection";
 import { readWorkspace } from "@/lib/erp-workspace";
+import { readGrommaAiSettings } from "@/lib/gromma-ai/barbershop-settings";
+import { GrommaAiSettingsPanel } from "@/components/gromma-ai-settings-panel";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
 import { hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PERMISSION_LABELS, STAFF_PERMISSION_ROLES } from "@/lib/role-permissions";
 import { calculateCommission } from "@/lib/commission-calculation";
@@ -1973,9 +1975,11 @@ export async function TenantERPView({
 
         <section id="gromma-ia" className="demo-section" hidden={Boolean(moduleId && moduleId !== "gromma-ia")}>
           <div className="section-head">
-            <div><div className="eyebrow">GROMMA I.A. / Relacionamento</div><h2>Mensagens e follow-up assistido</h2></div>
+            <div><div className="eyebrow">GROMMA I.A. / Relacionamento</div><h2>Atendimento inteligente e configurações</h2></div>
             <StatusPill tone="ready">Segmentação ativa</StatusPill>
           </div>
+
+          <GrommaAiSettingsPanel tenantCode={tenantCode} settings={readGrommaAiSettings(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
 
           {canManageCampaigns&&<ServiceRepurchaseReminders reminders={repurchaseReminders}/>}
 
