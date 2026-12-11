@@ -394,6 +394,7 @@ model GrommaAiConversation {
   barberShopId String
   customerId   String?
   customerPhone String?
+  pendingBooking Json?
   status       GrommaAiConversationStatus @default(BOT)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
