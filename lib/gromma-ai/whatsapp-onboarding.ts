@@ -16,9 +16,14 @@ export function normalizeWhatsappBusinessPhone(raw: unknown): string {
   if (typeof raw !== "string" || raw.length > 30 || !/^[+\d\s()-]+$/.test(raw)) {
     throw new Error("INVALID_WHATSAPP_NUMBER");
   }
+  // Exija o "+" para evitar confundir DDD local com DDI.
+  if (!raw.trim().startsWith("+")) throw new Error("INVALID_WHATSAPP_NUMBER");
   const digits = raw.replace(/\D/g, "");
-  // E.164 exige DDI e no máximo quinze dígitos.
   if (!/^[1-9]\d{7,14}$/.test(digits)) throw new Error("INVALID_WHATSAPP_NUMBER");
+  // Brasil: DDI 55 + DDD (2 dígitos) + fixo (8) ou celular (9).
+  if (digits.startsWith("55") && !/^55[1-9]\d{1}[2-9]\d{7,8}$/.test(digits)) {
+    throw new Error("INVALID_WHATSAPP_NUMBER");
+  }
   return "+" + digits;
 }
 
