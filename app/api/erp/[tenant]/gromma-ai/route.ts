@@ -52,9 +52,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
     const answer = await runGrommaAi(shop.id, recent.reverse(), message);
     handoff = answer.action === "handoff";
     if (answer.action === "book") {
-      const proposal: BookingProposal = {serviceId:answer.serviceId,unitId:answer.unitId,
-        barberId:answer.barberId || "",start:answer.start,
-        customerName:answer.customerName,customerPhone:answer.customerPhone};
+      const proposal: BookingProposal = {serviceId:answer.serviceId || "",unitId:answer.unitId || "",
+        barberId:answer.barberId || "",start:answer.start || "",
+        customerName:answer.customerName || "",customerPhone:answer.customerPhone || ""};
       const digits = proposal.customerPhone.replace(/\\D/g,"");
       const startDate = new Date(proposal.start);
       if (!isBookingProposal(proposal) || !/^(?:55)?\\d{10,11}$/.test(digits) ||
