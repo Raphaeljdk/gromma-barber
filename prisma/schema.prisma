@@ -107,6 +107,7 @@ model BarberShop {
   financialEntries  FinancialEntry[]
   subscriptions     PlatformSubscription[]
   commissionPayments CommissionPayment[]
+  aiConversations GrommaAiConversation[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -380,4 +381,35 @@ model CommissionPayment {
 
   @@unique([barberShopId, userId, periodStart, periodEnd])
   @@index([barberShopId, paidAt])
+}
+
+enum GrommaAiConversationStatus {
+  BOT
+  HUMAN
+  CLOSED
+}
+
+model GrommaAiConversation {
+  id           String   @id @default(cuid())
+  barberShopId String
+  customerId   String?
+  customerPhone String?
+  status       GrommaAiConversationStatus @default(BOT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  barberShop   BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Cascade)
+  messages     GrommaAiMessage[]
+
+  @@index([barberShopId, updatedAt])
+}
+
+model GrommaAiMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  role           String
+  content        String @db.Text
+  createdAt      DateTime @default(now())
+  conversation   GrommaAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
