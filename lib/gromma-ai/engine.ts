@@ -41,7 +41,7 @@ export async function runGrommaAi(shopId: string, history: Array<{role: string; 
     select: { tradeName: true, enabledFeatures: true,
       units: { where: { active: true }, select: { id: true, name: true } },
       services: { where: { active: true }, select: { id: true, name: true, price: true, durationMinutes: true } },
-      users: { where: { active: true, role: "BARBER" }, select: { id: true, name: true } } } });
+      users: { where: { active: true, role: { in: ["OWNER", "MANAGER", "BARBER"] } }, select: { id: true, name: true } } } });
   const settings = readGrommaAiSettings(shop.enabledFeatures);
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return { action: "reply", reply: "A IA ainda não está disponível. Confira a configuração da Groq no servidor." } as AssistantAction;
@@ -89,9 +89,14 @@ export async function runGrommaAi(shopId: string, history: Array<{role: string; 
       return { action: "reply", reply: result.available ? "Não encontrei conflito na agenda para " + brazilTime(new Date(raw.start)) + ", mas ainda precisamos confirmar a escala e o funcionamento da unidade antes de reservar." : result.reason };
     }
     if (raw.action === "book") {
-      // O modelo não pode autorizar escrita apenas por gerar JSON.
-      // Agendamento é realizado somente por formulário autenticado com confirmação explícita.
-      return { action: "reply", reply: "Posso ajudar a organizar o agendamento. Para concluir, confirme os dados e o horário com a equipe pelo sistema." };
+      if (typeof raw.serviceId === "string" && typeof raw.unitId === "string" &&
+          typeof raw.barberId === "string" && typeof raw.start === "string" &&
+          typeof raw.customerName === "string" && typeof raw.customerPhone === "string") {
+        return { action: "book", reply, serviceId: raw.serviceId, unitId: raw.unitId,
+          barberId: raw.barberId, start: raw.start, customerName: raw.customerName,
+          customerPhone: raw.customerPhone, confirmed: false };
+      }
+      return { action: "reply", reply: "Para agendar, informe serviço, unidade, profissional, dia, horário, nome e telefone com DDD." };
     }
     return { action: "reply", reply };
   } catch (error) {
