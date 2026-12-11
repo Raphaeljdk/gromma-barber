@@ -93,6 +93,8 @@ import { parseAgendaUnits } from "@/lib/agenda-unit-selection";
 import { readWorkspace } from "@/lib/erp-workspace";
 import { readGrommaAiSettings } from "@/lib/gromma-ai/barbershop-settings";
 import { GrommaAiSettingsPanel } from "@/components/gromma-ai-settings-panel";
+import { GrommaWhatsappConnectionPanel } from "@/components/gromma-whatsapp-connection-panel";
+import { readGrommaWhatsappOnboarding } from "@/lib/gromma-ai/whatsapp-onboarding";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
 import { hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PERMISSION_LABELS, STAFF_PERMISSION_ROLES } from "@/lib/role-permissions";
 import { calculateCommission } from "@/lib/commission-calculation";
@@ -1979,6 +1981,7 @@ export async function TenantERPView({
             <StatusPill tone="ready">Segmentação ativa</StatusPill>
           </div>
 
+          <GrommaWhatsappConnectionPanel tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />
           <GrommaAiSettingsPanel tenantCode={tenantCode} settings={readGrommaAiSettings(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
 
           {canManageCampaigns&&<ServiceRepurchaseReminders reminders={repurchaseReminders}/>}
