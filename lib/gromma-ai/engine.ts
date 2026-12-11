@@ -24,7 +24,7 @@ export async function getAvailableSlots(shopId: string, unitId: string, serviceI
   const [unit, service, barber] = await Promise.all([
     prisma.barberShopUnit.findFirst({ where: { id: unitId, barberShopId: shopId, active: true } }),
     prisma.service.findFirst({ where: { id: serviceId, barberShopId: shopId, active: true } }),
-    barberId ? prisma.shopUser.findFirst({ where: { id: barberId, barberShopId: shopId, active: true, role: "BARBER" } }) : Promise.resolve(null),
+    barberId ? prisma.shopUser.findFirst({ where: { id: barberId, barberShopId: shopId, active: true, role: { in: ["OWNER", "MANAGER", "BARBER"] }, OR: [{ unitId: null }, { unitId }] } }) : Promise.resolve(null),
   ]);
   if (!unit || !service || (barberId && !barber)) return { available: false, reason: "Unidade, serviço ou profissional inválido." };
   const end = new Date(date.getTime() + service.durationMinutes * 60_000);
