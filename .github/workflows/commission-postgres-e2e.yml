@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "app/erp/**"
+      - "lib/gromma-ai/**"
+      - "tests/gromma-ai-postgres-e2e.cjs"
       - "lib/commission-calculation.ts"
       - "lib/subscription-commission-pool.ts"
       - "lib/erp-workspace.ts"
@@ -54,5 +56,7 @@ jobs:
         run: npx prisma migrate deploy
       - name: Testar autenticação simulada e ação de pagamentos REAL com Postgres
         run: node --test tests/commission-real-postgres-e2e.cjs
+      - name: Validar reservas e comandas da Gromma IA em PostgreSQL real
+        run: node --test tests/gromma-ai-postgres-e2e.cjs
       - name: Validar histórico das migrações do banco efêmero
         run: npx prisma migrate status

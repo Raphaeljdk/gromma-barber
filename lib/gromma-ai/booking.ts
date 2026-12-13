@@ -50,7 +50,9 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       },select:{id:true}});
       if (occupied) throw new Error("O horário foi ocupado. Escolha outro.");
       const normalized = phone.startsWith("55") && phone.length > 11 ? phone.slice(2) : phone;
-      let customer = await tx.customer.findFirst({where:{barberShopId:shopId,active:true,OR:[{phone:normalized},{whatsapp:normalized},{phone:phone},{whatsapp:phone}]},select:{id:true}});
+      const matches = await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM "Customer" WHERE "barberShopId" = ${shopId} AND active = true AND (regexp_replace(coalesce(phone,''),'[^0-9]','','g') IN (${normalized}, ${'55'+normalized}) OR regexp_replace(coalesce(whatsapp,''),'[^0-9]','','g') IN (${normalized}, ${'55'+normalized})) LIMIT 2`;
+      if(matches.length>1) throw new Error("Cadastro duplicado. Solicite atendimento humano.");
+      let customer: {id:string}|undefined = matches[0];
       if (customer && unitPolicy(workspace,unit.id).noShowBlockHours>0) {
         const last = await tx.appointment.findFirst({where:{barberShopId:shopId,unitId:unit.id,customerId:customer.id,status:"NO_SHOW"},orderBy:{updatedAt:"desc"},select:{updatedAt:true}});
         if (last && noShowUntil(last.updatedAt,unitPolicy(workspace,unit.id).noShowBlockHours)! > new Date()) throw new Error("Cliente com bloqueio temporário por não comparecimento.");
@@ -59,7 +61,7 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       const appointment = await tx.appointment.create({data:{
         barberShopId:shopId,unitId:unit.id,customerId:customer.id,barberId:barber.id,serviceId:service.id,
         startsAt,endsAt,status:workspace.settings.autoConfirm?"CONFIRMED":"SCHEDULED",source:"GROMMA_AI",
-        notes:"Reserva confirmada pelo simulador Gromma I.A."
+        notes:"Reserva registrada pela Gromma I.A."
       }});
       const command = await tx.serviceCommand.create({data:{
         barberShopId:shopId,unitId:unit.id,customerId:customer.id,appointmentId:appointment.id,

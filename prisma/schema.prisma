@@ -395,6 +395,9 @@ model GrommaAiConversation {
   customerId   String?
   customerPhone String?
   pendingBooking Json?
+  whatsappKey String? @unique
+  processing Boolean @default(false)
+  lastInboundAt DateTime?
   status       GrommaAiConversationStatus @default(BOT)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -408,6 +411,7 @@ model GrommaAiMessage {
   id             String @id @default(cuid())
   conversationId String
   role           String
+  externalId     String? @unique
   content        String @db.Text
   createdAt      DateTime @default(now())
   conversation   GrommaAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
