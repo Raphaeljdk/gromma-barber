@@ -108,6 +108,9 @@ model BarberShop {
   subscriptions     PlatformSubscription[]
   commissionPayments CommissionPayment[]
   aiConversations GrommaAiConversation[]
+  aiContacts GrommaAiContact[]
+  aiDeliveries GrommaAiDelivery[]
+  grommaAiUsage GrommaAiUsage[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -395,6 +398,10 @@ model GrommaAiConversation {
   customerId   String?
   customerPhone String?
   pendingBooking Json?
+  whatsappKey String? @unique
+  pendingOperation Json?
+  processingUntil DateTime?
+  lastInboundAt DateTime?
   status       GrommaAiConversationStatus @default(BOT)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -413,4 +420,45 @@ model GrommaAiMessage {
   conversation   GrommaAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+// WhatsApp identity and automation delivery ledger. Existing simulator rows remain untouched.
+model GrommaAiContact {
+  id String @id @default(cuid())
+  barberShopId String
+  phone String
+  utilityConsent Boolean @default(false)
+  marketingConsent Boolean @default(false)
+  consentEvidence String?
+  updatedAt DateTime @updatedAt
+  barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
+  @@unique([barberShopId, phone])
+}
+
+model GrommaAiDelivery {
+  id String @id @default(cuid())
+  barberShopId String
+  key String
+  kind String
+  status String @default("CLAIMED")
+  providerId String?
+  barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([barberShopId, key])
+  @@index([barberShopId, createdAt])
+}
+
+model GrommaAiUsage {
+  id String @id @default(cuid())
+  barberShopId String
+  month String
+  requests Int @default(0)
+  inputTokens Int @default(0)
+  outputTokens Int @default(0)
+  accountedTokens Int @default(0)
+  estimatedMicros BigInt @default(0)
+  unsettled Int @default(0)
+  barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
+  @@unique([barberShopId, month])
 }

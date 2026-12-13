@@ -10,7 +10,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ tenant
   const shop = await prisma.barberShop.findFirst({ where: { tenantCode, status: "APPROVED", accessReleased: true }, select: { id: true } });
   if (!shop || (viewer.type === "TENANT" && viewer.barberShopId !== shop.id)) return NextResponse.json({ error: "acesso negado" }, { status: 403 });
   if (viewer.type === "TENANT" && !["OWNER","MANAGER","RECEPTIONIST"].includes(viewer.role)) return NextResponse.json({ error: "permissão negada" }, { status: 403 });
-  const conversations = await prisma.grommaAiConversation.findMany({ where: { barberShopId: shop.id }, orderBy: { updatedAt: "desc" }, take: 25,
-    select: { id: true, status: true, createdAt: true, messages: { orderBy: { createdAt: "asc" }, take: 30, select: { id: true, role: true, content: true, createdAt: true } } } });
-  return NextResponse.json({ conversations }, { headers: { "Cache-Control": "no-store" } });
+  const conversations = await prisma.grommaAiConversation.findMany({ where: { barberShopId: shop.id, whatsappKey:null }, orderBy: { updatedAt: "desc" }, take: 25,
+    select: { id: true, status: true, createdAt: true, messages: { orderBy: { createdAt: "desc" }, take: 30, select: { id: true, role: true, content: true, createdAt: true } } } });
+  return NextResponse.json({ conversations:conversations.map(c=>({...c,messages:c.messages.reverse()})) }, { headers: { "Cache-Control": "no-store" } });
 }

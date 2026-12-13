@@ -35,7 +35,7 @@ export function GrommaAiSimulator({ tenantCode }: { tenantCode: string }) {
   }
   return <article className="card erp-workspace-card" style={{ marginBottom: 18 }}>
     <div className="erp-card-title"><div><span>Gromma I.A. / Laboratório</span><strong>Simulador de atendimento</strong></div><span className="badge pending">Sem WhatsApp real</span></div>
-    <p className="small muted">Teste a Groq com serviços e profissionais reais desta barbearia. Nenhuma mensagem é enviada ao WhatsApp. Agendamentos automáticos estão bloqueados até validação das regras de agenda e confirmação.</p>
+    <p className="small muted">Teste a Groq com serviços e profissionais reais desta barbearia. Nenhuma mensagem é enviada ao WhatsApp. A confirmação explícita grava um agendamento real na agenda; use um cliente de teste.</p>
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <div style={{ minHeight: 170, maxHeight: 340, overflowY: "auto", border: "1px solid var(--border, #ddd)", borderRadius: 12, padding: 12 }} aria-live="polite">
         {messages.length === 0 && <p className="small muted">Digite uma pergunta sobre serviços, valores ou horários para começar.</p>}

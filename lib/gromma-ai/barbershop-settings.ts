@@ -7,6 +7,8 @@ export const GROMMA_AI_AUTOMATIONS = [
   { key: "birthdayGreetings", label: "Aniversariantes", detail: "Campanhas somente quando autorizadas" },
   { key: "winback", label: "Recuperação de clientes", detail: "Contatar clientes elegíveis, com consentimento" },
   { key: "serviceRepurchase", label: "Retorno e recompra", detail: "Usar os serviços já cadastrados no ERP" },
+  { key: "delinquency", label: "Lembretes de inadimplência", detail: "Dia seguinte e a cada três dias enquanto pendente" },
+  { key: "subscriptionSales", label: "Venda de assinaturas", detail: "Oferta com consentimento e contratação pelo portal" },
   { key: "reviews", label: "Pedido de avaliação", detail: "Após o atendimento concluído" },
   { key: "professionalRoutine", label: "Avisos para profissionais", detail: "Encaminhar eventos para responsáveis" },
 ] as const;
