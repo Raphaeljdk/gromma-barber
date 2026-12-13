@@ -14,6 +14,7 @@ export async function purchaseClubPlan(tenant: string, token: string, form: Form
       if (!shop || shop.status !== 'APPROVED' || !shop.accessReleased) throw new Error('Indisponível');
       const invite = findValidInvite(readWorkspace(shop.enabledFeatures).clubInvites, token);
       if (!invite) throw new Error('Convite expirado ou utilizado');
+      if(!readWorkspace(shop.enabledFeatures).clubPlans.some(p=>p.id===String(form.get("planId")??"")&&p.active&&!p.hidden))throw Error("Plano indisponível");
       await registerClubMember(tx, shop.id, invite.customerId, String(form.get('planId') ?? '').slice(0,80),
         String(form.get('sellerId') ?? '').slice(0,80), true, 'CUSTOMER', invite.hash);
     }, { isolationLevel: 'Serializable' });

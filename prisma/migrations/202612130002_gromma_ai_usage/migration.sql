@@ -1,0 +1,3 @@
+CREATE TABLE "GrommaAiUsage" ("id" TEXT PRIMARY KEY, "barberShopId" TEXT NOT NULL, "month" TEXT NOT NULL, "requests" INTEGER NOT NULL DEFAULT 0, "inputTokens" INTEGER NOT NULL DEFAULT 0, "outputTokens" INTEGER NOT NULL DEFAULT 0, "accountedTokens" INTEGER NOT NULL DEFAULT 0, "estimatedMicros" BIGINT NOT NULL DEFAULT 0, "unsettled" INTEGER NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX "GrommaAiUsage_barberShopId_month_key" ON "GrommaAiUsage"("barberShopId","month");
+ALTER TABLE "GrommaAiUsage" ADD CONSTRAINT "GrommaAiUsage_barberShopId_fkey" FOREIGN KEY ("barberShopId") REFERENCES "BarberShop"("id") ON DELETE CASCADE ON UPDATE CASCADE;

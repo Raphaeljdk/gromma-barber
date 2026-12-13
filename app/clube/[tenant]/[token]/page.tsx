@@ -19,7 +19,7 @@ export default async function ClubPurchase({ params, searchParams }: { params: P
     prisma.shopUser.findMany({ where: { barberShopId: shop.id, active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ]);
   if (!customer) return <main className="container"><p>Cadastro indisponível. Entre em contato com a barbearia.</p></main>;
-  const plans = workspace.clubPlans.filter(p => p.active);
+  const plans = workspace.clubPlans.filter(p => p.active && !p.hidden);
   const branding = workspace.branding;
   return <main className="container" style={{ maxWidth: 680, padding: 32 }}><article className="card erp-workspace-card">
     <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:18,flexWrap:"wrap"}}>

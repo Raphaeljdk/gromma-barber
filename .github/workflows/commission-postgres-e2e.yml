@@ -10,6 +10,9 @@ on:
       - "lib/erp-workspace.ts"
       - "prisma/**"
       - "tests/commission-real-postgres-e2e.cjs"
+      - "tests/gromma-ai-postgres-e2e.cjs"
+      - "lib/gromma-ai/**"
+      - "app/api/webhooks/**"
       - ".github/workflows/commission-postgres-e2e.yml"
 
 permissions:
@@ -54,5 +57,7 @@ jobs:
         run: npx prisma migrate deploy
       - name: Testar autenticação simulada e ação de pagamentos REAL com Postgres
         run: node --test tests/commission-real-postgres-e2e.cjs
+      - name: Testar reserva, comanda, remarcação e cancelamento reais da IA
+        run: node --test tests/gromma-ai-postgres-e2e.cjs
       - name: Validar histórico das migrações do banco efêmero
         run: npx prisma migrate status

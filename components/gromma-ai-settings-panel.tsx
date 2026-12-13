@@ -58,7 +58,7 @@ export function GrommaAiSettingsPanel({ tenantCode, settings, canEdit, saved, er
         </label>
         <details>
           <summary style={{ cursor: "pointer", fontWeight: 750, padding: "12px 0" }}>Funcionalidades e automações da IA</summary>
-          <p className="small muted">Estas opções serão respeitadas pelo motor de IA após sua ativação. Não autorizam disparos nesta versão.</p>
+          <p className="small muted">Ative somente os recursos desejados. Disparos proativos exigem consentimento e modelos Meta aprovados.</p>
           <div className="erp-stacked-list">
             {GROMMA_AI_AUTOMATIONS.map(item => (
               <label key={item.key} style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: canEdit ? "pointer" : "default", padding: "10px 0" }}>

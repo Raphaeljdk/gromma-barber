@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { readWorkspace } from "@/lib/erp-workspace";
+import { readWorkspace, writeWorkspace } from "@/lib/erp-workspace";
 import { effectiveServiceMinutes } from "@/lib/service-scheduling";
 import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt } from "@/lib/professional-profile";
@@ -27,8 +27,8 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
   try {
     return await prisma.$transaction(async tx => {
       // Lock the conversation first: simultaneous confirmations must not create duplicate bookings.
-      const locked = await tx.$queryRaw<Array<{id:string}>>`SELECT "id" FROM "GrommaAiConversation" WHERE "id" = ${conversationId} AND "barberShopId" = ${shopId} AND "pendingBooking" IS NOT NULL AND "status" = 'BOT' FOR UPDATE`;
-      if (!locked.length) throw new Error("Esta proposta já foi concluída. Inicie outro agendamento.");
+      const locked = await tx.$queryRaw<Array<{id:string;pendingBooking:unknown}>>`SELECT "id","pendingBooking" FROM "GrommaAiConversation" WHERE "id" = ${conversationId} AND "barberShopId" = ${shopId} AND "pendingBooking" IS NOT NULL AND "status" = 'BOT' FOR UPDATE`;
+      if (!locked.length || !isBookingProposal(locked[0].pendingBooking) || Object.keys(input).some(k=>input[k as keyof BookingProposal]!== (locked[0].pendingBooking as BookingProposal)[k as keyof BookingProposal])) throw new Error("Esta proposta já foi concluída. Inicie outro agendamento.");
       const [shop, unit, service, barber] = await Promise.all([
         tx.barberShop.findUnique({where:{id:shopId},select:{enabledFeatures:true}}),
         tx.barberShopUnit.findFirst({where:{id:input.unitId,barberShopId:shopId,active:true}}),
@@ -37,6 +37,7 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       ]);
       if (!shop || !unit || !service || !barber) throw new Error("Serviço, unidade ou profissional não está mais disponível.");
       const workspace = readWorkspace(shop.enabledFeatures);
+      if(workspace.serviceCatalogSettings[service.id]?.hidden)throw new Error("Serviço indisponível para reserva online.");
       const duration = effectiveServiceMinutes(service.durationMinutes,workspace.serviceCatalogSettings[service.id]);
       if (!Number.isSafeInteger(duration) || duration <= 0) throw new Error("Duração do serviço inválida.");
       const endsAt = new Date(startsAt.getTime() + duration*60000);
@@ -50,7 +51,10 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       },select:{id:true}});
       if (occupied) throw new Error("O horário foi ocupado. Escolha outro.");
       const normalized = phone.startsWith("55") && phone.length > 11 ? phone.slice(2) : phone;
-      let customer = await tx.customer.findFirst({where:{barberShopId:shopId,active:true,OR:[{phone:normalized},{whatsapp:normalized},{phone:phone},{whatsapp:phone}]},select:{id:true}});
+      const international="55"+normalized;
+      const matches=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "Customer" WHERE "barberShopId"=${shopId} AND active=true AND (regexp_replace(coalesce(phone,''),'[^0-9]','','g') IN (${normalized},${international}) OR regexp_replace(coalesce(whatsapp,''),'[^0-9]','','g') IN (${normalized},${international})) LIMIT 2`;
+      if(matches.length>1)throw new Error("Há mais de um cadastro neste telefone. Fale com a recepção.");
+      let customer=matches[0];
       if (customer && unitPolicy(workspace,unit.id).noShowBlockHours>0) {
         const last = await tx.appointment.findFirst({where:{barberShopId:shopId,unitId:unit.id,customerId:customer.id,status:"NO_SHOW"},orderBy:{updatedAt:"desc"},select:{updatedAt:true}});
         if (last && noShowUntil(last.updatedAt,unitPolicy(workspace,unit.id).noShowBlockHours)! > new Date()) throw new Error("Cliente com bloqueio temporário por não comparecimento.");
@@ -59,13 +63,16 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       const appointment = await tx.appointment.create({data:{
         barberShopId:shopId,unitId:unit.id,customerId:customer.id,barberId:barber.id,serviceId:service.id,
         startsAt,endsAt,status:workspace.settings.autoConfirm?"CONFIRMED":"SCHEDULED",source:"GROMMA_AI",
-        notes:"Reserva confirmada pelo simulador Gromma I.A."
+        notes:"Reserva confirmada pela Gromma I.A."
       }});
       const command = await tx.serviceCommand.create({data:{
         barberShopId:shopId,unitId:unit.id,customerId:customer.id,appointmentId:appointment.id,
         status:"OPEN",subtotal:service.price,total:service.price,discount:0
       }});
-      await tx.commandItem.create({data:{commandId:command.id,kind:"SERVICE",description:service.name,quantity:1,unitPrice:service.price,total:service.price}});
+      const line=await tx.commandItem.create({data:{commandId:command.id,kind:"SERVICE",description:service.name,quantity:1,unitPrice:service.price,total:service.price}});
+      workspace.bookedServices.push({appointmentId:appointment.id,services:[{id:service.id,name:service.name,price:Number(service.price),durationMinutes:duration}]});
+      workspace.serviceLines.push({itemId:line.id,serviceId:service.id});
+      await tx.barberShop.update({where:{id:shopId},data:{enabledFeatures:writeWorkspace(shop.enabledFeatures,workspace)}});
       await tx.grommaAiConversation.update({where:{id:conversationId},data:{pendingBooking:Prisma.DbNull,customerId:customer.id,customerPhone:normalized}});
       await tx.adminAuditLog.create({data:{barberShopId:shopId,action:"APPOINTMENT_CREATED",adminEmail:"Gromma I.A.",details:{appointmentId:appointment.id,commandId:command.id,source:"GROMMA_AI",startsAt:startsAt.toISOString()}}});
       return {appointmentId:appointment.id,commandId:command.id,status:appointment.status,serviceName:service.name,barberName:barber.name,startsAt:startsAt.toISOString()};
