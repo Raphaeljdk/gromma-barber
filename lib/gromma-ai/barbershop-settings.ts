@@ -38,6 +38,13 @@ const recipients = ["professional", "reception", "manager"] as const;
 const safe = (value: unknown, length: number, fallback: string) =>
   typeof value === "string" && value.length <= length ? value : fallback;
 
+// Only implemented workflows default to enabled. Delivery still requires explicit consent,
+// approved templates, a verified Meta connection and the global dispatch gate.
+const enabledByDefault = new Set<GrommaAiAutomationKey>([
+  "answerQuestions", "bookAppointments", "reschedule", "confirmAppointments",
+  "birthdayGreetings", "winback", "serviceRepurchase", "delinquency", "subscriptionSales",
+]);
+
 export const DEFAULT_GROMMA_AI_SETTINGS: GrommaAiSettings = {
   assistantName: "Gromma",
   tone: "friendly",
@@ -48,7 +55,7 @@ export const DEFAULT_GROMMA_AI_SETTINGS: GrommaAiSettings = {
   humanHandoffMessage: "Vou encaminhar você para a nossa equipe.",
   maximumLateMinutes: 10,
   lateNoticeTo: "professional",
-  automations: Object.fromEntries(GROMMA_AI_AUTOMATIONS.map(option => [option.key, false])) as Record<GrommaAiAutomationKey, boolean>,
+  automations: Object.fromEntries(GROMMA_AI_AUTOMATIONS.map(option => [option.key, enabledByDefault.has(option.key)])) as Record<GrommaAiAutomationKey, boolean>,
 };
 
 export function readGrommaAiSettings(features: unknown): GrommaAiSettings {
@@ -66,7 +73,7 @@ export function readGrommaAiSettings(features: unknown): GrommaAiSettings {
     maximumLateMinutes: Number.isInteger(raw.maximumLateMinutes) && Number(raw.maximumLateMinutes) >= 0 && Number(raw.maximumLateMinutes) <= 120
       ? Number(raw.maximumLateMinutes) : 10,
     lateNoticeTo: recipients.includes(raw.lateNoticeTo as GrommaAiLateRecipient) ? raw.lateNoticeTo as GrommaAiLateRecipient : "professional",
-    automations: Object.fromEntries(GROMMA_AI_AUTOMATIONS.map(option => [option.key, toggles[option.key] === true])) as Record<GrommaAiAutomationKey, boolean>,
+    automations: Object.fromEntries(GROMMA_AI_AUTOMATIONS.map(option => [option.key, typeof toggles[option.key] === "boolean" ? toggles[option.key] : DEFAULT_GROMMA_AI_SETTINGS.automations[option.key]])) as Record<GrommaAiAutomationKey, boolean>,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
   };
 }
