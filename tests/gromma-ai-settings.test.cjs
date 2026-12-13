@@ -14,14 +14,18 @@ mod.paths = module.paths;
 mod._compile(js, file);
 const { DEFAULT_GROMMA_AI_SETTINGS, GROMMA_AI_AUTOMATIONS, readGrommaAiSettings, validateGrommaAiSettings } = mod.exports;
 
-test("preferências começam sem disparos automatizados", () => {
+test("novas barbearias habilitam somente fluxos implementados", () => {
   const config = readGrommaAiSettings(null);
   assert.equal(config.assistantName, "Gromma");
-  assert.ok(Object.values(config.automations).every(value => value === false));
+  assert.deepEqual(Object.keys(config.automations).filter(key => config.automations[key]).sort(),
+    ["answerQuestions", "bookAppointments", "reschedule", "confirmAppointments", "birthdayGreetings", "winback", "serviceRepurchase", "delinquency", "subscriptionSales"].sort());
+  assert.equal(config.automations.reviews, false);
+  assert.equal(config.automations.appointmentReminders, false);
+  assert.equal(config.automations.professionalRoutine, false);
 });
 test("configurações são isoladas por dados da barbearia", () => {
-  const a = readGrommaAiSettings({grommaAiSettings:{assistantName:"Assistente A",automations:{answerQuestions:true}}});
-  const b = readGrommaAiSettings({grommaAiSettings:{assistantName:"Assistente B",automations:{birthdayGreetings:true}}});
+  const a = readGrommaAiSettings({grommaAiSettings:{assistantName:"Assistente A",automations:{answerQuestions:true,birthdayGreetings:false}}});
+  const b = readGrommaAiSettings({grommaAiSettings:{assistantName:"Assistente B",automations:{birthdayGreetings:true,answerQuestions:false}}});
   assert.equal(a.assistantName, "Assistente A");
   assert.equal(b.assistantName, "Assistente B");
   assert.equal(a.automations.birthdayGreetings, false);
