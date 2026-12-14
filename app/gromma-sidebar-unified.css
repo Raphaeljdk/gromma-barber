@@ -70,3 +70,14 @@ html .tenant-erp .erp-sidebar.is-collapsed .erp-nav-sector-watermark {display:no
  }
  html .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-toggle {width:40px;min-width:40px;height:44px;min-height:44px;}
 }
+
+/* Collapsible sector headings retain their full label on narrow screens. */
+html .tenant-erp .erp-sidebar .erp-nav-sector > button.erp-nav-sector-heading .erp-nav-sector-copy strong {
+  white-space:normal;overflow:visible;text-overflow:clip;
+}
+html .tenant-erp .erp-sidebar .erp-nav-sector > button.erp-nav-sector-heading:focus-visible {
+  outline:2px solid var(--gx-accent,#6254d5);outline-offset:-2px;
+}
+@media(max-width:850px){
+ html .tenant-erp .erp-sidebar .erp-nav-sector > button.erp-nav-sector-heading {min-height:44px;}
+}

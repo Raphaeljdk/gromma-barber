@@ -26,8 +26,10 @@ test("Financeiro tem a estrutura exata solicitada com Cadastros e Contabilidade 
 
 test("Gestão acima de Clube / Assinaturas e setores visíveis, subabas recolhíveis",()=>{
  const sidebar=read("components/erp-sidebar.tsx");
- assert.match(sidebar,/left\.id==="gestao"&&right\.id==="assinaturas"/);
- assert.match(sidebar,/const alwaysVisible = group\.id === "operacional" \|\| group\.id === "gestao" \|\| group\.id === "financeiro"/);
+ const nav=read("lib/erp-navigation.ts");
+ assert.ok(nav.indexOf('id: "gestao"') < nav.indexOf('id: "assinaturas"'));
+ assert.match(sidebar,/const alwaysVisible = isFixedNavigationSector\(group.id\)/);
+ assert.match(nav,/return id === "operacional" \|\| id === "gestao";/);
  assert.match(sidebar,/alwaysVisible \|\| \(expandedGroups/);
  assert.match(sidebar,/expandedNodes\[item\.id\]/);
  assert.match(sidebar,/renderNavItem\(item, 0\)/);

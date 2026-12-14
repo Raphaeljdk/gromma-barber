@@ -49,23 +49,6 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
     ],
   },
   {
-    id: "assinaturas", label: "Clube / Assinaturas", description: "Planos, clientes e cobranças",
-    items: [
-      { id: "assinatura-gromma-pag", label: "Dashboard Gromma Pag", route: "clube-pag" },
-      { id: "assinatura-reajuste", label: "Programar reajuste", route: "clube-reajustes", ownerOnly: true },
-      { id: "assinatura-calendario-pagamentos", label: "Calendário de assinaturas", route: "clube-pagamentos" },
-      { id: "assinatura-calendario-recebiveis", label: "Calendário de recebíveis", route: "clube-recebiveis" },
-      { id: "assinatura-novos-contratos", label: "Novos contratos", route: "clube-novos" },
-      { id: "assinatura-clientes-cancelados", label: "Clientes cancelados", route: "clube-cancelados" },
-      { id: "assinatura-contratos-ativos", label: "Contratos ativos", route: "clube-ativos" },
-      { id: "assinatura-distribuicao-pote", label: "Distribuição do Pote", route: "clube-pote" },
-      { id: "assinatura-inadimplentes", label: "Inadimplentes", route: "clube-inadimplentes" },
-      { id: "assinatura-planos", label: "Planos", route: "clube-planos" },
-      { id: "assinatura-solicitar-saque", label: "Solicitar saque", route: "clube-saques", ownerOnly: true },
-      { id: "assinatura-transacoes", label: "Transações financeiras", route: "clube-transacoes" },
-    ],
-  },
-  {
     id: "gestao", label: "Gestão", description: "Auditoria, relatórios e comissões",
     items: [
       { id: "auditoria", label: "Auditoria", route: "auditoria", adminOnly: true, children: [
@@ -109,6 +92,23 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
       ] },
       { id: "extra-gerencial", label: "Gerencial", route: "gerencial" },
       { id: "extra-alertas", label: "Alertas", route: "alertas" },
+    ],
+  },
+  {
+    id: "assinaturas", label: "Clube / Assinaturas", description: "Planos, clientes e cobranças",
+    items: [
+      { id: "assinatura-gromma-pag", label: "Dashboard Gromma Pag", route: "clube-pag" },
+      { id: "assinatura-reajuste", label: "Programar reajuste", route: "clube-reajustes", ownerOnly: true },
+      { id: "assinatura-calendario-pagamentos", label: "Calendário de assinaturas", route: "clube-pagamentos" },
+      { id: "assinatura-calendario-recebiveis", label: "Calendário de recebíveis", route: "clube-recebiveis" },
+      { id: "assinatura-novos-contratos", label: "Novos contratos", route: "clube-novos" },
+      { id: "assinatura-clientes-cancelados", label: "Clientes cancelados", route: "clube-cancelados" },
+      { id: "assinatura-contratos-ativos", label: "Contratos ativos", route: "clube-ativos" },
+      { id: "assinatura-distribuicao-pote", label: "Distribuição do Pote", route: "clube-pote" },
+      { id: "assinatura-inadimplentes", label: "Inadimplentes", route: "clube-inadimplentes" },
+      { id: "assinatura-planos", label: "Planos", route: "clube-planos" },
+      { id: "assinatura-solicitar-saque", label: "Solicitar saque", route: "clube-saques", ownerOnly: true },
+      { id: "assinatura-transacoes", label: "Transações financeiras", route: "clube-transacoes" },
     ],
   },
   {
@@ -165,24 +165,21 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
     ],
   },
   {
-    id: "gromma-ia", label: "Gromma I.A.", description: "Relacionamento e campanhas",
-    items: [{ id: "standalone-gromma-ia", label: "Gromma I.A.", route: "gromma-ia" }],
-  },
-  {
-    id: "performance", label: "Performance", description: "Módulo futuro",
-    items: [{ id: "standalone-performance", label: "Performance" }],
-  },
-  {
-    id: "precificacao", label: "Precificação", description: "Módulo futuro",
-    items: [{ id: "standalone-precificacao", label: "Precificação" }],
-  },
-  {
-    id: "totem", label: "Totem / Check-in", description: "Autoatendimento por filial",
+    id: "inteligencia", label: "Inteligência", description: "IA e ferramentas",
     items: [
+      { id: "standalone-gromma-ia", label: "Gromma I.A.", route: "gromma-ia" },
+      { id: "inteligencia-skills", label: "Skills", route: "skills" },
+      { id: "standalone-performance", label: "Performance" },
+      { id: "standalone-precificacao", label: "Precificação" },
       { id: "extra-totem", label: "Totem / Check-in", route: "totem", proOnly: true, children:[{id:"totem-personalizacao",label:"Personalização do totem",route:"totem-personalizacao",proOnly:true,adminOnly:true}] },
     ],
   },
 ] as const satisfies readonly ErpNavigationSector[];
+
+/** Apenas estes dois setores permanecem abertos na barra lateral. */
+export function isFixedNavigationSector(id: string): boolean {
+  return id === "operacional" || id === "gestao";
+}
 
 /* Preserva acesso aos módulos atuais que não são itens explícitos da imagem. */
 export const ERP_NAVIGATION_EXTRA: readonly ErpNavigationNode[] = [

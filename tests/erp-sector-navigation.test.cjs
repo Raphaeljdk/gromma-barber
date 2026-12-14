@@ -14,7 +14,7 @@ const compiled = ts.transpileModule(fs.readFileSync(navPath, "utf8"), {
 }).outputText;
 const moduleObj = { exports: {} };
 new Function("module", "exports", compiled)(moduleObj, moduleObj.exports);
-const { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA } = moduleObj.exports;
+const { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, isFixedNavigationSector, primaryNavigationItemId } = moduleObj.exports;
 
 function flatten(nodes) {
   return nodes.flatMap(node => [node, ...flatten(node.children || [])]);
@@ -39,13 +39,16 @@ test("new sector hierarchy preserves access to existing ERP modules", () => {
   assert.match(sidebar, /renderNavItem\(child, depth \+ 1\)/, "must render grandchildren");
 });
 
-test("Totem is the final sector: Relatórios belongs inside Gestão", () => {
+test("Only Operacional and Gestão stay fixed; Inteligência is collapsible", () => {
   assert.deepEqual(ERP_NAVIGATION.map(group => group.id), [
-    "operacional", "assinaturas", "gestao", "marketing", "empresa",
-    "financeiro", "gromma-ia", "performance", "precificacao", "totem",
+    "operacional", "gestao", "assinaturas", "marketing", "empresa",
+    "financeiro", "inteligencia",
   ]);
   assert.match(sidebar, /aria-expanded=\{expanded\}/);
   assert.match(sidebar, /\.map\(\(sector\) =>/);
   assert.match(sidebar, /item\.adminOnly && !canManage/);
-  assert.match(sidebar, /\["gromma-ia", "performance", "precificacao", "totem"\]/);
+  assert.deepEqual(ERP_NAVIGATION.filter(group => isFixedNavigationSector(group.id)).map(group => group.id), ["operacional", "gestao"]);
+  assert.equal(primaryNavigationItemId("skills"), "inteligencia-skills");
+  assert.match(sidebar, /isFixedNavigationSector\(group.id\)/);
+  assert.doesNotMatch(sidebar, /Seção Tools/);
 });
