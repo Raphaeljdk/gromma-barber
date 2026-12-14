@@ -52,8 +52,8 @@ function flatten(nodes) {
 
 test("sectors match the reference image in order", () => {
   assert.deepEqual(ERP_NAVIGATION.map(group => group.id), [
-    "operacional", "assinaturas", "gestao", "marketing", "empresa",
-    "financeiro", "gromma-ia", "performance", "precificacao", "totem",
+    "operacional", "gestao", "assinaturas", "marketing", "empresa",
+    "financeiro", "inteligencia",
   ]);
 });
 
@@ -88,7 +88,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
     "assinaturas-trocas", "assinaturas-cancelados", "assinaturas-transacoes", "assinaturas-vendas", "assinaturas-origem", "assinaturas-resgate-pontos", "rel-fin-estornos", "rel-fin-faturamento", "rel-fin-saidas", "rel-fin-movimentacoes", "rel-fin-vendas-lucro", "rel-pro-mc", "rel-pro-ticket-clientes", "rel-pro-ticket-atendimento",
     "assinantes", "clube-pag", "clube-reajustes", "clube-pagamentos", "clube-recebiveis", "clube-cancelados", "clube-novos", "clube-ativos", "clube-planos", "clube-pote", "clube-inadimplentes", "clube-saques", "clube-transacoes", "auditoria", "relatorios", "comissoes", "promocoes", "avaliacoes", "equipe",
     "servicos", "unidades", "dados", "identidade", "clube-config", "equipe/novo", "plano", "fatura", "grupos-acesso", "funcionarios-destaque", "configuracoes", "financeiro", "gerencial",
-    "alertas", "mensagens", "gromma-ia", "marketing-parceiros", "marketing-pontos", "marketing-cupons", "marketing-promocoes-servicos", "marketing-promocoes-produtos", "marketing-aniversariantes", "relatorios-clientes-novos", "rel-cli-frequencia", "rel-cli-agendamento", "rel-cli-vendas-produtos", "rel-cli-servicos", "rel-cli-periodo", "documentos", "treinamentos", "totem", "totem-personalizacao",
+    "alertas", "mensagens", "gromma-ia", "skills", "marketing-parceiros", "marketing-pontos", "marketing-cupons", "marketing-promocoes-servicos", "marketing-promocoes-produtos", "marketing-aniversariantes", "relatorios-clientes-novos", "rel-cli-frequencia", "rel-cli-agendamento", "rel-cli-vendas-produtos", "rel-cli-servicos", "rel-cli-periodo", "documentos", "treinamentos", "totem", "totem-personalizacao",
     "financeiro-contas-pagar", "financeiro-contas-receber", "financeiro-criar-receita",
     "financeiro-criar-despesa", "financeiro-despesas", "financeiro-categorias",
     "financeiro-contas-bancarias", "financeiro-formas-comanda", "financeiro-formas-despesas",
@@ -118,17 +118,20 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
   assert.match(modulePage, /"financeiro-gromma-nf"/);
   assert.match(tenantPage, /activeModule === "financeiro-gromma-nf"/);
   assert.match(tenantPage, /disabled>Emitir nota fiscal/);
-  assert.equal(ERP_NAVIGATION.at(-2).id, "precificacao", "Precificação avulsa antes de Totem");
+
   assert.ok(!gestao.items.some(item => item.id === "notificacoes"), "Sem Notificações duplicadas na barra lateral");
   assert.ok(gestao.items.some(item => item.id === "extra-alertas"), "Alertas fica na Gestão");
   assert.ok(gestao.items.some(item => item.id === "extra-gerencial"), "Gerencial fica na Gestão");
-  assert.equal(ERP_NAVIGATION.at(-1).id, "totem", "Totem / Check-in is the final standalone item");
-  for(const id of ["gromma-ia","performance","precificacao"]){
-    const group=ERP_NAVIGATION.find(item=>item.id===id);
-    assert.equal(group.items.length,1);
-    assert.equal(group.items[0].route,id==="gromma-ia"?"gromma-ia":undefined,
-      "Gromma IA já tem tela de relacionamento; módulos futuros continuam desativados");
-  }
+  const intelligence = ERP_NAVIGATION.at(-1);
+  assert.equal(intelligence.id, "inteligencia");
+  assert.equal(intelligence.label, "Inteligência");
+  assert.deepEqual(intelligence.items.map(item => item.label),
+    ["Gromma I.A.", "Skills", "Performance", "Precificação", "Totem / Check-in"]);
+  assert.deepEqual(intelligence.items.map(item => item.route),
+    ["gromma-ia", "skills", undefined, undefined, "totem"]);
+  assert.match(modulePage, /"skills"/);
+  assert.match(tenantPage, /activeModule === "skills"/);
+  assert.match(tenantPage, /grommaAiSettings.automations\[skill.key\]/);
 });
 
 test("sidebar renders every hierarchy level without pretending unimplemented pages exist", () => {

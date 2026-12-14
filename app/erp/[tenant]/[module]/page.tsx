@@ -43,6 +43,7 @@ const MODULES = new Set([
 
   "mensagens",
   "gromma-ia",
+  "skills",
   "promocoes",
   "financeiro",
   "financeiro-contas-pagar",

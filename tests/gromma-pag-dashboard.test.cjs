@@ -62,12 +62,13 @@ test("empty periods return zero-value candles instead of fictional figures", () 
   assert.ok(monthly.every(item => item.total === 0 && item.count === 0));
 });
 
-test("sidebar removes Abrir Clube and keeps Clube / Assinaturas as watermark", () => {
+test("sidebar removes Abrir Clube and keeps Clube / Assinaturas as a collapsible sector", () => {
   const nav = fs.readFileSync(path.join(root, "lib/erp-navigation.ts"), "utf8");
   const sidebar = fs.readFileSync(path.join(root, "components/erp-sidebar.tsx"), "utf8");
   const panel = fs.readFileSync(path.join(root, "components/erp-club-management.tsx"), "utf8");
   assert.doesNotMatch(nav, /label: "Abrir Clube \/ Assinaturas"/);
-  assert.match(sidebar, /group\.id === "assinaturas"/);
+  assert.match(nav, /id: "assinaturas", label: "Clube \/ Assinaturas"/);
+  assert.match(sidebar, /isFixedNavigationSector\(group.id\)/);
   assert.match(sidebar, /erp-nav-sector-watermark/);
   assert.match(panel, /Clientes ativos/);
   assert.match(panel, /Ticket médio das comandas/);
@@ -76,8 +77,7 @@ test("sidebar removes Abrir Clube and keeps Clube / Assinaturas as watermark", (
   assert.match(panel, /barberShopId:shopId,status:"CLOSED"/);
 });
 
- test("Clube watermark shares the fixed sector styling and displays its entire label", () => {
-  const css = fs.readFileSync(path.join(root, "app/gromma-financial-navigation.css"), "utf8");
-  assert.match(css, /data-sector="marketing"\] > \.erp-nav-sector-watermark,\s*html \.tenant-erp \.erp-nav-sector\[data-sector="assinaturas"\] > \.erp-nav-sector-watermark\s*\{[^}]*display:flex;[^}]*background:transparent!important/);
-  assert.match(css, /data-sector="assinaturas"\] > \.erp-nav-sector-watermark \.erp-nav-sector-copy strong\s*\{[^}]*white-space:normal;[^}]*text-overflow:clip/);
+test("Collapsible sector labels remain readable on narrow screens", () => {
+  const css = fs.readFileSync(path.join(root, "app/gromma-sidebar-unified.css"), "utf8");
+  assert.match(css, /button\.erp-nav-sector-heading \.erp-nav-sector-copy strong\s*\{[^}]*white-space:normal;[^}]*text-overflow:clip/);
 });

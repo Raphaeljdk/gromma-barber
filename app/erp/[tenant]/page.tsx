@@ -92,7 +92,7 @@ import { ErpOperationalSubpage } from "@/components/erp-operational-subpages";
 import { CustomerPurchaseHistory } from "@/components/customer-purchase-history";
 import { parseAgendaUnits } from "@/lib/agenda-unit-selection";
 import { readWorkspace } from "@/lib/erp-workspace";
-import { readGrommaAiSettings } from "@/lib/gromma-ai/barbershop-settings";
+import { GROMMA_AI_AUTOMATIONS, readGrommaAiSettings } from "@/lib/gromma-ai/barbershop-settings";
 import { GrommaAiSettingsPanel } from "@/components/gromma-ai-settings-panel";
 import { GrommaAiSimulator } from "@/components/gromma-ai-simulator";
 import { GrommaWhatsappConnectionPanel } from "@/components/gromma-whatsapp-connection-panel";
@@ -259,6 +259,7 @@ const MODULE_TITLES: Record<string, string> = {
   "financeiro-portal-contador": "Portal do contador",
   "financeiro-gromma-nf": "Gromma NF",
   "gromma-ia": "Gromma I.A.",
+  skills: "Skills",
   performance: "Performance",
   precificacao: "Precificação",
   caixa: "Caixa",
@@ -904,6 +905,7 @@ export async function TenantERPView({
   const features = planKey === "PRO" ? PLAN_FEATURES.PRO : PLAN_FEATURES.ESSENTIAL;
   const viewerRole = viewer.type === "TENANT" ? viewer.role : "ADMIN";
   const canOperate = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST", "BARBER"].includes(viewerRole);
+  const grommaAiSettings = readGrommaAiSettings(shop.enabledFeatures);
   const canManage = viewer.type === "ADMIN" || ["OWNER", "MANAGER"].includes(viewerRole);
   const canFinance = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "ACCOUNTANT"].includes(viewerRole);
   const isOwner = viewerRole === "ADMIN" || viewerRole === "OWNER";
@@ -1977,6 +1979,31 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/assinaturas`} searchParams={qs} param="assinaturasPage" page={safeAssinaturasPage} total={filteredClubMemberRows.length} pageSize={pageSize} label="assinantes" />
         </section>
 
+        {activeModule === "skills" && (
+          <section className="demo-section" aria-label="Skills">
+            <div className="section-head">
+              <div><div className="eyebrow">Inteligência</div><h2>Skills</h2></div>
+              <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia#gromma-ia-configuracoes`}>Configurar Gromma I.A.</Link>
+            </div>
+            <article className="card erp-workspace-card">
+              <p className="small muted">Consulte as habilidades configuradas para esta barbearia. A habilitação não garante a execução: integrações, consentimentos e permissões continuam sendo verificados.</p>
+              <div className="erp-stacked-list">
+                {GROMMA_AI_AUTOMATIONS.map(skill => {
+                  const enabled = grommaAiSettings.automations[skill.key];
+                  return (
+                  <div key={skill.key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12,padding:"12px 0"}}>
+                    <div><strong style={{display:"block"}}>{skill.label}</strong><small className="muted">{skill.detail}</small></div>
+                    <span className={enabled ? "badge ready" : "badge pending"}>
+                      {enabled ? "Habilitada na configuração" : "Desabilitada na configuração"}
+                    </span>
+                  </div>
+                  );
+                })}
+              </div>
+            </article>
+          </section>
+        )}
+
         <section id="gromma-ia" className="demo-section" hidden={Boolean(moduleId && moduleId !== "gromma-ia")}>
           <div className="section-head">
             <div><div className="eyebrow">GROMMA I.A. / Relacionamento</div><h2>Atendimento inteligente e configurações</h2></div>
@@ -1985,7 +2012,7 @@ export async function TenantERPView({
 
           {(viewer.type === "ADMIN" || ["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)) && <GrommaAiSimulator tenantCode={tenantCode} />}
           <GrommaWhatsappConnectionPanel tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />
-          <GrommaAiSettingsPanel tenantCode={tenantCode} settings={readGrommaAiSettings(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
+          <GrommaAiSettingsPanel tenantCode={tenantCode} settings={grommaAiSettings} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
 
           {activeModule==="gromma-ia"&&<GrommaAiAutomationPanel shopId={shop.id} tenantCode={tenantCode} features={shop.enabledFeatures} canManage={canManage} canOperate={viewer.type==="ADMIN"||["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)} ok={actionOk} error={actionError}/>}
           {canManageCampaigns&&<ServiceRepurchaseReminders reminders={repurchaseReminders}/>}

@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, primaryNavigationItemId, type ErpNavigationNode, type ErpNavigationSector } from "@/lib/erp-navigation";
+import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, isFixedNavigationSector, primaryNavigationItemId, type ErpNavigationNode, type ErpNavigationSector } from "@/lib/erp-navigation";
 
 type Props = {
   business: string;
@@ -56,9 +56,7 @@ type Props = {
   logoutAction?: () => Promise<void>;
 };
 
-const NAV_GROUPS: readonly ErpNavigationSector[] = [...ERP_NAVIGATION]
-  .sort((left,right)=>left.id==="gestao"&&right.id==="assinaturas"?-1:
-    left.id==="assinaturas"&&right.id==="gestao"?1:0)
+const NAV_GROUPS: readonly ErpNavigationSector[] = ERP_NAVIGATION
   .map((sector) => {
   const extraRoutes: Record<string, readonly string[]> = {
     empresa: ["documentos", "treinamentos", "configuracoes"],
@@ -78,7 +76,7 @@ const SECTOR_ICONS: Record<string, LucideIcon> = {
   marketing: Tags,
   empresa: Building2,
   financeiro: WalletCards,
-  totem: Store,
+  inteligencia: Sparkles,
 };
 
 const MODULE_ICONS: Record<string, LucideIcon> = {
@@ -89,7 +87,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   avaliacoes: Star, unidades: Building2, equipe: UserRoundCog, servicos: Store,
   documentos: FileText, treinamentos: BookOpenCheck, configuracoes: Settings2,
   plano: BadgeDollarSign, financeiro: WalletCards, alertas: BellRing, totem: Store,
-  "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles,
+  "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles, "gromma-ia": Sparkles, skills: BookOpenCheck,
   "standalone-performance": LineChart, "standalone-precificacao": Calculator,
 };
 
@@ -139,6 +137,13 @@ export function ErpSidebar({
   const activeGroup = NAV_GROUPS.find((group) =>
     group.items.some((item) => itemIncludesNavId(item, activeNavItemId))
   )?.id;
+
+  useEffect(() => {
+    // Keep the current section discoverable after navigating via search or links.
+    if (activeGroup && !isFixedNavigationSector(activeGroup)) {
+      setExpandedGroups((previous) => ({ ...previous, [activeGroup]: true }));
+    }
+  }, [activeGroup, active]);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
@@ -294,13 +299,7 @@ export function ErpSidebar({
 
         <nav className="erp-nav" aria-label="Módulos do ERP">
           {NAV_GROUPS.map((group) => {
-            // Tools é um título visual; as rotas e permissões continuam independentes.
-            // Respeitar as permissões e planos existentes dos itens reais.
-            if (["gromma-ia", "performance", "precificacao", "totem"].includes(group.id)) return <div className="erp-nav-standalone" key={group.id}>
-              {group.id === "gromma-ia" && <div className="erp-nav-sector-heading erp-nav-sector-watermark" aria-label="Seção Tools"><span className="erp-nav-sector-copy"><strong>Tools</strong></span></div>}
-              {group.items.map(item => renderNavItem(item))}
-            </div>;
-            const alwaysVisible = group.id === "operacional" || group.id === "gestao" || group.id === "financeiro" || group.id === "marketing" || group.id === "assinaturas";
+            const alwaysVisible = isFixedNavigationSector(group.id);
             const expanded = !collapsed && (alwaysVisible || (expandedGroups[group.id] ?? group.id === activeGroup));
             const SectorIcon = SECTOR_ICONS[group.id] ?? LayoutDashboard;
             return <div className={["erp-nav-group", "erp-nav-sector", expanded ? "is-expanded" : "", activeGroup === group.id ? "has-active-module" : ""].join(" ")} key={group.id} data-sector={group.id}>
