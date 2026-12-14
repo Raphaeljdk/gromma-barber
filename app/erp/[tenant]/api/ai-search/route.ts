@@ -14,6 +14,7 @@ const permissionOnly=new Map([
   ["financeiro","VIEW_FINANCE"],
   ["comissoes","VIEW_COMMISSIONS"],
   ["relatorios","VIEW_REPORTS"],
+  ["performance","VIEW_REPORTS"],
   ["auditoria","VIEW_AUDIT"],
 ]);
 function accessibleNodes(role:ShopUserRole,admin:boolean){

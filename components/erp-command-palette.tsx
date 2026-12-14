@@ -6,6 +6,8 @@ import {
   BookOpenCheck,
   Building2,
   CalendarDays,
+  Calculator,
+  LineChart,
   ClipboardList,
   CreditCard,
   FileText,
@@ -99,6 +101,8 @@ const MODULES = [
   { id: "promocoes", label: "Promoções", group: "Marketing e Promoções", icon: Tags },
   { id: "gromma-ia", label: "Gromma I.A. · Mensagens e follow-up", group: "Inteligência", icon: MessageCircle },
   { id: "skills", label: "Skills", group: "Inteligência", icon: BookOpenCheck },
+  { id: "performance", label: "Performance", group: "Inteligência", icon: LineChart },
+  { id: "precificacao", label: "Precificação", group: "Inteligência", icon: Calculator, ownerOnly: true },
   { id: "marketing-parceiros", label: "Parceiros do Clube", group: "Marketing e Promoções", icon: Users, ownerOnly: true },
   { id: "marketing-pontos", label: "Pontos e recompensas", group: "Marketing e Promoções", icon: BadgeDollarSign, ownerOnly: true },
   { id: "marketing-cupons", label: "Cupons", group: "Marketing e Promoções", icon: Tags, ownerOnly: true },
@@ -303,6 +307,8 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       "servicos":["serviço","servico","corte","barba","preço do corte"],
       "assinaturas":["clube","assinante","assinatura","mensalidade"],
       "relatorios":["relatório","relatorio","indicador","resultado"],
+      "performance":["performance","desempenho","produtividade","taxa de comparecimento"],
+      "precificacao":["precificacao","preco","custo de produto","formacao de preco"],
       "estoque":["estoque","produto","mercadoria","inventário"],
     };
     const ranked=accessible.map((item)=>{

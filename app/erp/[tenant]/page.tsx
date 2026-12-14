@@ -1,3 +1,4 @@
+import { PerformancePanel, PricingPanel } from "@/components/business-intelligence-panels";
 import { GrommaAiAutomationPanel } from "@/components/gromma-ai-automation-panel";
 import { ClubPlansPanel } from "@/components/club-plans-panel";
 import { CommissionSelectionTable } from "@/components/commission-selection-table";
@@ -199,11 +200,6 @@ const AUDIENCE_LABELS: Record<string, string> = {
   INACTIVE_90: "Inativos há 90 dias",
   BIRTHDAY: "Aniversariantes do mês",
   CLUB: "Assinantes do clube",
-};
-
-const PENDING_MODULE_DESCRIPTIONS: Record<string, string> = {
-  performance: "Área reservada à análise de desempenho. Nenhum novo indicador foi ativado nesta tela.",
-  precificacao: "Área reservada à precificação de produtos e serviços. Esta tela não altera preços cadastrados.",
 };
 
 const MODULE_TITLES: Record<string, string> = {
@@ -443,13 +439,14 @@ export async function TenantERPView({
   if (!shop || shop.status !== "APPROVED" || !shop.accessReleased) notFound();
 
   const workspace = readWorkspace(shop.enabledFeatures);
+  if (activeModule === "precificacao" && viewer.type === "TENANT" && viewer.role !== "OWNER") notFound();
   const financeSelectedUnit = shop.units.some(unit=>unit.id===valueOf("finFilial")&&unit.active) ? valueOf("finFilial") : "";
   const controlledModulePermission = ["clube-pag","clube-pagamentos","clube-recebiveis","clube-pote","clube-transacoes"].includes(activeModule) ? "VIEW_FINANCE"
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
     : Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule) || Object.hasOwn(PROFESSIONAL_REPORTS,activeModule) ? "VIEW_FINANCE"
     : (activeModule==="financeiro" || financeSubmodule || activeModule==="financeiro-gromma-nf") ? "VIEW_FINANCE"
     : activeModule === "comissoes" ? "VIEW_COMMISSIONS"
-    : activeModule === "relatorios" || Object.hasOwn(CUSTOMER_REPORTS,activeModule) || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
+    : activeModule === "performance" || activeModule === "relatorios" || Object.hasOwn(CUSTOMER_REPORTS,activeModule) || activeModule === "assinaturas-resgate-pontos" || Boolean(SUBSCRIPTION_REPORTS[activeModule]) ? "VIEW_REPORTS"
     : activeModule.startsWith("auditoria") ? "VIEW_AUDIT" : null;
   if (viewer.type === "TENANT" && controlledModulePermission &&
       !hasStaffPermission(viewer.role, workspace.rolePermissions, controlledModulePermission)) notFound();
@@ -1360,12 +1357,14 @@ export async function TenantERPView({
           </section>
         )}
 
-        {PENDING_MODULE_DESCRIPTIONS[activeModule] && (
-          <section className="card" aria-label={activeModuleTitle} style={{ maxWidth: 860, padding: "20px 22px" }}>
-            <span className="badge">Em desenvolvimento</span>
-            <h2 style={{ fontSize: "1.15rem", margin: "12px 0 6px" }}>{activeModuleTitle}</h2>
-            <p style={{ margin: 0 }}>{PENDING_MODULE_DESCRIPTIONS[activeModule]}</p>
-          </section>
+        {activeModule === "performance" && (
+          <PerformancePanel shopId={shop.id} tenantCode={tenantCode} query={qs}
+            units={shop.units.map(unit => ({ id: unit.id, name: unit.name }))}
+            canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")} />
+        )}
+
+        {activeModule === "precificacao" && (
+          <PricingPanel shopId={shop.id} tenantCode={tenantCode} query={qs} />
         )}
 
         {(["agenda-feriados", "clientes-bloqueados", "clientes-ranking"] as const).includes(activeModule as "agenda-feriados" | "clientes-bloqueados" | "clientes-ranking") && (

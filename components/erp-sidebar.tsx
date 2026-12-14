@@ -88,7 +88,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   documentos: FileText, treinamentos: BookOpenCheck, configuracoes: Settings2,
   plano: BadgeDollarSign, financeiro: WalletCards, alertas: BellRing, totem: Store,
   "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles, "gromma-ia": Sparkles, skills: BookOpenCheck,
-  "standalone-performance": LineChart, "standalone-precificacao": Calculator,
+  performance: LineChart, precificacao: Calculator,
 };
 
 function itemIncludesNavId(node: ErpNavigationNode, id: string | undefined): boolean {

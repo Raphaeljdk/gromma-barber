@@ -169,8 +169,8 @@ export const ERP_NAVIGATION: readonly ErpNavigationSector[] = [
     items: [
       { id: "standalone-gromma-ia", label: "Gromma I.A.", route: "gromma-ia" },
       { id: "inteligencia-skills", label: "Skills", route: "skills" },
-      { id: "standalone-performance", label: "Performance" },
-      { id: "standalone-precificacao", label: "Precificação" },
+      { id: "standalone-performance", label: "Performance", route: "performance" },
+      { id: "standalone-precificacao", label: "Precificação", route: "precificacao", ownerOnly: true },
       { id: "extra-totem", label: "Totem / Check-in", route: "totem", proOnly: true, children:[{id:"totem-personalizacao",label:"Personalização do totem",route:"totem-personalizacao",proOnly:true,adminOnly:true}] },
     ],
   },
