@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { buyGrommaTokens } from "@/app/erp/[tenant]/gromma-ai-actions";
+import { buyGrommaTokens, refreshGrommaTokenPayment } from "@/app/erp/[tenant]/gromma-ai-actions";
 import { creditBalance, PACK_OPTIONS, PACK_TOKENS, PRICE_ID } from "@/lib/gromma-ai/token-credits";
 import { tokenPaymentConfig, canCheckout, trustedCheckoutUrl } from "@/lib/gromma-ai/token-payments";
 
@@ -25,18 +25,19 @@ export async function GrommaAiTokenPanel({shopId,tenantCode,included,used,canBuy
   </div>
   {baseRemaining+available<=included*0.1&&<p role="status" className="small">Saldo de tokens baixo. Compre créditos adicionais para continuar usando a IA.</p>}
   {balance<0&&<p role="alert" className="small">Há {number.format(-balance)} tokens extras utilizados sem cobertura (por exemplo, estorno). Novas recargas recompõem esse saldo primeiro.</p>}
-  {ok==="token-checkout"&&<p role="status">A liberação depende da confirmação do Mercado Pago. Atualize a página para consultar o saldo.</p>}
+  {ok==="token-checkout"&&<p role="status">A liberação depende da confirmação do Celcoin. Atualize a página para consultar o saldo.</p>}
   {error==="token-purchase"&&<p role="alert">Não foi possível iniciar a compra. Confira os valores e tente novamente.</p>}
   {canBuy&&<form className="erp-compact-form" action={buyGrommaTokens}>
    <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="requestId" value={randomUUID()}/><input type="hidden" name="quotedCents" value={price}/>
    <label><span className="label">Comprar tokens extras</span><select className="select" name="packs" disabled={!enabled}>{PACK_OPTIONS.map(p=><option key={p} value={p}>{number.format(p*PACK_TOKENS)} tokens{price>0?" — "+money.format(p*price/100):""}</option>)}</select></label>
-   <button className="btn" disabled={!enabled} type="submit">Comprar com PIX ou cartão</button>
+   <label><span className="label">Forma de pagamento</span><select className="select" name="paymentMethod" disabled={!enabled}><option value="pix">PIX</option><option value="creditcard">Cartão de crédito</option></select></label>
+   <button className="btn" disabled={!enabled} type="submit">Ir para pagamento Celcoin</button>
    {!enabled&&<p className="small muted">{price===0?"Preço ainda não definido pela administração da Gromma.":"Gateway de pagamento ainda não configurado para esta operação."}</p>}
-   {enabled&&<p className="small muted">Checkout seguro Mercado Pago. Créditos são liberados automaticamente após aprovação, não na abertura do checkout. Outros limites de segurança (consultas e orçamento) continuam válidos.</p>}
+   {enabled&&<p className="small muted">Pagamento no ambiente Celcoin, com os dados de cobrança da barbearia. Não informe dados de cartão no ERP. Créditos são liberados automaticamente após aprovação, não na abertura do checkout. Outros limites de segurança (consultas e orçamento) continuam válidos.</p>}
   </form>}
   <details><summary>Histórico de compras ({orders.length})</summary>
    {orders.length===0&&<p className="small muted">Nenhuma compra registrada.</p>}
-   {orders.map(o=>{const url=trustedCheckoutUrl(o.checkoutUrl);return <div className="kv" key={o.id}><div><strong>{number.format(o.tokens)} tokens · {money.format(o.amountCents/100)}</strong><p className="small muted">{o.createdAt.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · {states[o.status]||o.status}</p></div>{canBuy&&enabled&&o.status==="PENDING"&&o.liveMode===config?.liveMode&&url&&<a className="btn secondary" href={url}>Continuar pagamento</a>}</div>})}
+   {orders.map(o=>{const url=trustedCheckoutUrl(o.checkoutUrl);return <div className="kv" key={o.id}><div><strong>{number.format(o.tokens)} tokens · {money.format(o.amountCents/100)}</strong><p className="small muted">{o.createdAt.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · {states[o.status]||o.status} · {o.paymentMethod==="pix"?"PIX":"Cartão"}</p></div>{canBuy&&enabled&&o.status==="PENDING"&&o.liveMode===config?.liveMode&&url&&<div className="erp-stacked-list"><a className="btn secondary" href={url}>Continuar pagamento</a><form action={refreshGrommaTokenPayment}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="orderId" value={o.id}/><button type="submit" className="btn secondary">Consultar pagamento</button></form></div>}</div>})}
   </details>
  </section>;
 }

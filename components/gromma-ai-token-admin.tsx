@@ -13,7 +13,7 @@ export async function GrommaAiTokenAdmin({message}:{message?:string|string[]}){
  return <details className="card" style={{marginBottom:16}} open={message==="saved"||message==="invalid"?true:undefined}>
   <summary style={{cursor:"pointer",fontWeight:700}}>Gromma I.A. — preço e compras de tokens</summary>
   <p className="small muted">Preço global por 10.000 tokens. Vale para todas as novas compras; pedidos existentes mantêm o preço contratado.</p>
-  <p className="small muted">Mercado Pago: {cfg?(cfg.liveMode?"produção configurada":"teste configurado; só demonstração"):"não configurado"}</p>
+  <p className="small muted">Celcoin (Cel Payments): {cfg?(cfg.liveMode?"credenciais de produção presentes":"credenciais de teste presentes; só demonstração"):"não configurado"}</p>
   {message==="saved"&&<p role="status">Preço atualizado.</p>}{message==="invalid"&&<p role="alert">Informe um valor de R$ 0 a R$ 10.000,00.</p>}
   <form action={saveGrommaTokenPrice} className="grid">
    <label><span className="label">Valor do pacote de 10.000 tokens (R$)</span><input className="input" type="number" name="packPrice" step="0.01" min="0" max="10000" defaultValue={(price?.centsPerPack||0)/100} required/></label>

@@ -481,7 +481,8 @@ model GrommaAiTokenOrder {
   amountCents Int
   liveMode Boolean
   status String @default("PENDING")
-  preferenceId String?
+  providerChargeId String?
+  paymentMethod String
   checkoutUrl String?
   paymentId String? @unique
   requestedBy String

@@ -18,31 +18,46 @@ test("franquia de 15 mil e 10 mil extras: consome os incluídos antes dos extras
  assert.equal(10000-credit.extraUsage(22000,15000),3000);
  assert.equal(10000-credit.extraUsage(21000,15000),4000);
 });
-test("pagamento: valor, moeda, referência, modo e aprovação",()=>{
- const order={id:"order-1",amountCents:1900,liveMode:true};
- const payment={external_reference:"order-1",transaction_amount:19,currency_id:"BRL",live_mode:true,status:"approved"};
- assert.equal(p.classifyPayment(payment,order),"PAID");
- for(const tampered of [{transaction_amount:1},{currency_id:"USD"},{external_reference:"other"},{live_mode:false},{status:"pending"},{status:"rejected"}])assert.equal(p.classifyPayment({...payment,...tampered},order),null);
- assert.equal(p.classifyPayment({...payment,status:"refunded"},order),"REVERSED");
- assert.equal(p.classifyPayment({...payment,transaction_amount_refunded:1},order),"REVERSED");
+const testOrder={id:"6a41183f-47d0-4ade-a34c-19cd423135fa",amountCents:1900,tokens:10000,providerChargeId:"123",paymentMethod:"pix",liveMode:true,paymentId:null};
+const testCharge={myId:testOrder.id,galaxPayId:123,value:1900,mainPaymentMethodId:"pix",Transactions:[{galaxPayId:456,value:1900,status:"payedPix"}]};
+test("Celcoin: valor, cobrança, modo PIX/cartão e captura integral",()=>{
+ assert.deepEqual(p.classifyCharge(testCharge,testOrder),{state:"PAID",paymentId:"live:456"});
+ for(const changes of [{value:1},{myId:"other"},{galaxPayId:222},{mainPaymentMethodId:"creditcard"},{payedOutsideGalaxPay:true},{Transactions:[{galaxPayId:456,value:1900,status:"pendingPix"}]},{Transactions:[{galaxPayId:456,value:1,status:"payedPix"}]},{Transactions:[{galaxPayId:456,value:1900,status:"payExternal"}]}]){
+  assert.equal(p.classifyCharge({...testCharge,...changes},testOrder),null);
+ }
+ const card={...testOrder,paymentMethod:"creditcard"};
+ assert.equal(p.classifyCharge({...testCharge,mainPaymentMethodId:"creditcard",Transactions:[{galaxPayId:456,value:1900,status:"authorized"}]},card),null);
+ assert.deepEqual(p.classifyCharge({...testCharge,mainPaymentMethodId:"creditcard",Transactions:[{galaxPayId:456,value:1900,status:"captured"}]},card),{state:"PAID",paymentId:"live:456"});
+ assert.deepEqual(p.classifyCharge({...testCharge,Transactions:[{galaxPayId:456,value:1900,status:"reversed"}]},{...testOrder,paymentId:"live:456"}),{state:"REVERSED",paymentId:"live:456"});
 });
-test("webhook assinado e checkout restrito ao provedor",()=>{
- const sig="ts=123,v1="+crypto.createHmac("sha256","secret").update("id:123;request-id:request;ts:123;").digest("hex");
- assert.equal(p.validPaymentSignature("secret","123","request",sig),true);
- assert.equal(p.validPaymentSignature("secret","124","request",sig),false);
- assert.equal(p.validPaymentSignature("wrong","123","request",sig),false);
- assert.equal(p.trustedCheckoutUrl("https://www.mercadopago.com.br/checkout"),"https://www.mercadopago.com.br/checkout");
- assert.equal(p.trustedCheckoutUrl("https://www.mercadopago.com.br.evil.test/checkout"),null);
- assert.equal(p.trustedCheckoutUrl("http://www.mercadopago.com.br/checkout"),null);
+test("verificação do webhook Celcoin e host de checkout",()=>{
+ assert.equal(p.validPaymentWebhook("secret","secret","54.232.59.251",true),true);
+ assert.equal(p.validPaymentWebhook("secret","wrong","54.232.59.251",true),false);
+ assert.equal(p.validPaymentWebhook("secret","secret","1.2.3.4",true),false);
+ assert.equal(p.validPaymentWebhook("secret","secret","54.207.173.93",true),false);
+ assert.equal(p.validPaymentWebhook("secret","secret","54.207.173.93",false),true);
+ assert.equal(p.trustedCheckoutUrl("https://cel.cash/c/test"),"https://cel.cash/c/test");
+ assert.equal(p.trustedCheckoutUrl("https://cel.cash.evil.test/c/test"),null);
+ assert.equal(p.trustedCheckoutUrl("http://cel.cash/c/test"),null);
  assert.equal(p.canCheckout({liveMode:true},false),true);
  assert.equal(p.canCheckout({liveMode:true},true),false);
  assert.equal(p.canCheckout({liveMode:false},false),false);
  assert.equal(p.canCheckout({liveMode:false},true),true);
+ assert.deepEqual(p.webhookReference({event:"transaction.updateStatus",Transaction:{chargeMyId:testOrder.id}}),{orderId:testOrder.id,paymentId:null});
+ assert.equal(p.webhookReference({event:"company.cashOut",Charge:{myId:testOrder.id}}),null);
 });
-
-test("webhook repetido não duplica crédito, pendente não libera, estorno revoga",async()=>{
- const order={id:"order-test",barberShopId:"shop-A",amountCents:1900,liveMode:true,tokens:10000,status:"PENDING",paymentId:null};
- let writes=0, audits=0, locks=[];
+test("payload PIX e cartão não inclui informações do cartão",()=>{
+ const customer={name:"Barbearia Teste", document:"12345678901",email:"teste@example.test"};
+ const pix=p.chargePayload(testOrder,customer,new Date("2026-12-14T12:00:00Z"));
+ assert.equal(pix.value,1900);assert.equal(pix.payday,"2026-12-14");assert.equal(pix.mainPaymentMethodId,"pix");
+ assert.equal(pix.PaymentMethodCreditCard,undefined);
+ const card=p.chargePayload({...testOrder,paymentMethod:"creditcard"},customer,new Date("2026-12-14T12:00:00Z"));
+ assert.deepEqual(card.PaymentMethodCreditCard,{qtdInstallments:1});
+ assert.equal(card.PaymentMethodPix,undefined);
+});
+test("webhook repetido não duplica crédito, pendência não libera e estorno revoga",async()=>{
+ const order={...testOrder,barberShopId:"shop-A",status:"PENDING"};
+ let writes=0,audits=0,locks=[];
  const orderTable={
   findUnique:async({where})=>where.id===order.id||(where.paymentId!==undefined&&where.paymentId===order.paymentId)?{...order}:null,
   findUniqueOrThrow:async()=>({...order}),
@@ -51,17 +66,17 @@ test("webhook repetido não duplica crédito, pendente não libera, estorno revo
  const db={grommaAiTokenOrder:orderTable,adminAuditLog:{create:async()=>{audits++;}},$queryRaw:async(_,id)=>{locks.push(id);return [{id}]}};
  db.$transaction=async fn=>fn(db);
  const mod=load("lib/gromma-ai/token-payments.ts",{"@/lib/prisma":{prisma:db},"./token-credits":credit});
- let incoming={id:123,external_reference:order.id,transaction_amount:19,currency_id:"BRL",live_mode:true,status:"pending"};
+ let incoming={...testCharge,Transactions:[{galaxPayId:456,value:1900,status:"pendingPix"}]};
  const originalFetch=global.fetch;
- global.fetch=async()=>new Response(JSON.stringify(incoming),{status:200});
+ global.fetch=async(url)=>new Response(JSON.stringify(url.endsWith("/token")?{access_token:"mock-token"}:{Charges:[incoming]}),{status:200});
  try{
-  const cfg={liveMode:true,token:"test-token",secret:"test-secret"};
-  await mod.reconcileTokenPayment(cfg,"123");assert.equal(writes,0);
-  incoming={...incoming,status:"approved",transaction_amount:1};await mod.reconcileTokenPayment(cfg,"123");assert.equal(writes,0);
-  incoming={...incoming,transaction_amount:19};await mod.reconcileTokenPayment(cfg,"123");await mod.reconcileTokenPayment(cfg,"123");
+  const cfg={liveMode:true,id:"test-id",hash:"test-hash",base:"https://mock.example"};
+  await mod.reconcileTokenPayment(cfg,order.id);assert.equal(writes,0);
+  incoming={...incoming,Transactions:[{galaxPayId:456,value:1900,status:"payedPix"}]};
+  await mod.reconcileTokenPayment(cfg,order.id);await mod.reconcileTokenPayment(cfg,order.id);
   assert.equal(order.status,"PAID");assert.equal(writes,1);assert.equal(audits,1);
-  incoming={...incoming,id:124};await mod.reconcileTokenPayment(cfg,"124");assert.equal(writes,1);
-  incoming={...incoming,id:123,status:"refunded"};await mod.reconcileTokenPayment(cfg,"123");await mod.reconcileTokenPayment(cfg,"123");
+  incoming={...incoming,Transactions:[{galaxPayId:456,value:1900,status:"chargeback"}]};
+  await mod.reconcileTokenPayment(cfg,order.id);await mod.reconcileTokenPayment(cfg,order.id);
   assert.equal(order.status,"REVERSED");assert.equal(writes,2);assert.equal(audits,2);assert.ok(locks.every(id=>id==="shop-A"));
  }finally{global.fetch=originalFetch;}
 });
