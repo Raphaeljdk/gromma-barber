@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { clearAdminSession, requireAdmin } from "@/lib/auth";
 import { PLAN_CONFIG, PlanKey } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
+import { PRICE_ID } from "@/lib/gromma-ai/token-credits";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -211,4 +212,15 @@ export async function reviewBarberShop(formData: FormData) {
   revalidatePath("/admin/barbearias");
   revalidatePath(`/admin/barbearias/${id}`);
   redirect(`/admin/barbearias/${id}`);
+}
+
+export async function saveGrommaTokenPrice(formData:FormData){
+ await requireAdmin();
+ const raw=String(formData.get("packPrice")||"").trim().replace(",",".");
+ if(!/^\d{1,5}(?:\.\d{1,2})?$/.test(raw))redirect("/admin/barbearias?tokenPrice=invalid");
+ const cents=Math.round(Number(raw)*100);
+ if(cents<0||cents>1000000)redirect("/admin/barbearias?tokenPrice=invalid");
+ await prisma.grommaAiTokenPrice.upsert({where:{id:PRICE_ID},create:{id:PRICE_ID,centsPerPack:cents},update:{centsPerPack:cents}});
+ revalidatePath("/admin/barbearias");
+ redirect("/admin/barbearias?tokenPrice=saved");
 }

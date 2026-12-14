@@ -2,6 +2,8 @@
 
 import { Prisma, Prisma as PrismaValue } from "@prisma/client";
 import { readUsageConfig } from "@/lib/gromma-ai/usage-config";
+import { PRICE_ID, purchaseQuote } from "@/lib/gromma-ai/token-credits";
+import { tokenPaymentConfig, canCheckout, createTokenCheckout, trustedCheckoutUrl, tokenPaymentMethod, reconcileTokenPayment } from "@/lib/gromma-ai/token-payments";
 import { readAutomationConfig, automationKinds } from "@/lib/gromma-ai/automation-config";
 import { brazilPhone } from "@/lib/gromma-ai/policy";
 import { findVerifiedCustomer, metaConnections, claimDelivery, finishDelivery, sendMeta } from "@/lib/gromma-ai/meta";
@@ -219,6 +221,7 @@ export async function sendGrommaHumanReply(form:FormData){
 
 export async function saveGrommaUsageConfig(form:FormData){
  const {shop,viewer,path}=await automationAccess(form);
+ if(viewer.type!=="ADMIN")redirect(path+"?erro=gromma-usage");
  const keys=["monthlyTokens","monthlyRequests","monthlyBudgetCents","inputRateCents","outputRateCents"] as const;
  const raw=Object.fromEntries(keys.map(k=>[k,Number(form.get(k))]));
  const config=readUsageConfig({grommaAiUsageConfig:raw});
@@ -238,4 +241,47 @@ export async function takeGrommaConversation(form:FormData){
  if(!changed.count)redirect(path+"?erro=gromma-handoff");
  await prisma.adminAuditLog.create({data:{barberShopId:shop.id,adminEmail:viewer.email,action:"GROMMA_AI_HANDOFF_TAKEN",details:{conversationId:id}}});
  revalidatePath(path);redirect(path+"?ok=gromma-handoff");
+}
+
+export async function buyGrommaTokens(form:FormData){
+ const {shop,viewer,path}=await automationAccess(form);
+ if(viewer.type==="TENANT"&&viewer.role!=="OWNER")redirect(path+"?erro=token-purchase");
+ const config=tokenPaymentConfig(),id=String(form.get("requestId")||""),paymentMethod=tokenPaymentMethod(form.get("paymentMethod"));
+ if(!config||!paymentMethod||!canCheckout(config,shop.isDemo)||!/^[-a-f0-9]{36}$/.test(id))redirect(path+"?erro=token-purchase");
+ let checkout:string|null=null;
+ try{
+  const existing=await prisma.grommaAiTokenOrder.findUnique({where:{id}});
+  if(existing){
+   if(existing.barberShopId===shop.id&&existing.liveMode===config.liveMode&&existing.status==="PENDING"&&existing.paymentMethod===paymentMethod)checkout=trustedCheckoutUrl(existing.checkoutUrl);
+  }else{
+   const price=await prisma.grommaAiTokenPrice.findUnique({where:{id:PRICE_ID}});
+   const quote=purchaseQuote(Number(form.get("packs")),price?.centsPerPack||0);
+   if(!quote||Number(form.get("quotedCents"))!==price?.centsPerPack)throw Error("Price changed");
+   const order=await prisma.grommaAiTokenOrder.create({data:{id,barberShopId:shop.id,...quote,paymentMethod,liveMode:config.liveMode,requestedBy:viewer.email}});
+   try{
+    const result=await createTokenCheckout(config,order,{name:shop.legalName||shop.tradeName,document:shop.document,email:shop.email});
+    await prisma.grommaAiTokenOrder.update({where:{id},data:{providerChargeId:result.chargeId,checkoutUrl:result.url}});
+    checkout=result.url;
+   }catch{
+    // A charge without a stored checkout link is never exposed to the buyer.
+    await prisma.grommaAiTokenOrder.updateMany({where:{id,status:"PENDING"},data:{status:"FAILED"}});
+   }
+  }
+ }catch{
+  // Never show provider internals or secrets.
+ }
+ revalidatePath(path);
+ if(!checkout)redirect(path+"?erro=token-purchase");
+ redirect(checkout);
+}
+
+export async function refreshGrommaTokenPayment(form:FormData){
+ const {shop,viewer,path}=await automationAccess(form);
+ if(viewer.type==="TENANT"&&viewer.role!=="OWNER")redirect(path+"?erro=token-purchase");
+ const config=tokenPaymentConfig(),id=String(form.get("orderId")||"");
+ if(!config||!canCheckout(config,shop.isDemo)||!/^[-a-f0-9]{36}$/.test(id))redirect(path+"?erro=token-purchase");
+ const order=await prisma.grommaAiTokenOrder.findFirst({where:{id,barberShopId:shop.id,liveMode:config.liveMode}});
+ if(!order)redirect(path+"?erro=token-purchase");
+ try{await reconcileTokenPayment(config,id,true);}catch{redirect(path+"?erro=token-purchase");}
+ revalidatePath(path);redirect(path+"?ok=token-checkout");
 }

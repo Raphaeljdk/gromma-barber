@@ -1,5 +1,7 @@
 import { readUsageConfig, usageMonth, hasRates } from "@/lib/gromma-ai/usage-config";
 import { randomUUID } from "node:crypto";
+import { requireTenantAccess } from "@/lib/tenant-auth";
+import { GrommaAiTokenPanel } from "./gromma-ai-token-panel";
 import { prisma } from "@/lib/prisma";
 import { readAutomationConfig, automationKinds } from "@/lib/gromma-ai/automation-config";
 import { metaConnections } from "@/lib/gromma-ai/meta";
@@ -7,6 +9,10 @@ import { saveGrommaAutomationConfig, saveGrommaConsent, resumeGrommaConversation
 const labels={confirmation:"Confirmação (2 h)",birthday:"Aniversário",delinquency:"Inadimplência",winback:"Recuperação",repurchase:"Recompra"};
 export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canManage,canOperate,ok,error}:{shopId:string;tenantCode:string;features:unknown;canManage:boolean;canOperate:boolean;ok?:string;error?:string}){
  if(!canOperate)return null;
+ const viewer=await requireTenantAccess(tenantCode);
+ const platformAdmin=viewer.type==="ADMIN";
+ const canBuy=platformAdmin||viewer.role==="OWNER";
+ const shop=await prisma.barberShop.findUniqueOrThrow({where:{id:shopId},select:{isDemo:true}});
  const config=readAutomationConfig(features);
  const usageConfig=readUsageConfig(features), month=usageMonth();
  const [products,deliveries,human,contacts,usage,bot]=await Promise.all([
@@ -22,10 +28,11 @@ export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canMan
   <div className="erp-card-title"><div><span>Gromma I.A.</span><strong>Operação e automações</strong></div><span>{configured?"Credenciais Meta cadastradas":"Meta não configurada"}</span></div>
   {ok?.startsWith("gromma-")&&<p role="status">Configuração salva.</p>}
   {error?.startsWith("gromma-")&&<p role="alert">Confira os dados e tente novamente.</p>}
-  <div className="erp-stacked-list"><p><strong>Consumo Groq ({month})</strong></p><p>Consultas: {usage?.requests||0} / {usageConfig.monthlyRequests} · Tokens contabilizados: {usage?.accountedTokens||0} / {usageConfig.monthlyTokens}</p><p>Tokens informados: entrada {usage?.inputTokens||0} · saída {usage?.outputTokens||0} · solicitações sem medição final: {usage?.unsettled||0}</p><p>Custo estimado Groq: {hasRates(usageConfig)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(usage?.estimatedMicros||0)/1000000):"Tarifas não configuradas"} · não inclui Meta.</p></div>
-  {canManage&&<details><summary>Limites de consumo e orçamento Groq</summary><form className="erp-compact-form" action={saveGrommaUsageConfig}>
+  <GrommaAiTokenPanel shopId={shopId} tenantCode={tenantCode} included={usage?.includedTokens??Math.max(usageConfig.monthlyTokens,usage?.accountedTokens||0)} used={usage?.accountedTokens||0} canBuy={canBuy} isDemo={shop.isDemo} ok={ok} error={error}/>
+  <div className="erp-stacked-list"><p><strong>Consumo Groq ({month})</strong></p><p>Consultas: {usage?.requests||0} / {usageConfig.monthlyRequests}</p><p>Tokens informados: entrada {usage?.inputTokens||0} · saída {usage?.outputTokens||0} · solicitações sem medição final: {usage?.unsettled||0}</p><p>Custo estimado Groq: {hasRates(usageConfig)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(usage?.estimatedMicros||0)/1000000):"Tarifas não configuradas"} · não inclui Meta.</p></div>
+  {platformAdmin&&<details><summary>Limites de consumo e orçamento Groq</summary><form className="erp-compact-form" action={saveGrommaUsageConfig}>
    <input type="hidden" name="tenantCode" value={tenantCode}/>
-   <label><span className="label">Tokens por mês</span><input className="input" type="number" name="monthlyTokens" min={10000} max={100000000} defaultValue={usageConfig.monthlyTokens} required/></label>
+   <label><span className="label">Tokens incluídos por mês (alterações entram na próxima franquia mensal)</span><input className="input" type="number" name="monthlyTokens" min={10000} max={100000000} defaultValue={usageConfig.monthlyTokens} required/></label>
    <label><span className="label">Consultas por mês</span><input className="input" type="number" name="monthlyRequests" min={1} max={100000} defaultValue={usageConfig.monthlyRequests} required/></label>
    <label><span className="label">Orçamento estimado em centavos (0 desativa)</span><input className="input" type="number" name="monthlyBudgetCents" min={0} max={200000} defaultValue={usageConfig.monthlyBudgetCents} required/></label>
    <label><span className="label">Tarifa entrada por milhão de tokens em centavos de R$</span><input className="input" type="number" name="inputRateCents" min={0} max={1000000} defaultValue={usageConfig.inputRateCents} required/></label>
