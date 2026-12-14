@@ -111,6 +111,7 @@ model BarberShop {
   aiContacts GrommaAiContact[]
   aiDeliveries GrommaAiDelivery[]
   grommaAiUsage GrommaAiUsage[]
+  grommaAiTokenOrders GrommaAiTokenOrder[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -457,8 +458,36 @@ model GrommaAiUsage {
   inputTokens Int @default(0)
   outputTokens Int @default(0)
   accountedTokens Int @default(0)
+  includedTokens Int?
+  extraTokens Int @default(0)
   estimatedMicros BigInt @default(0)
   unsettled Int @default(0)
   barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
   @@unique([barberShopId, month])
+}
+
+
+// Global commercial pricing; each purchase snapshots the price.
+model GrommaAiTokenPrice {
+  id String @id
+  centsPerPack Int
+  updatedAt DateTime @updatedAt
+}
+
+model GrommaAiTokenOrder {
+  id String @id
+  barberShopId String
+  tokens Int
+  amountCents Int
+  liveMode Boolean
+  status String @default("PENDING")
+  preferenceId String?
+  checkoutUrl String?
+  paymentId String? @unique
+  requestedBy String
+  createdAt DateTime @default(now())
+  paidAt DateTime?
+  reversedAt DateTime?
+  barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
+  @@index([barberShopId, status, createdAt])
 }

@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { GrommaAiTokenAdmin } from "@/components/gromma-ai-token-admin";
 import { StatusBadge } from "@/components/status-badge";
 import { SectionPagination } from "@/components/section-pagination";
 
@@ -221,6 +222,7 @@ export default async function BarberiasPage({
         </div>
       </div>
 
+      <GrommaAiTokenAdmin message={qs.tokenPrice}/>
       <div className="executive-kpi-grid">
         <article className="executive-kpi executive-kpi-featured">
           <div className="executive-kpi-icon"><CircleDollarSign size={19} /></div>
