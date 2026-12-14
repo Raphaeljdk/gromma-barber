@@ -6,6 +6,8 @@ import { requireTenantAccess } from "@/lib/tenant-auth";
 import { ErpSidebar } from "@/components/erp-sidebar";
 import { logoutTenant } from "@/app/cliente/actions";
 import { PLAN_CONFIG, brl } from "@/lib/plans";
+import { readWorkspace } from "@/lib/erp-workspace";
+import { hasStaffPermission } from "@/lib/role-permissions";
 
 export default async function TeamLayout({children,params}:{children:ReactNode;params:Promise<{tenant:string}>}) {
   const {tenant}=await params;
@@ -13,7 +15,7 @@ export default async function TeamLayout({children,params}:{children:ReactNode;p
   const viewer=await requireTenantAccess(code);
   const shop=await prisma.barberShop.findUnique({where:{tenantCode:code},select:{
     id:true,tradeName:true,tenantCode:true,city:true,state:true,status:true,accessReleased:true,
-    activePlan:true,requestedPlan:true,
+    activePlan:true,requestedPlan:true,enabledFeatures:true,
     units:{select:{id:true}},users:{select:{id:true}}
   }});
   if(!shop||shop.status!=="APPROVED"||!shop.accessReleased||
@@ -27,7 +29,7 @@ export default async function TeamLayout({children,params}:{children:ReactNode;p
       units={shop.units.length} users={shop.users.length} planKey={planKey}
       planName={plan.name} planPrice={brl(plan.monthlyFee)} email={viewer.email}
       viewerType={viewer.type} canManage={isOwner||viewer.role==="MANAGER"}
-      isOwner={isOwner} notificationCount={0} supportHref={supportHref}
+      isOwner={isOwner} canViewPerformance={hasStaffPermission(viewer.type==="ADMIN"?"ADMIN":viewer.role,readWorkspace(shop.enabledFeatures).rolePermissions,"VIEW_REPORTS")} notificationCount={0} supportHref={supportHref}
       logoutAction={viewer.type==="TENANT"?logoutTenant:undefined}/>
     <section className="demo-main erp-main" style={{minWidth:0,width:"100%",maxWidth:"100%",boxSizing:"border-box"}}>
       {children}

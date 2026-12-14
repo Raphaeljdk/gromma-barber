@@ -40,6 +40,7 @@ type Props = {
   supportHref: string;
   isOwner: boolean;
   canManage: boolean;
+  canViewPerformance: boolean;
 };
 
 const MODULES = [
@@ -177,7 +178,7 @@ function routeFor(tenantCode: string, id: string) {
   return `${base}/${id}`;
 }
 
-export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, canManage }: Props) {
+export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, canManage, canViewPerformance }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -292,7 +293,8 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     const normalized = normalize(query.trim());
     const accessible = SEARCH_MODULES.filter((item) =>
       (!("ownerOnly" in item) || !item.ownerOnly || isOwner) &&
-      (!("adminOnly" in item) || !item.adminOnly || canManage)
+      (!("adminOnly" in item) || !item.adminOnly || canManage) &&
+      (item.id !== "performance" || canViewPerformance)
     );
     if (!normalized) return accessible.filter(item => MODULES.some(module => module.id === item.id));
     const quickTerms:Record<string,string[]> = {
@@ -320,7 +322,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     }).filter(x=>x.rank>0);
     ranked.sort((a,b)=>b.rank-a.rank);
     return ranked.map(x=>x.item);
-  }, [query, isOwner, canManage, aiIds]);
+  }, [query, isOwner, canManage, canViewPerformance, aiIds]);
 
   function openModule(id: string, proOnly?: boolean) {
     setOpen(false);

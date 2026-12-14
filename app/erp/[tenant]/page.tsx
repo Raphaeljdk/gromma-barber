@@ -1279,6 +1279,7 @@ export async function TenantERPView({
         email={viewer.email}
         viewerType={viewer.type}
         canManage={auditCanView}
+        canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")}
         isOwner={isOwner}
         notificationCount={notificationCount}
         supportHref={supportHref}
@@ -1295,7 +1296,7 @@ export async function TenantERPView({
             <strong>{activeModuleTitle}</strong>
           </div>
           <div className="erp-top-center">
-            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} />
+            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
           </div>
           <div className="erp-top-actions">
             <BackButton fallback="/login" label="Voltar" />

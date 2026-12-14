@@ -3,6 +3,8 @@ import { requireTenantAccess } from "@/lib/tenant-auth";
 import { prisma } from "@/lib/prisma";
 import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, type ErpNavigationNode } from "@/lib/erp-navigation";
 import type { ShopUserRole } from "@prisma/client";
+import { readWorkspace } from "@/lib/erp-workspace";
+import { hasStaffPermission } from "@/lib/role-permissions";
 
 export const runtime="nodejs";
 
@@ -14,12 +16,12 @@ const permissionOnly=new Map([
   ["financeiro","VIEW_FINANCE"],
   ["comissoes","VIEW_COMMISSIONS"],
   ["relatorios","VIEW_REPORTS"],
-  ["performance","VIEW_REPORTS"],
   ["auditoria","VIEW_AUDIT"],
 ]);
-function accessibleNodes(role:ShopUserRole,admin:boolean){
+function accessibleNodes(role:ShopUserRole,admin:boolean,canViewPerformance:boolean){
   const owner=admin||role==="OWNER";
   return CATALOG.filter(node=>node.route &&
+    (node.route!=="performance"||canViewPerformance) &&
     (!node.ownerOnly||owner) && (!node.adminOnly||owner) &&
     (!permissionOnly.has(node.route)||owner||role==="MANAGER")
   ).map(node=>({id:node.route!,name:node.label})).filter((item,index,array)=>
@@ -34,7 +36,7 @@ export async function POST(request:Request,{params}:{params:Promise<{tenant:stri
     code=decodeURIComponent(tenant).toUpperCase();
     const viewer=await requireTenantAccess(code);
     const shop=await prisma.barberShop.findUnique({
-      where:{tenantCode:code},select:{id:true,status:true,accessReleased:true},
+      where:{tenantCode:code},select:{id:true,status:true,accessReleased:true,enabledFeatures:true},
     });
     if(!shop||shop.status!=="APPROVED"||!shop.accessReleased||
       (viewer.type==="TENANT"&&viewer.barberShopId!==shop.id))
@@ -43,7 +45,8 @@ export async function POST(request:Request,{params}:{params:Promise<{tenant:stri
     const value=typeof json==="object"&&json!==null&&"query" in json?(json as {query:unknown}).query:"";
     const query=typeof value==="string"?value.trim().slice(0,180):"";
     if(query.length<3)return NextResponse.json({ids:[],source:"local"});
-    const candidates=accessibleNodes(viewer.type==="ADMIN"?"OWNER":viewer.role,viewer.type==="ADMIN");
+    const role=viewer.type==="ADMIN"?"OWNER":viewer.role;
+    const candidates=accessibleNodes(role,viewer.type==="ADMIN",hasStaffPermission(role,readWorkspace(shop.enabledFeatures).rolePermissions,"VIEW_REPORTS"));
     const allowed=new Set(candidates.map(c=>c.id));
     // Runtime Vercel Functions receive the rotating OIDC token in the request header.
     // Environment variables remain available for local/CI and explicitly configured keys.
