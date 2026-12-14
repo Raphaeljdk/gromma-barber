@@ -39,3 +39,35 @@ test("webhook assinado e checkout restrito ao provedor",()=>{
  assert.equal(p.canCheckout({liveMode:false},false),false);
  assert.equal(p.canCheckout({liveMode:false},true),true);
 });
+
+test("webhook repetido não duplica crédito, pendente não libera, estorno revoga",async()=>{
+ const order={id:"order-test",barberShopId:"shop-A",amountCents:1900,liveMode:true,tokens:10000,status:"PENDING",paymentId:null};
+ let writes=0, audits=0, locks=[];
+ const orderTable={
+  findUnique:async({where})=>where.id===order.id||(where.paymentId!==undefined&&where.paymentId===order.paymentId)?{...order}:null,
+  findUniqueOrThrow:async()=>({...order}),
+  update:async({data})=>{Object.assign(order,data);writes++;return {...order};},
+ };
+ const db={grommaAiTokenOrder:orderTable,adminAuditLog:{create:async()=>{audits++;}},$queryRaw:async(_,id)=>{locks.push(id);return [{id}]}};
+ db.$transaction=async fn=>fn(db);
+ const mod=load("lib/gromma-ai/token-payments.ts",{"@/lib/prisma":{prisma:db},"./token-credits":credit});
+ let incoming={id:123,external_reference:order.id,transaction_amount:19,currency_id:"BRL",live_mode:true,status:"pending"};
+ const originalFetch=global.fetch;
+ global.fetch=async()=>new Response(JSON.stringify(incoming),{status:200});
+ try{
+  const cfg={liveMode:true,token:"test-token",secret:"test-secret"};
+  await mod.reconcileTokenPayment(cfg,"123");assert.equal(writes,0);
+  incoming={...incoming,status:"approved",transaction_amount:1};await mod.reconcileTokenPayment(cfg,"123");assert.equal(writes,0);
+  incoming={...incoming,transaction_amount:19};await mod.reconcileTokenPayment(cfg,"123");await mod.reconcileTokenPayment(cfg,"123");
+  assert.equal(order.status,"PAID");assert.equal(writes,1);assert.equal(audits,1);
+  incoming={...incoming,id:124};await mod.reconcileTokenPayment(cfg,"124");assert.equal(writes,1);
+  incoming={...incoming,id:123,status:"refunded"};await mod.reconcileTokenPayment(cfg,"123");await mod.reconcileTokenPayment(cfg,"123");
+  assert.equal(order.status,"REVERSED");assert.equal(writes,2);assert.equal(audits,2);assert.ok(locks.every(id=>id==="shop-A"));
+ }finally{global.fetch=originalFetch;}
+});
+test("saldo acumulado filtra os pedidos e consumo pela própria barbearia",async()=>{
+ const db={barberShop:{findUniqueOrThrow:async({where})=>{assert.equal(where.id,"A");return {isDemo:false};}},
+  grommaAiTokenOrder:{aggregate:async({where})=>{assert.deepEqual(where,{barberShopId:"A",status:"PAID",liveMode:true});return {_sum:{tokens:20000}};}},
+  grommaAiUsage:{aggregate:async({where})=>{assert.deepEqual(where,{barberShopId:"A"});return {_sum:{extraTokens:7000}};}}};
+ assert.equal(await credit.creditBalance("A",db),13000);
+});
