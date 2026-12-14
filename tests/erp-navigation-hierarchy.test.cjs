@@ -88,7 +88,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
     "assinaturas-trocas", "assinaturas-cancelados", "assinaturas-transacoes", "assinaturas-vendas", "assinaturas-origem", "assinaturas-resgate-pontos", "rel-fin-estornos", "rel-fin-faturamento", "rel-fin-saidas", "rel-fin-movimentacoes", "rel-fin-vendas-lucro", "rel-pro-mc", "rel-pro-ticket-clientes", "rel-pro-ticket-atendimento",
     "assinantes", "clube-pag", "clube-reajustes", "clube-pagamentos", "clube-recebiveis", "clube-cancelados", "clube-novos", "clube-ativos", "clube-planos", "clube-pote", "clube-inadimplentes", "clube-saques", "clube-transacoes", "auditoria", "relatorios", "comissoes", "promocoes", "avaliacoes", "equipe",
     "servicos", "unidades", "dados", "identidade", "clube-config", "equipe/novo", "plano", "fatura", "grupos-acesso", "funcionarios-destaque", "configuracoes", "financeiro", "gerencial",
-    "alertas", "mensagens", "gromma-ia", "skills", "marketing-parceiros", "marketing-pontos", "marketing-cupons", "marketing-promocoes-servicos", "marketing-promocoes-produtos", "marketing-aniversariantes", "relatorios-clientes-novos", "rel-cli-frequencia", "rel-cli-agendamento", "rel-cli-vendas-produtos", "rel-cli-servicos", "rel-cli-periodo", "documentos", "treinamentos", "totem", "totem-personalizacao",
+    "alertas", "mensagens", "gromma-ia", "skills", "performance", "precificacao", "marketing-parceiros", "marketing-pontos", "marketing-cupons", "marketing-promocoes-servicos", "marketing-promocoes-produtos", "marketing-aniversariantes", "relatorios-clientes-novos", "rel-cli-frequencia", "rel-cli-agendamento", "rel-cli-vendas-produtos", "rel-cli-servicos", "rel-cli-periodo", "documentos", "treinamentos", "totem", "totem-personalizacao",
     "financeiro-contas-pagar", "financeiro-contas-receber", "financeiro-criar-receita",
     "financeiro-criar-despesa", "financeiro-despesas", "financeiro-categorias",
     "financeiro-contas-bancarias", "financeiro-formas-comanda", "financeiro-formas-despesas",
@@ -128,7 +128,7 @@ test("routes are real ERP modules and all node identifiers are unique", () => {
   assert.deepEqual(intelligence.items.map(item => item.label),
     ["Gromma I.A.", "Skills", "Performance", "Precificação", "Totem / Check-in"]);
   assert.deepEqual(intelligence.items.map(item => item.route),
-    ["gromma-ia", "skills", undefined, undefined, "totem"]);
+    ["gromma-ia", "skills", "performance", "precificacao", "totem"]);
   assert.match(modulePage, /"skills"/);
   assert.match(tenantPage, /activeModule === "skills"/);
   assert.match(tenantPage, /grommaAiSettings.automations\[skill.key\]/);
