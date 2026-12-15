@@ -823,3 +823,16 @@ test('subtelas de clientes usam exclusão lógica, reativação e comandas fecha
   assert.match(actions, /isolationLevel: "Serializable"/);
   assert.match(actions, /status === "CLOSED"/);
 });
+
+test('filiais persistem expedientes independentes com minutos e preservam o padrão legado',()=>{
+ const {parseUnitHours,unitHours}=load('lib/unit-hours.ts');
+ const w=workspace.readWorkspace(null),hours=parseUnitHours('09:15','18:45');
+ w.unitPolicies.u1={operatingHours:hours};
+ const roundtrip=workspace.readWorkspace(workspace.writeWorkspace(null,w));
+ assert.deepEqual(unitHours(roundtrip,'u1'),{openMinute:555,closeMinute:1125});
+ assert.equal(availability.withinUnitHours(roundtrip,'u1',new Date(at('09:00')),new Date(at('09:30'))),false);
+ assert.equal(availability.withinUnitHours(roundtrip,'u1',new Date(at('18:15')),new Date(at('18:45'))),true);
+ assert.equal(availability.withinUnitHours(roundtrip,'u1',new Date(at('18:15')),new Date(at('18:46'))),false);
+ assert.equal(availability.withinUnitHours(roundtrip,'u2',new Date(at('09:00')),new Date(at('09:30'))),true);
+ assert.equal(parseUnitHours('19:00','09:00'),undefined);
+});

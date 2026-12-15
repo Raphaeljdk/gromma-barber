@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { readWorkspace, writeWorkspace } from "@/lib/erp-workspace";
 import { effectiveServiceMinutes } from "@/lib/service-scheduling";
-import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt } from "@/lib/professional-profile";
 import { unitPolicy, noShowUntil } from "@/lib/unit-operations-policy";
 
@@ -41,7 +41,7 @@ export async function bookWithGrommaAi(shopId: string, conversationId: string, i
       const duration = effectiveServiceMinutes(service.durationMinutes,workspace.serviceCatalogSettings[service.id]);
       if (!Number.isSafeInteger(duration) || duration <= 0) throw new Error("Duração do serviço inválida.");
       const endsAt = new Date(startsAt.getTime() + duration*60000);
-      if (!withinAgendaHours(startsAt,endsAt,workspace.settings.openHour,workspace.settings.closeHour) ||
+      if (!withinUnitHours(workspace,unit.id,startsAt,endsAt) ||
           hasAgendaBlock(workspace.agendaBlocks,barber.id,startsAt,endsAt,unit.id) ||
           !professionalCanServeAt(workspace.professionalProfiles[barber.id],startsAt,endsAt,[service.id]))
         throw new Error("Horário fora da escala ou bloqueado. Escolha outro.");

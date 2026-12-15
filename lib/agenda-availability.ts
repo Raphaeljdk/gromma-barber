@@ -1,3 +1,5 @@
+import {unitHours} from "./unit-hours";
+import type {ErpWorkspace} from "./erp-workspace";
 import type { AgendaBlock } from "./erp-workspace";
 import { agendaDateKey, agendaMinutes, isAgendaDate } from "./agenda";
 
@@ -24,5 +26,7 @@ export function hasAgendaBlock(
 }
 export function withinAgendaHours(start: Date, end: Date, open: number, close: number) {
   const last = new Date(end.getTime() - 1);
-  return start < end && agendaDateKey(start) === agendaDateKey(last) && agendaMinutes(start) >= open * 60 && agendaMinutes(last) < close * 60;
+  return start < end && agendaDateKey(start) === agendaDateKey(last) && agendaMinutes(start) >= Math.round(open * 60) && agendaMinutes(last) < Math.round(close * 60);
 }
+
+export function withinUnitHours(workspace:ErpWorkspace,unitId:string,start:Date,end:Date){const h=unitHours(workspace,unitId);return withinAgendaHours(start,end,h.openMinute/60,h.closeMinute/60);}

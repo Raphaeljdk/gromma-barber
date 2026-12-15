@@ -1,4 +1,5 @@
 "use server";
+import { parseUnitHours } from "@/lib/unit-hours";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -82,6 +83,8 @@ export async function saveCompleteUnit(form:FormData){
       if(!unit)throw Error("Filial não encontrada nesta empresa.");
       const ws=readWorkspace(shop.enabledFeatures);
       const old=unitPolicy(ws,unitId);
+      const operatingHours=parseUnitHours(val(form,"opensAt",5),val(form,"closesAt",5));
+      if(!operatingHours)throw Error("A abertura deve ser anterior ao fechamento (HH:MM, até 24:00).");
       if(old.legalDocument && legalDocument!==old.legalDocument)
         throw Error("O CNPJ cadastrado não pode ser alterado nesta tela.");
       if(!active&&unit.active)await canDeactivate(tx,shopId,unitId,shop.enabledFeatures,
@@ -117,7 +120,7 @@ export async function saveCompleteUnit(form:FormData){
         pixType=selected.pixType;pixKey=selected.pixKey;verifiedAccountId=selected.id;
       }
       const policy={
-        ...old,postalCode,complement,bankCountry,bankCode,bankName,
+        ...old,operatingHours,postalCode,complement,bankCountry,bankCode,bankName,
         bankAgency,bankAccount,bankSwift,pixType,pixKey,paymentEmail,
         verifiedBankAccountId:verifiedAccountId,paymentMethods,
         customPaymentMethods:submittedCustom,

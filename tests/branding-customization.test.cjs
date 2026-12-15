@@ -16,6 +16,7 @@ function load(relative,resolve=()=>require){
 const permissions=load("lib/role-permissions.ts");
 const workspace=load("lib/erp-workspace.ts",name=>{
   if(name==="./role-permissions")return permissions;
+  if(name==="./unit-hours")return load("lib/unit-hours.ts");
   return require(name);
 });
 

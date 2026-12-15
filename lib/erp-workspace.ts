@@ -3,6 +3,7 @@ import type { CashSession, CommandPayment, BookedServices } from "./checkout";
 import type { ProfessionalProfile } from "./professional-profile";
 import type { ProductCommissionCategory, ProductEntryFormat } from "./product-commission-rules";
 import type { Prisma } from "@prisma/client";
+import { readUnitHours } from "./unit-hours";
 import { STAFF_PERMISSION_KEYS, STAFF_PERMISSION_ROLES, type StaffPermissions, type StaffPermissionRole, type StaffPermission } from "./role-permissions";
 
 export type ClubPlanConfig = {
@@ -190,6 +191,7 @@ export type AgendaBlock = {
 };
 
 export type UnitOperationsPolicy = {
+  operatingHours?: { openMinute:number; closeMinute:number };
   legalDocument: string;
   /** Dados administrativos da filial. */
   postalCode: string;
@@ -513,6 +515,7 @@ export function readWorkspace(value: Prisma.JsonValue | null | undefined): ErpWo
           typeof x==="string"&&(methods as readonly string[]).includes(x)):[];
         const pot=p.potPercent;
         return [id,{
+          ...(readUnitHours(p.operatingHours) ? {operatingHours:readUnitHours(p.operatingHours)} : {}),
           legalDocument:typeof p.legalDocument==="string"?p.legalDocument.slice(0,14):"",
           postalCode:typeof p.postalCode==="string"?p.postalCode.slice(0,9):"",
           complement:typeof p.complement==="string"?p.complement.slice(0,120):"",

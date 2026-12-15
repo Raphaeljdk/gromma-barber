@@ -40,24 +40,24 @@ export function ProfessionalSubscriptionCommissionEditor({
       <input type="hidden" name="section" value="base-commissions"/>
       <div className="professional-subscription-bonus-row">
         <label className="gromma-bonus-toggle professional-bonus-switch-field">
-          <span>Habilitar bônus por venda de assinatura</span>
+          <span>Habilitar bônus por faturamento de assinatura</span>
           <span className="professional-switch-wrap">
             <input type="checkbox" role="switch" name="salesSubscriptionCommissionEnabled"
               checked={bonusEnabled} onChange={event=>setBonusEnabled(event.target.checked)}
-              aria-label="Habilitar bônus por venda de assinatura"/>
+              aria-label="Habilitar bônus por faturamento de assinatura"/>
             <span className="professional-switch-track" aria-hidden="true"/>
             <strong>{bonusEnabled?"Ligado":"Desligado"}</strong>
           </span>
         </label>
         {bonusEnabled?<label className="gromma-bonus-percent">
-          Comissão por venda de assinatura (%)
+          Comissão por faturamento de assinatura (%)
           <input className="input" type="number" step=".01" min={0} max={100}
             name="subscriptionPercent" required defaultValue={subscriptionPercent}/>
         </label>:<input type="hidden" name="subscriptionPercent" value={subscriptionPercent}/>}
       </div>
     </form>
     <div className="professional-subsection professional-subscription-tier-panel">
-      <h4>Bonificação escalonada por vendas · faixas em reais (R$)</h4>
+      <h4>Bonificação escalonada por faturamento · faixas em reais (R$)</h4>
       <form action={saveProfessionalSection} data-professional-save="subscription-tiers" className="erp-compact-form gromma-tier-form">
         <input type="hidden" name="tenantCode" value={tenantCode}/>
         <input type="hidden" name="userId" value={userId}/>
