@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CommercialPerformanceDashboard } from "./commercial-performance";
+import type { ErpWorkspace } from "@/lib/erp-workspace";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { addAgendaDays, agendaDateKey, isAgendaDate } from "@/lib/agenda";
@@ -20,8 +22,10 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
   return <article className={styles.metric}><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
 }
 
-export async function PerformancePanel({ shopId, tenantCode, query, units, canViewFinance }: BaseProps & { units: Unit[]; canViewFinance: boolean }) {
+export async function PerformancePanel({ shopId, tenantCode, query, units, canViewFinance, canManageGoals, workspace, features }: BaseProps & { units: Unit[]; canViewFinance: boolean; canManageGoals: boolean; workspace: ErpWorkspace; features: unknown }) {
   const base = "/erp/" + encodeURIComponent(tenantCode);
+  if(canViewFinance && read(query,"view")!=="agenda")return <CommercialPerformanceDashboard shopId={shopId} tenantCode={tenantCode} query={query} units={units} workspace={workspace} features={features} canManageGoals={canManageGoals}/>;
+
   const today = agendaDateKey(new Date());
   const rawFrom = read(query, "de"), rawTo = read(query, "ate"), rawUnit = read(query, "filial");
   const from = rawFrom || today.slice(0, 8) + "01";
@@ -58,8 +62,9 @@ export async function PerformancePanel({ shopId, tenantCode, query, units, canVi
   const commandTotal = Number(closed?._sum.total ?? 0);
   const commandCount = closed?._count._all ?? 0;
   return <section className={styles.wrap} aria-label="Performance">
-    <div className="section-head"><div><h2>Desempenho da barbearia</h2><p className="muted small">Acompanhe os resultados da agenda e da operação por período e filial.</p></div></div>
+    <div className="section-head"><div><h2>Desempenho da agenda</h2><p className="muted small">Acompanhe os resultados da agenda e da operação por período e filial.</p></div>{canViewFinance&&<Link className="btn secondary" href={base+"/performance"}>Voltar à Performance</Link>}</div>
     <form method="get" action={base + "/performance"} className={styles.panel}>
+      <input type="hidden" name="view" value="agenda"/>
       <div className={styles.filters}>
         <label>De<input className="input" type="date" name="de" defaultValue={isAgendaDate(from) ? from : today} required /></label>
         <label>Até<input className="input" type="date" name="ate" defaultValue={isAgendaDate(to) ? to : today} required /></label>
@@ -68,7 +73,7 @@ export async function PerformancePanel({ shopId, tenantCode, query, units, canVi
       </div>
       <nav className={styles.actions} aria-label="Períodos rápidos">
         {([["Mês atual", today.slice(0, 8) + "01"], ["Últimos 7 dias", addAgendaDays(today, -6)], ["Últimos 30 dias", addAgendaDays(today, -29)]] as const).map(([label, de]) =>
-          <Link className="btn secondary" key={label} href={base + "/performance?" + new URLSearchParams({ de, ate: today, filial: unit })}>{label}</Link>)}
+          <Link className="btn secondary" key={label} href={base + "/performance?" + new URLSearchParams({ view:"agenda", de, ate: today, filial: unit })}>{label}</Link>)}
       </nav>
     </form>
     {error ? <p className="notice error-notice" role="alert">{error}</p> : <>

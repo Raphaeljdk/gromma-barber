@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { PersonalPerformance } from "@/components/commercial-performance";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
@@ -99,7 +101,7 @@ export default async function ProfessionalApp({params,searchParams}:{
   return <main className="container" style={{maxWidth:1050,padding:"20px 14px 45px",margin:"auto"}}>
     <header className="section-head"><div><span className="eyebrow">{shop.tradeName}</span>
       <h1>Área do profissional</h1><p className="muted">{professional.name} · {new Date().toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p></div>
-      <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/profissional`}>Atualizar meus dados</Link>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><Link className="btn" href="#minhas-metas">Minhas metas</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/profissional`}>Atualizar meus dados</Link></div>
     </header>
     {qs.checkoutError&&<p role="alert" className="notice error-notice">{qs.checkoutError.slice(0,250)}</p>}
     {qs.checkoutOk&&<p role="status" className="notice">Item registrado. Confira a comanda abaixo.</p>}
@@ -179,5 +181,8 @@ export default async function ProfessionalApp({params,searchParams}:{
       </div>
       <p className="small muted">Consulta individual: nenhuma alteração de percentual, desconto, pagamento ou valor é autorizada nesta área. Faltas e comandas sem recebimento confirmado não geram comissão.</p>
     </section>
+    <Suspense fallback={<section id="minhas-metas" className="demo-section"><h2>Minhas metas</h2><p className="muted" role="status">Carregando sua performance…</p></section>}>
+    <PersonalPerformance shopId={shop.id} professionalId={professional.id} workspace={workspace} features={shop.enabledFeatures}/>
+    </Suspense>
   </main>;
 }

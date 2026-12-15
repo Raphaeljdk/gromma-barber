@@ -1361,7 +1361,8 @@ export async function TenantERPView({
         {activeModule === "performance" && (
           <PerformancePanel shopId={shop.id} tenantCode={tenantCode} query={qs}
             units={shop.units.map(unit => ({ id: unit.id, name: unit.name }))}
-            canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")} />
+            canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")}
+            canManageGoals={canManage} workspace={workspace} features={shop.enabledFeatures} />
         )}
 
         {activeModule === "precificacao" && (
