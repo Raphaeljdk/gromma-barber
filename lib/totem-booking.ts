@@ -41,7 +41,8 @@ export async function slots(tx:Prisma.TransactionClient,c:Ctx,serviceId:string,b
 async function phoneMatches(tx:Prisma.TransactionClient,c:Ctx,phone:string){
  const suffix=phone.slice(-4),found=await tx.customer.findMany({where:{barberShopId:c.shop.id,OR:[{phone:{endsWith:suffix}},{whatsapp:{endsWith:suffix}}]},select:{id:true,name:true,phone:true,whatsapp:true,cpf:true,active:true},take:201});
  if(found.length>200)throw Error("Procure a recepção para validar seu cadastro.");
- return found.filter(x=>phoneDigits(x.phone??"")===phone||phoneDigits(x.whatsapp??"")===phone);
+ const local=(v:string)=>{const n=phoneDigits(v);return n.length>=12&&n.startsWith("55")?n.slice(2):n;};
+ return found.filter(x=>local(x.phone??"")===local(phone)||local(x.whatsapp??"")===local(phone));
 }
 async function customer(tx:Prisma.TransactionClient,c:Ctx,i:Identity){
  const name=clean(i.name,120),phone=phoneDigits(clean(i.phone,40)),cpf=digits(clean(i.cpf,20));
@@ -75,7 +76,7 @@ export async function checkin(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf
  const formatted=cpfOk?cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9):"";
  const matches=phoneOk?await phoneMatches(tx,c,phone):await tx.customer.findMany({where:{barberShopId:c.shop.id,active:true,OR:[{cpf},{cpf:formatted}]},select:{id:true,active:true},take:2});
  const ids=matches.filter(x=>x.active).map(x=>x.id);
- if(!code&&ids.length!==1)throw Error("Não foi possível realizar check-in. Use o código do agendamento ou procure a recepção.");
+ if(!code&&ids.length===0)throw Error("Não foi possível realizar check-in. Use o código do agendamento ou procure a recepção.");
  const now=new Date(),start=new Date(dayKey(now)+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const found=await tx.appointment.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:{in:ids},status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN"]},startsAt:{gte:start,lt:end},...(code?{id:code}:{})},select:{id:true,status:true,startsAt:true,endsAt:true,customerId:true,barberId:true}});
  const eligible=found;
@@ -93,7 +94,7 @@ export async function locateCheckout(tx:Prisma.TransactionClient,c:Ctx,phone:str
  const formatted=cpfOk?cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9):"";
  const matches=phoneOk?await phoneMatches(tx,c,phone):await tx.customer.findMany({where:{barberShopId:c.shop.id,active:true,OR:[{cpf},{cpf:formatted}]},select:{id:true,active:true},take:2});
  const ids=matches.filter(x=>x.active).map(x=>x.id);
- if(ids.length!==1)throw fail();
- const command=await tx.serviceCommand.findFirst({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:ids[0],status:"OPEN"},select:{id:true}});
- if(!command)throw fail();
+ if(!ids.length)throw fail();
+ const commands=await tx.serviceCommand.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,status:"OPEN",OR:[{customerId:{in:ids}},{appointment:{customerId:{in:ids}}}]},select:{id:true},take:2});
+ if(commands.length!==1)throw fail();
 }
