@@ -13,6 +13,8 @@ on:
       - "tests/gromma-ai-postgres-e2e.cjs"
       - "lib/gromma-ai/**"
       - "app/api/webhooks/**"
+      - "app/api/meta/**"
+      - "tests/gromma-ai-whatsapp-automation.test.cjs"
       - ".github/workflows/commission-postgres-e2e.yml"
 
 permissions:
@@ -59,5 +61,7 @@ jobs:
         run: node --test tests/commission-real-postgres-e2e.cjs
       - name: Testar reserva, comanda, remarcação e cancelamento reais da IA
         run: node --test tests/gromma-ai-postgres-e2e.cjs
+      - name: Testes unitários de segurança WhatsApp
+        run: node --test tests/gromma-ai-whatsapp-automation.test.cjs
       - name: Validar histórico das migrações do banco efêmero
         run: npx prisma migrate status

@@ -2,7 +2,7 @@ import { readUsageConfig, usageMonth, hasRates } from "@/lib/gromma-ai/usage-con
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { readAutomationConfig, automationKinds } from "@/lib/gromma-ai/automation-config";
-import { metaConnections } from "@/lib/gromma-ai/meta";
+import { resolvedMetaConnections } from "@/lib/gromma-ai/meta";
 import { saveGrommaAutomationConfig, saveGrommaConsent, resumeGrommaConversation, sendGrommaHumanReply, saveGrommaUsageConfig, takeGrommaConversation } from "@/app/erp/[tenant]/gromma-ai-actions";
 const labels={confirmation:"Confirmação (2 h)",birthday:"Aniversário",delinquency:"Inadimplência",winback:"Recuperação",repurchase:"Recompra"};
 export async function GrommaAiAutomationPanel({step,shopId,tenantCode,features,canManage,canOperate,ok,error}:{step:"automacoes"|"conversas"|"consumo";shopId:string;tenantCode:string;features:unknown;canManage:boolean;canOperate:boolean;ok?:string;error?:string}){
@@ -17,7 +17,7 @@ export async function GrommaAiAutomationPanel({step,shopId,tenantCode,features,c
   step==="consumo" ? prisma.grommaAiUsage.findUnique({where:{barberShopId_month:{barberShopId:shopId,month}}}) : Promise.resolve(null),
   step==="conversas" ? prisma.grommaAiConversation.findMany({where:{barberShopId:shopId,status:"BOT",whatsappKey:{not:null}},orderBy:{updatedAt:"desc"},take:30,select:{id:true,customerPhone:true,messages:{orderBy:{createdAt:"desc"},take:5,select:{role:true,content:true}}}}) : Promise.resolve([])
  ]);
- const configured=metaConnections().some(c=>c.shopId===shopId);
+ const configured=(await resolvedMetaConnections()).some(c=>c.shopId===shopId);
  return <article className="card erp-workspace-card">
   <div className="erp-card-title"><div><span>Gromma I.A.</span><strong>{step==="automacoes"?"Regras de automação":step==="conversas"?"Fila de atendimentos":"Consumo e limites"}</strong></div><span>{configured?"Credenciais Meta cadastradas":"Meta não configurada"}</span></div>
   {ok?.startsWith("gromma-")&&<p role="status">Configuração salva.</p>}

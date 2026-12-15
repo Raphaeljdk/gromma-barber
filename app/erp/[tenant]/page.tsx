@@ -2013,7 +2013,7 @@ export async function TenantERPView({
 
         {activeModule === "gromma-ia" && <section id="gromma-ia" className="demo-section">
           <GrommaAiStepNavigation tenantCode={tenantCode} step={aiStep} canOperate={canOperateAi} />
-          {aiStep === "whatsapp" && <GrommaWhatsappConnectionPanel tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />}
+          {aiStep === "whatsapp" && <GrommaWhatsappConnectionPanel shopId={shop.id} tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />}
           {aiStep === "atendente" && <GrommaAiSettingsPanel tenantCode={tenantCode} settings={grommaAiSettings} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />}
           {aiStep === "simulador" && canOperateAi && <GrommaAiSimulator tenantCode={tenantCode} />}
           {canOperateAi && (aiStep === "automacoes" || aiStep === "conversas" || aiStep === "consumo") && <GrommaAiAutomationPanel step={aiStep} shopId={shop.id} tenantCode={tenantCode} features={shop.enabledFeatures} canManage={canManage} canOperate={canOperateAi} ok={actionOk} error={actionError}/>}

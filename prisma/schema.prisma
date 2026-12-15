@@ -111,6 +111,7 @@ model BarberShop {
   aiContacts GrommaAiContact[]
   aiDeliveries GrommaAiDelivery[]
   grommaAiUsage GrommaAiUsage[]
+  metaConnection GrommaMetaConnection?
 
   @@index([status, createdAt])
   @@index([email])
@@ -461,4 +462,17 @@ model GrommaAiUsage {
   unsettled Int @default(0)
   barberShop BarberShop @relation(fields:[barberShopId],references:[id],onDelete:Cascade)
   @@unique([barberShopId, month])
+}
+
+model GrommaMetaConnection {
+  barberShopId String @id
+  phoneNumberId String @unique
+  wabaId String @unique
+  displayPhone String
+  encryptedToken String
+  expiresAt DateTime?
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  barberShop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Cascade)
 }

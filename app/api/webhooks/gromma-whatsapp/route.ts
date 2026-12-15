@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { safeEqual, validMetaSignature, brazilPhone } from "@/lib/gromma-ai/policy";
-import { metaConnections, claimDelivery, finishDelivery, sendMeta } from "@/lib/gromma-ai/meta";
+import { resolvedMetaConnections, claimDelivery, finishDelivery, sendMeta } from "@/lib/gromma-ai/meta";
 import { whatsappReply } from "@/lib/gromma-ai/whatsapp-chat";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -18,7 +18,7 @@ export async function POST(request:Request){
   let payload;
   try{payload=JSON.parse(body);}catch{return new Response("Bad request",{status:400});}
   if(payload.object!=="whatsapp_business_account")return new Response("OK");
-  const connections=metaConnections();
+  const connections=await resolvedMetaConnections();
   for(const entry of Array.isArray(payload.entry)?payload.entry:[]){
     for(const change of Array.isArray(entry.changes)?entry.changes:[]){
       if(change.field!=="messages")continue;
