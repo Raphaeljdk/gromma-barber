@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { InventoryNotificationProvider, InventoryPurchaseSummary } from "@/components/inventory-notification-provider";
 import { unitHours } from "@/lib/unit-hours";
 import { PerformancePanel, PricingPanel } from "@/components/business-intelligence-panels";
 import { resolveAiSetupStep } from "@/lib/gromma-ai/setup-steps";
@@ -323,6 +325,9 @@ export async function TenantERPView({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   moduleId?: string;
 }) {
+  const requestStarted = performance.now();
+  // Sample only durations and public module names, never tenant identifiers or business data.
+  const measureLoading = process.env.VERCEL_ENV === "production" && Math.random() < 0.2;
   const { tenant } = await params;
   const tenantCode = decodeURIComponent(tenant).toUpperCase();
   const viewer = await requireTenantAccess(tenantCode);
@@ -347,7 +352,6 @@ export async function TenantERPView({
   const equipeQ = valueOf("equipeQ").trim();
   const unidadesQ = valueOf("unidadesQ").trim();
   const financeiroQ = valueOf("financeiroQ").trim();
-  const agendaStatus = allowedValue(valueOf("agendaStatus"), APPOINTMENT_STATUSES);
   const comandaStatus = allowedValue(valueOf("comandaStatus"), COMMAND_STATUSES);
   const comissoesDe = isAgendaDate(valueOf("comissoesDe")) ? valueOf("comissoesDe") : addAgendaDays(agendaDateKey(new Date()), -29);
   const comissoesAte = isAgendaDate(valueOf("comissoesAte")) ? valueOf("comissoesAte") : agendaDateKey(new Date());
@@ -395,24 +399,22 @@ export async function TenantERPView({
   const needsRelationship = activeModule === "gromma-ia" && aiStep === "campanhas";
   const needsCustomerList = activeModule === "clientes";
   const needsCustomerDirectory = ["agenda", "assinaturas"].includes(activeModule) || needsRelationship;
-  const needsCustomerCount = ["dashboard", "clientes", "relatorios"].includes(activeModule) || needsRelationship;
-  const needsAgendaList = activeModule === "agenda";
-  const needsAgendaCount = ["dashboard", "agenda", "relatorios", "gerencial"].includes(activeModule);
+  const needsCustomerCount = ["dashboard", "clientes"].includes(activeModule);
+  const needsAgendaCount = ["dashboard", "gerencial"].includes(activeModule);
   const needsCommandList = activeModule === "comandas";
   const needsOpenCommands = ["dashboard", "caixa", "gerencial", "alertas"].includes(activeModule);
   const needsProductList = activeModule === "estoque";
-  const needsProductCount = ["dashboard", "estoque", "alertas"].includes(activeModule);
+  const needsProductCount = ["dashboard", "estoque"].includes(activeModule);
   const needsStockHealth = ["estoque", "alertas"].includes(activeModule);
   const financeSubmodule = FINANCIAL_SUBMODULES.includes(activeModule as FinancialSubmodule);
   const needsFinanceList = ["financeiro","financeiro-contas-pagar","financeiro-contas-receber","financeiro-despesas","financeiro-contabilidade"].includes(activeModule);
-  const needsFinanceCount = ["dashboard", "financeiro"].includes(activeModule) || financeSubmodule;
-  const needsFinancialHealth = ["dashboard", "financeiro", "gerencial", "alertas"].includes(activeModule) || financeSubmodule;
-  const needsCashAggregates = ["dashboard", "caixa", "relatorios", "gerencial"].includes(activeModule);
+  const needsFinanceCount = activeModule === "dashboard";
+  const needsFinancialHealth = ["dashboard", "gerencial", "alertas"].includes(activeModule);
+  const needsCashAggregates = ["dashboard", "caixa", "gerencial"].includes(activeModule);
   const needsAgendaBoard = activeModule === "agenda";
   const needsProduction = ["dashboard", "comissoes", "gerencial"].includes(activeModule);
 
   const pageSize = 10;
-  const agendaPage = pageOf("agendaPage");
   const clientesPage = pageOf("clientesPage");
   const servicosPage = pageOf("servicosPage");
   const comandasPage = pageOf("comandasPage");
@@ -431,17 +433,18 @@ export async function TenantERPView({
   const avaliacoesPage = pageOf("avaliacoesPage");
   const treinamentosPage = pageOf("treinamentosPage");
 
-  const shop = await prisma.barberShop.findUnique({
+  const foundShop = await prisma.barberShop.findUnique({
     where: { tenantCode },
     include: {
       units: { orderBy: { createdAt: "asc" } },
-      users: { where: { active: true }, orderBy: [{ role: "asc" }, { name: "asc" }] },
+      users: { where: { active: true }, orderBy: [{ role: "asc" }, { name: "asc" }], omit: { passwordHash: true } },
       services: { where: { active: true }, orderBy: { name: "asc" } },
-      subscriptions: { where: { status: "ACTIVE" }, orderBy: { createdAt: "desc" }, take: 1 },
+      subscriptions: { where: { status: "ACTIVE" }, orderBy: { createdAt: "desc" }, take: activeModule === "fatura" ? 1 : 0 },
     },
   });
 
-  if (!shop || shop.status !== "APPROVED" || !shop.accessReleased) notFound();
+  if (!foundShop || foundShop.status !== "APPROVED" || !foundShop.accessReleased) notFound();
+  const shop = foundShop;
 
   const workspace = readWorkspace(shop.enabledFeatures);
   if (activeModule === "precificacao" && viewer.type === "TENANT" && viewer.role !== "OWNER") notFound();
@@ -455,6 +458,34 @@ export async function TenantERPView({
     : activeModule.startsWith("auditoria") ? "VIEW_AUDIT" : null;
   if (viewer.type === "TENANT" && controlledModulePermission &&
       !hasStaffPermission(viewer.role, workspace.rolePermissions, controlledModulePermission)) notFound();
+  const planKey = shop.activePlan ?? shop.requestedPlan;
+  const plan = PLAN_CONFIG[planKey];
+  const activeModuleTitle = MODULE_TITLES[moduleId ?? "dashboard"] ?? "Dashboard";
+  const isPro = planKey === "PRO";
+  const subscription = shop.subscriptions[0];
+  const features = planKey === "PRO" ? PLAN_FEATURES.PRO : PLAN_FEATURES.ESSENTIAL;
+  const viewerRole = viewer.type === "TENANT" ? viewer.role : "ADMIN";
+  const canOperate = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST", "BARBER"].includes(viewerRole);
+  const grommaAiSettings = readGrommaAiSettings(shop.enabledFeatures);
+  const canManage = viewer.type === "ADMIN" || ["OWNER", "MANAGER"].includes(viewerRole);
+  const canFinance = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "ACCOUNTANT"].includes(viewerRole);
+  const isOwner = viewerRole === "ADMIN" || viewerRole === "OWNER";
+  if(activeModule==="totem-personalizacao"&&!canManage)notFound();
+  if (!isOwner && ["grupos-acesso","funcionarios-destaque","fatura","clube-reajustes","clube-saques",
+    "financeiro-criar-receita","financeiro-criar-despesa","financeiro-categorias",
+    "financeiro-contas-bancarias","financeiro-formas-comanda","financeiro-formas-despesas",
+    "marketing-parceiros"].includes(activeModule)) notFound();
+  const canManageCampaigns = hasStaffPermission(viewerRole, workspace.rolePermissions, "MANAGE_CAMPAIGNS");
+  const auditCanView = viewer.type === "ADMIN" || hasStaffPermission(viewer.role, workspace.rolePermissions, "VIEW_AUDIT");
+  const supportEmail = process.env.SUPPORT_EMAIL || "raphaelfreitasdossantos651@gmail.com";
+  const supportSubject = encodeURIComponent(`Suporte GROMMA - ${shop.tradeName}`);
+  const supportBody = encodeURIComponent(
+    `Olá, equipe GROMMA. Preciso de suporte para ${shop.tradeName}.\n\nDescreva aqui o que aconteceu:\n`,
+  );
+  const supportHref = `mailto:${supportEmail}?subject=${supportSubject}&body=${supportBody}`;
+
+  const shellReady = performance.now();
+  async function WorkspaceContent() {
   const activeAgendaUnitIds = shop.units.filter(unit => unit.active).map(unit => unit.id);
   const agendaSelectedUnitIds = parseAgendaUnits(valueOf("agendaUnits"), activeAgendaUnitIds, agendaUnit);
   const comissoesUnidadeRaw = valueOf("comissoesUnidade");
@@ -493,21 +524,24 @@ export async function TenantERPView({
 
   // Direitos do clube exigem ciclo vigente e nenhuma cobrança vencida em aberto.
   const entitlementNow = new Date();
-  const dueChargeEntries = ["agenda", "clientes", "comandas", "assinaturas-resgate-pontos"].includes(activeModule) && workspace.clubCharges.length ? await prisma.financialEntry.findMany({
+  const dueChargeQuery = ["agenda", "clientes", "comandas", "assinaturas-resgate-pontos"].includes(activeModule) && workspace.clubCharges.length ? prisma.financialEntry.findMany({
     where: { barberShopId: shop.id, id: { in: workspace.clubCharges.map(charge => charge.entryId) },
       status: "PENDING", dueDate: { lte: entitlementNow } },
     select: { id: true },
-  }) : [];
-  const overdueEntryIds = new Set(dueChargeEntries.map(entry => entry.id));
-  const blockedMemberIds = new Set(workspace.clubCharges.filter(charge => overdueEntryIds.has(charge.entryId)).map(charge => charge.memberId));
-  const entitledMembers = workspace.clubMembers.map(member => effectiveClubMember(member, entitlementNow))
-    .filter(member => member.status === "ACTIVE" && !blockedMemberIds.has(member.id) &&
-      new Date(member.nextBillingAt).getTime() > entitlementNow.getTime());
-  const activePlanCustomerIds = [...new Set(entitledMembers.map(member => member.customerId))];
+  }) : Promise.resolve([]);
+  const entitledFor = (dueChargeEntries: {id:string}[]) => {
+    const overdueEntryIds = new Set(dueChargeEntries.map(entry => entry.id));
+    const blockedMemberIds = new Set(workspace.clubCharges.filter(charge => overdueEntryIds.has(charge.entryId)).map(charge => charge.memberId));
+    return workspace.clubMembers.map(member => effectiveClubMember(member, entitlementNow))
+      .filter(member => member.status === "ACTIVE" && !blockedMemberIds.has(member.id) &&
+        new Date(member.nextBillingAt).getTime() > entitlementNow.getTime());
+  };
+  const filterCharges = needsCustomerList && clientesPlano ? await dueChargeQuery : undefined;
+  const filterPlanCustomerIds = filterCharges ? [...new Set(entitledFor(filterCharges).map(member => member.customerId))] : [];
   const customerWhere: Prisma.CustomerWhereInput = {
     barberShopId: shop.id,
     active: true,
-    ...(clientesPlano === "com" ? { id: { in: activePlanCustomerIds } } : clientesPlano === "sem" ? { id: { notIn: activePlanCustomerIds } } : {}),
+    ...(clientesPlano === "com" ? { id: { in: filterPlanCustomerIds } } : clientesPlano === "sem" ? { id: { notIn: filterPlanCustomerIds } } : {}),
     ...(clientesQ
       ? {
           OR: [
@@ -517,10 +551,6 @@ export async function TenantERPView({
           ],
         }
       : {}),
-  };
-  const appointmentWhere: Prisma.AppointmentWhereInput = {
-    barberShopId: shop.id,
-    ...(agendaStatus ? { status: agendaStatus } : { status: { not: "CANCELED" } }),
   };
   const commandWhere: Prisma.ServiceCommandWhereInput = {
     barberShopId: shop.id,
@@ -566,12 +596,11 @@ export async function TenantERPView({
   };
 
   const [
+    dueChargeEntries,
     customers,
     customersTotal,
     customersAllTotal,
     appointmentCustomers,
-    appointments,
-    appointmentsTotal,
     appointmentsAllTotal,
     commands,
     commandsTotal,
@@ -592,6 +621,7 @@ export async function TenantERPView({
     stockHealthProducts,
     stockProductDirectory,
   ] = await Promise.all([
+    filterCharges ?? dueChargeQuery,
     needsCustomerList
       ? prisma.customer.findMany({
           where: customerWhere,
@@ -610,16 +640,6 @@ export async function TenantERPView({
           select: { id: true, name: true, phone: true, whatsapp: true, email: true, birthDate: true },
         })
       : Promise.resolve([]),
-    needsAgendaList
-      ? prisma.appointment.findMany({
-          where: appointmentWhere,
-          orderBy: { startsAt: "desc" },
-          skip: (agendaPage - 1) * pageSize,
-          take: pageSize,
-          include: { customer: { select: { id: true, barberShopId: true, unitId: true, name: true, email: true, phone: true, whatsapp: true, birthDate: true, notes: true, active: true, createdAt: true, updatedAt: true } }, barber: true, service: true, unit: true },
-        })
-      : Promise.resolve([]),
-    needsAgendaList ? prisma.appointment.count({ where: appointmentWhere }) : Promise.resolve(0),
     needsAgendaCount ? prisma.appointment.count({ where: { barberShopId: shop.id } }) : Promise.resolve(0),
     needsCommandList
       ? prisma.serviceCommand.findMany({
@@ -683,14 +703,14 @@ export async function TenantERPView({
           _max: { startsAt: true },
         })
       : Promise.resolve([]),
-    needsProduction
+    (activeModule === "dashboard" || activeModule === "gerencial")
       ? prisma.serviceCommand.findMany({
-          where: { barberShopId: shop.id, status: "CLOSED", ...(activeModule === "comissoes" && !invalidCommissionPeriod && (comissoesDe || comissoesAte) ? { closedAt: { ...(comissoesDe ? { gte: new Date(`${comissoesDe}T00:00:00-03:00`) } : {}), ...(comissoesAte ? { lte: new Date(`${comissoesAte}T23:59:59.999-03:00`) } : {}) } } : {}) },
+          where: { barberShopId: shop.id, status: "CLOSED" },
           orderBy: { closedAt: "desc" },
-          include: {
-            appointment: { include: { barber: true, service: true } },
-            customer: { select: { id: true, barberShopId: true, unitId: true, name: true, email: true, phone: true, whatsapp: true, birthDate: true, notes: true, active: true, createdAt: true, updatedAt: true } },
-            items: true,
+          select: {
+            total: true,
+            appointment: { select: { barber: { select: { id: true } }, service: { select: { id: true, name: true } } } },
+            customer: { select: { id: true, name: true } },
           },
           take: 1000,
         })
@@ -717,6 +737,9 @@ export async function TenantERPView({
       : Promise.resolve([]),
   ]);
 
+  const entitledMembers = entitledFor(dueChargeEntries);
+  const activePlanCustomerIds = [...new Set(entitledMembers.map(member => member.customerId))];
+
   const stockSalesItems = activeModule === "estoque" ? await prisma.commandItem.findMany({
     where: { kind: "PRODUCT", command: { barberShopId: shop.id, status: "CLOSED" } },
     select: { description: true, quantity: true },
@@ -733,7 +756,6 @@ export async function TenantERPView({
     .filter(product => product.quantity > 0)
     .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, "pt-BR"));
   const stockSalesLeast = [...stockSalesRanking].sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name, "pt-BR"));
-  const auditCanView = viewer.type === "ADMIN" || hasStaffPermission(viewer.role, workspace.rolePermissions, "VIEW_AUDIT");
   const auditPage = Math.min(pageOf("auditoriaPage"), 1000);
   const auditWhere: Prisma.AdminAuditLogWhereInput = { barberShopId: shop.id, action: { startsWith: "APPOINTMENT_" } };
   const auditFinanceFrom = isAgendaDate(valueOf("auditFinanceDe")) ? valueOf("auditFinanceDe") : "";
@@ -796,7 +818,7 @@ export async function TenantERPView({
     return { customerId, history, visits };
   }));
   const agendaCustomerIds = [...new Set(agendaBoardAppointments.flatMap((item) => item.customerId ? [item.customerId] : []))];
-  const [firstVisits, lastVisits, customerHistories] = agendaCustomerIds.length ? await Promise.all([
+  const [firstVisits, lastVisits, customerHistories, agendaRecentCommands] = agendaCustomerIds.length ? await Promise.all([
     prisma.appointment.groupBy({
       by: ["customerId"],
       where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "COMPLETED" },
@@ -820,7 +842,16 @@ export async function TenantERPView({
         },
       },
     }),
-  ]) : [[], [], []];
+    prisma.serviceCommand.findMany({
+    where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "CLOSED" },
+    include: {
+      items: { where: { kind: "PRODUCT" }, select: { description: true, quantity: true } },
+      appointment: { select: { barber: { select: { name: true } } } },
+    },
+    orderBy: { closedAt: "desc" },
+    take: Math.min(1000, agendaCustomerIds.length * 15),
+  }),
+  ]) : [[], [], [], []];
   const firstVisitByCustomer = new Map(firstVisits.map((item) => [item.customerId, item._min.startsAt]));
   const lastVisitByCustomer = new Map(lastVisits.map(item => [item.customerId, item._max.startsAt?.toISOString() || null]));
   const previousAppointments = customerHistories.flatMap(customer => customer.appointments);
@@ -842,15 +873,6 @@ export async function TenantERPView({
 
   // Use only purchases from this tenant, already closed and linked to this client.
   // Bound the history query to protect the agenda from unbounded scans.
-  const agendaRecentCommands = agendaCustomerIds.length ? await prisma.serviceCommand.findMany({
-    where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "CLOSED" },
-    include: {
-      items: { where: { kind: "PRODUCT" }, select: { description: true, quantity: true } },
-      appointment: { select: { barber: { select: { name: true } } } },
-    },
-    orderBy: { closedAt: "desc" },
-    take: Math.min(1000, agendaCustomerIds.length * 15),
-  }) : [];
   const recentProductsByCustomer = new Map<string, { description: string; quantity: number; date: string; professional?: string }[]>();
   for (const previous of agendaRecentCommands) {
     if (!previous.customerId || !previous.items.length) continue;
@@ -900,32 +922,9 @@ export async function TenantERPView({
   const unitsPageItems = unitPool.slice((unidadesPage - 1) * pageSize, unidadesPage * pageSize);
   const bankDirectory = ["unidades","financeiro-contas-bancarias"].includes(moduleId??"") ? await getBrazilBankDirectory() : [];
 
-  const planKey = shop.activePlan ?? shop.requestedPlan;
-  const plan = PLAN_CONFIG[planKey];
-  const activeModuleTitle = MODULE_TITLES[moduleId ?? "dashboard"] ?? "Dashboard";
-  const isPro = planKey === "PRO";
-  const subscription = shop.subscriptions[0];
-  const features = planKey === "PRO" ? PLAN_FEATURES.PRO : PLAN_FEATURES.ESSENTIAL;
-  const viewerRole = viewer.type === "TENANT" ? viewer.role : "ADMIN";
-  const canOperate = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST", "BARBER"].includes(viewerRole);
-  const grommaAiSettings = readGrommaAiSettings(shop.enabledFeatures);
-  const canManage = viewer.type === "ADMIN" || ["OWNER", "MANAGER"].includes(viewerRole);
-  const canFinance = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "ACCOUNTANT"].includes(viewerRole);
-  const isOwner = viewerRole === "ADMIN" || viewerRole === "OWNER";
-  if(activeModule==="totem-personalizacao"&&!canManage)notFound();
-  if (!isOwner && ["grupos-acesso","funcionarios-destaque","fatura","clube-reajustes","clube-saques",
-    "financeiro-criar-receita","financeiro-criar-despesa","financeiro-categorias",
-    "financeiro-contas-bancarias","financeiro-formas-comanda","financeiro-formas-despesas",
-    "marketing-parceiros"].includes(activeModule)) notFound();
-  const canManageCampaigns = hasStaffPermission(viewerRole, workspace.rolePermissions, "MANAGE_CAMPAIGNS");
-  const inventoryNotices = isOwner
-    ? await loadInventoryNotifications(shop.id, tenantCode, shop.units.map(unit => ({
-      id: unit.id, name: unit.name, active: unit.active,
-    })))
+  const inventoryNotices = activeModule === "notificacoes" && isOwner
+    ? await loadInventoryNotifications(shop.id, tenantCode, shop.units.map(({id,name,active}) => ({id,name,active})))
     : [];
-  const notificationCount = inventoryNotices.filter(notice => !notice.read).length;
-  const pendingPurchaseCount = inventoryNotices.filter(notice =>
-    notice.kind === "compra" && notice.purchaseStatus === "PENDENTE").length;
 
   const receivables = Number(receivableAggregate._sum.amount ?? 0);
   const payables = Number(payableAggregate._sum.amount ?? 0);
@@ -1040,15 +1039,6 @@ export async function TenantERPView({
   const overdueClubMembers = clubMemberRows.filter(
     (member) => member.status === "ACTIVE" && new Date(member.nextBillingAt).getTime() < now.getTime(),
   );
-  const segmentCounts: Record<string, number> = {
-    ALL: customersAllTotal,
-    INACTIVE_30: inactive30.length,
-    INACTIVE_60: inactive60.length,
-    INACTIVE_90: inactive90.length,
-    BIRTHDAY: birthdayCustomers.length,
-    CLUB: clubMemberRows.filter((item) => item.status === "ACTIVE").length,
-  };
-
   const productionByUser = new Map<string, number>();
   const serviceRanking = new Map<string, { name: string; count: number; revenue: number }>();
   const customerRanking = new Map<string, { name: string; visits: number; spend: number }>();
@@ -1256,13 +1246,6 @@ export async function TenantERPView({
     (treinamentosPage - 1) * pageSize, treinamentosPage * pageSize,
   );
 
-  const supportEmail = process.env.SUPPORT_EMAIL || "raphaelfreitasdossantos651@gmail.com";
-  const supportSubject = encodeURIComponent(`Suporte GROMMA - ${shop.tradeName}`);
-  const supportBody = encodeURIComponent(
-    `Olá, equipe GROMMA. Preciso de suporte para ${shop.tradeName}.\n\nDescreva aqui o que aconteceu:\n`,
-  );
-  const supportHref = `mailto:${supportEmail}?subject=${supportSubject}&body=${supportBody}`;
-
   const today = new Intl.DateTimeFormat("pt-BR", {
     weekday: "short",
     day: "2-digit",
@@ -1270,74 +1253,11 @@ export async function TenantERPView({
     timeZone: workspace.businessTimeZone,
   }).format(new Date());
 
-  return (
-    <main className="demo-shell tenant-erp">
-      <ErpSidebar
-        business={shop.tradeName}
-        tenantCode={shop.tenantCode ?? tenantCode}
-        city={shop.city}
-        state={shop.state}
-        units={shop.units.length}
-        users={shop.users.length}
-        planKey={planKey}
-        planName={plan.name}
-        planPrice={brl(plan.monthlyFee)}
-        email={viewer.email}
-        viewerType={viewer.type}
-        canManage={auditCanView}
-        canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")}
-        isOwner={isOwner}
-        notificationCount={notificationCount}
-        supportHref={supportHref}
-        logoutAction={viewer.type === "TENANT" ? logoutTenant : undefined}
-      />
-
-      <section className="demo-main erp-main">
-        <div className="erp-topbar">
-          <div className="erp-breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/">GROMMA</Link>
-            <span>/</span>
-            <span>{shop.tradeName}</span>
-            <span>/</span>
-            <strong>{activeModuleTitle}</strong>
-          </div>
-          <div className="erp-top-center">
-            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
-          </div>
-          <div className="erp-top-actions">
-            <BackButton fallback="/login" label="Voltar" />
-            <ErpLanguagePicker/>
-            <a href={supportHref} className="nav-quiet-link">Suporte</a>
-            <ThemeToggle />
-            {isOwner && <InventoryNotificationBell tenantCode={tenantCode} notices={inventoryNotices} />}
-            <Link className="erp-header-cash" href={`/erp/${encodeURIComponent(tenantCode)}/caixa`} aria-label="Abrir caixa">
-              <WalletCards size={17} aria-hidden="true" />
-              <span>Caixa</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="erp-enterprise-context gromma-context-strip">
-          <div className="gromma-context-business">
-            <strong>{shop.tradeName}</strong>
-            <small>{shop.city}/{shop.state} · {shop.units.length} {shop.units.length===1?"filial":"filiais"}</small>
-          </div>
-          <div className="gromma-context-environment"><span className="erp-context-dot"/><span>{process.env.VERCEL_ENV === "production" ? "Produção" : "Prévia"}</span></div>
-          <div className="gromma-context-plan">Plano {plan.name}</div>
-        </div>
-
-        <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
-          <div>
-            <div className="eyebrow">{activeModule==="dashboard"?"Painel principal":"Gestão do negócio"}</div>
-            <h1>{moduleId === "dashboard" ? shop.tradeName : activeModuleTitle}</h1>
-            {activeModule === "dashboard" && <p>Acompanhe a operação, os atendimentos e as pendências em um único lugar.</p>}
-          </div>
-          {activeModule==="dashboard" && <div className="demo-header-actions">
-            <span className="badge approved">Operação ativa</span>
-            <span className="badge">Plano {plan.name}</span>
-          </div>}
-        </header>
-
+  if (measureLoading) console.info("[erp-perf]", JSON.stringify({
+    module: activeModuleTitle, shellMs: Math.round(shellReady - requestStarted),
+    dataMs: Math.round(performance.now() - shellReady),
+  }));
+  return <>
         {activeModule === "financeiro-gromma-nf" && (
           <section className="demo-section gromma-financial-subpage" aria-label="Gromma NF">
             <div className="section-head">
@@ -1409,7 +1329,7 @@ export async function TenantERPView({
           </Link>
           {isOwner && <Link className="erp-command-card" href={`/erp/${encodeURIComponent(tenantCode)}/notificacoes?tipo=compras`}>
             <BellRing size={19} />
-            <div><span>Solicitações de compra</span><strong>{pendingPurchaseCount} pendente(s) · {notificationCount} notificação(ões) nova(s)</strong></div>
+            <div><span>Solicitações de compra</span><InventoryPurchaseSummary /></div>
           </Link>}
           {isPro ? (
             <Link className="erp-command-card pro" href={`/erp/${encodeURIComponent(tenantCode)}/totem`}>
@@ -3017,8 +2937,86 @@ export async function TenantERPView({
         </section>}
 
 
+  </>;
+  }
+
+  return (
+    <InventoryNotificationProvider key={tenantCode + ":" + (viewer.type === "TENANT" ? viewer.userId : "admin")} tenantCode={tenantCode} enabled={isOwner}>
+    <main className="demo-shell tenant-erp">
+      <ErpSidebar
+        business={shop.tradeName}
+        tenantCode={shop.tenantCode ?? tenantCode}
+        city={shop.city}
+        state={shop.state}
+        units={shop.units.length}
+        users={shop.users.length}
+        planKey={planKey}
+        planName={plan.name}
+        planPrice={brl(plan.monthlyFee)}
+        email={viewer.email}
+        viewerType={viewer.type}
+        canManage={auditCanView}
+        canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")}
+        isOwner={isOwner}
+        notificationCount={0}
+        supportHref={supportHref}
+        logoutAction={viewer.type === "TENANT" ? logoutTenant : undefined}
+      />
+
+      <section className="demo-main erp-main">
+        <div className="erp-topbar">
+          <div className="erp-breadcrumbs" aria-label="Breadcrumb">
+            <Link href="/">GROMMA</Link>
+            <span>/</span>
+            <span>{shop.tradeName}</span>
+            <span>/</span>
+            <strong>{activeModuleTitle}</strong>
+          </div>
+          <div className="erp-top-center">
+            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
+          </div>
+          <div className="erp-top-actions">
+            <BackButton fallback="/login" label="Voltar" />
+            <ErpLanguagePicker/>
+            <a href={supportHref} className="nav-quiet-link">Suporte</a>
+            <ThemeToggle />
+            {isOwner && <InventoryNotificationBell tenantCode={tenantCode} />}
+            <Link className="erp-header-cash" href={`/erp/${encodeURIComponent(tenantCode)}/caixa`} aria-label="Abrir caixa">
+              <WalletCards size={17} aria-hidden="true" />
+              <span>Caixa</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="erp-enterprise-context gromma-context-strip">
+          <div className="gromma-context-business">
+            <strong>{shop.tradeName}</strong>
+            <small>{shop.city}/{shop.state} · {shop.units.length} {shop.units.length===1?"filial":"filiais"}</small>
+          </div>
+          <div className="gromma-context-environment"><span className="erp-context-dot"/><span>{process.env.VERCEL_ENV === "production" ? "Produção" : "Prévia"}</span></div>
+          <div className="gromma-context-plan">Plano {plan.name}</div>
+        </div>
+
+        <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
+          <div>
+            <div className="eyebrow">{activeModule==="dashboard"?"Painel principal":"Gestão do negócio"}</div>
+            <h1>{moduleId === "dashboard" ? shop.tradeName : activeModuleTitle}</h1>
+            {activeModule === "dashboard" && <p>Acompanhe a operação, os atendimentos e as pendências em um único lugar.</p>}
+          </div>
+          {activeModule==="dashboard" && <div className="demo-header-actions">
+            <span className="badge approved">Operação ativa</span>
+            <span className="badge">Plano {plan.name}</span>
+          </div>}
+        </header>
+
+        <Suspense key={activeModule} fallback={<div className="card erp-workspace-card" role="status" aria-live="polite" style={{minHeight: 160, padding: 20}}>
+          <p className="small muted">Carregando {activeModuleTitle}…</p>
+          <div className="loading-shimmer" style={{height: 18, margin: "12px 0"}}/>
+          <div className="loading-shimmer" style={{height: 18, width: "70%"}}/>
+        </div>}><WorkspaceContent /></Suspense>
       </section>
     </main>
+    </InventoryNotificationProvider>
   );
 }
 
