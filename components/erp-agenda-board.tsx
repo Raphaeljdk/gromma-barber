@@ -330,6 +330,15 @@ export function ErpAgendaBoard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
 
+  // Atualize chegadas registradas em outro dispositivo sem interromper formulários e movimentações.
+  useEffect(() => {
+    if (draft || blockOpen || panelOpen || waitlistOpen || selectedDetail || draggedId) return;
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [router, draft, blockOpen, panelOpen, waitlistOpen, selectedDetail, draggedId]);
+
   // O modal tem rolagem própria. O popover nativo ocupa a camada superior,
   // escapando do recorte de overflow do diálogo (inclusive no celular).
   function positionOptionsMenu() {
