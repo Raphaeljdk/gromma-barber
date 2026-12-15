@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      // Embedded Signup uses a Meta-owned popup and verified postMessage events.
+      // Keep strict COOP everywhere unless the commercial approval gate is enabled.
+      ...(process.env.META_EMBEDDED_SIGNUP_APPROVED === "true" ? [{
+        source: "/erp/:tenant/gromma-ia",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
+      }] : []),
     ];
   },
 };
