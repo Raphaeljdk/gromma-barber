@@ -11,7 +11,7 @@ import { requireTenantAccess } from "@/lib/tenant-auth";
 import { readWorkspace, writeWorkspace } from "@/lib/erp-workspace";
 import { unitPolicy, noShowUntil } from "@/lib/unit-operations-policy";
 import { isProductCommissionCategory, isProductEntryFormat } from "@/lib/product-commission-rules";
-import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt, hasProfessionalPermission } from "@/lib/professional-profile";
 import { parseCountMilli, stockBalanceMilli } from "@/lib/stock-balance";
 import {calculateFinancialAmount, financialDueDates, type FinancialFrequency} from "@/lib/financial-entry-schedule";
@@ -605,7 +605,7 @@ export async function createAppointment(formData: FormData) {
         if(restrictedUntil&&restrictedUntil>new Date())
           throw new Error("Cliente com bloqueio temporário por não comparecimento");
       }
-      if (!withinAgendaHours(startsAt, endsAt, latest.settings.openHour, latest.settings.closeHour)) throw new Error("Outside business hours");
+      if (!withinUnitHours(latest,unitId,startsAt,endsAt)) throw new Error("Outside business hours");
       if (hasAgendaBlock(latest.agendaBlocks, barber?.id ?? "", startsAt, endsAt, unitId)) throw new Error("Blocked time");
       if(barber&&!professionalCanServeAt(latest.professionalProfiles[barber.id],
         startsAt,endsAt,chosenServiceIds))throw new Error("Professional not available or service not permitted");

@@ -1,3 +1,4 @@
+import { unitHours } from "@/lib/unit-hours";
 import { PerformancePanel, PricingPanel } from "@/components/business-intelligence-panels";
 import { resolveAiSetupStep } from "@/lib/gromma-ai/setup-steps";
 import { GrommaAiStepNavigation } from "@/components/gromma-ai-step-navigation";
@@ -1505,7 +1506,7 @@ export async function TenantERPView({
               unitId: item.unitId,
               unitName: item.unit.name,
             }))}
-            units={shop.units.filter((unit) => unit.active).map((unit) => ({ id: unit.id, name: unit.name }))}
+            units={shop.units.filter((unit) => unit.active).map((unit) => ({ id: unit.id, name: unit.name, hours:unitHours(workspace,unit.id) }))}
             selectedProfessionalId={agendaSelectedProfessionalIds.length === 1 ? agendaSelectedProfessionalIds[0] : ""}
             selectedProfessionalIds={agendaSelectedProfessionalIds}
             selectedUnitId={agendaSelectedUnitIds.length === 1 ? agendaSelectedUnitIds[0] : ""}
@@ -2588,7 +2589,7 @@ export async function TenantERPView({
                 <div><span>Endereço</span><strong>{unit.address??"—"}</strong></div>
               </div>
               {isOwner&&<UnitOperationsForm tenantCode={tenantCode} unit={unit}
-                policy={unitPolicy(workspace,unit.id)}
+                policy={unitPolicy(workspace,unit.id)} operatingHours={unitHours(workspace,unit.id)}
                 verifiedAccounts={workspace.financialBankAccounts}
                 customPaymentMethods={workspace.customPaymentMethods}/>}
             </article>)}

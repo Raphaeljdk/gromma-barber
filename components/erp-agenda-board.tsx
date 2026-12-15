@@ -430,12 +430,10 @@ export function ErpAgendaBoard({
   const slotMinutes = Number.isSafeInteger(settings.slotMinutes) && settings.slotMinutes >= 5 && settings.slotMinutes <= 120 && settings.slotMinutes % 5 === 0
     ? settings.slotMinutes
     : 30;
-  const openHour = Number.isFinite(settings.openHour)
-    ? Math.max(0, Math.min(22, settings.openHour))
-    : 8;
-  const closeHour = Number.isFinite(settings.closeHour)
-    ? Math.max(openHour + 1, Math.min(24, settings.closeHour))
-    : 20;
+  const selectedHours=units.filter(unit=>selectedUnitSet.has(unit.id)).map(unit=>unit.hours??{openMinute:settings.openHour*60,closeMinute:settings.closeHour*60});
+  const openHour=(selectedHours.length?Math.min(...selectedHours.map(h=>h.openMinute)):settings.openHour*60)/60;
+  const closeHour=(selectedHours.length?Math.max(...selectedHours.map(h=>h.closeMinute)):settings.closeHour*60)/60;
+  const hoursFor=(id:string)=>units.find(u=>u.id===id)?.hours??{openMinute:Math.round(openHour*60),closeMinute:Math.round(closeHour*60)};
   const unitAppointments = appointments.filter(
     (item) =>
       selectedUnitSet.has(item.unitId) && (allProfessionalsSelected || selectedProfessionalSet.has(item.barberId ?? "unassigned")),
@@ -510,7 +508,7 @@ export function ErpAgendaBoard({
 
   // Keep all booked times visible, even if business hours changed after a booking.
   const openMinutes = Math.min(
-    openHour * 60,
+    Math.round(openHour * 60),
     ...dayAppointments.map(
       (item) => Math.floor(agendaMinutes(item.startsAt) / 60) * 60,
     ),
@@ -518,7 +516,7 @@ export function ErpAgendaBoard({
   const closeMinutes = Math.min(
     1440,
     Math.max(
-      closeHour * 60,
+      Math.round(closeHour * 60),
       ...dayAppointments.map((item) =>
         item.endsAt && agendaDateKey(item.endsAt) !== selectedDate
           ? 1440
@@ -538,8 +536,8 @@ export function ErpAgendaBoard({
       Array.from(
         { length: Math.ceil(((closeHour - openHour) * 60) / slotMinutes) },
         (_, index) => {
-          const minutes = openHour * 60 + index * slotMinutes;
-          if (minutes + slotMinutes > closeHour * 60) return null;
+          const minutes = Math.round(openHour * 60) + index * slotMinutes;
+          if (minutes + slotMinutes > Math.round(closeHour * 60)) return null;
           const start = new Date(
             `${selectedDate}T${timeLabel(minutes)}:00-03:00`,
           ).getTime();
@@ -580,7 +578,7 @@ export function ErpAgendaBoard({
       item => item.barberId === person.id && !["CANCELED", "NO_SHOW"].includes(item.status),
     );
     const booked = Array.from({ length: slotsPerProfessional }, (_, index) => {
-      const minute = openHour * 60 + index * slotMinutes;
+      const minute = Math.round(openHour * 60) + index * slotMinutes;
       const slotStart = new Date(`${selectedDate}T${timeLabel(minute)}:00-03:00`).getTime();
       const slotEnd = slotStart + slotMinutes * 60_000;
       return relevant.some(item => new Date(item.startsAt).getTime() < slotEnd &&
@@ -671,7 +669,7 @@ export function ErpAgendaBoard({
       ? moveMonth(1)
       : addAgendaDays(selectedDate, view === "week" ? 7 : 1);
   const newAppointment = (
-    startsAt = `${selectedDate}T${timeLabel(openHour * 60)}`,
+    startsAt = `${selectedDate}T${timeLabel(Math.round(openHour * 60))}`,
     barberId = effectiveSelectedProfessionalId,
     unitId = effectiveSelectedUnitId,
   ) => {
@@ -702,7 +700,8 @@ export function ErpAgendaBoard({
     const start = new Date(`${fitSlot.startsAt}:00-03:00`);
     return Boolean(fitSlot.barberId) && possibleServices.some(service => {
       const end = new Date(start.getTime() + service.durationMinutes * 60000);
-      return withinAgendaHours(start, end, openHour, closeHour) &&
+      const h=hoursFor(fitSlot.unitId);
+      return withinAgendaHours(start, end, h.openMinute/60, h.closeMinute/60) &&
         !hasAgendaBlock(blocks, fitSlot.barberId, start, end, fitSlot.unitId) &&
         !appointments.some(a => a.barberId === fitSlot.barberId && !["CANCELED", "NO_SHOW"].includes(a.status) && new Date(a.startsAt) < end && (a.endsAt ? new Date(a.endsAt) : new Date(new Date(a.startsAt).getTime() + slotMinutes * 60000)) > start);
     });
@@ -1077,8 +1076,8 @@ export function ErpAgendaBoard({
                         !person.canSchedule ||
                         blocked ||
                         occupied ||
-                        minutes < openHour * 60 ||
-                        minutes >= closeHour * 60;
+                        minutes < hoursFor(person.unitId || effectiveSelectedUnitId).openMinute ||
+                        minutes + slotMinutes > hoursFor(person.unitId || effectiveSelectedUnitId).closeMinute;
                       return (
                         <button
                           key={index}
@@ -1200,7 +1199,7 @@ export function ErpAgendaBoard({
                           type="button"
                           className="agenda-icon-button"
                           onClick={() =>
-                            newAppointment(`${day}T${timeLabel(openHour * 60)}`)
+                            newAppointment(`${day}T${timeLabel(Math.round(openHour * 60))}`)
                           }
                           aria-label={`Agendar em ${dateLabel(day, { dateStyle: "short" })}`}
                         >
@@ -1292,7 +1291,7 @@ export function ErpAgendaBoard({
                             className="agenda-icon-button"
                             onClick={() =>
                               newAppointment(
-                                `${day}T${timeLabel(openHour * 60)}`,
+                                `${day}T${timeLabel(Math.round(openHour * 60))}`,
                               )
                             }
                             aria-label={`Agendar em ${dateLabel(day, { dateStyle: "short" })}`}

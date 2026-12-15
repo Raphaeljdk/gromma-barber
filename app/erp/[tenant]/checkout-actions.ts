@@ -7,7 +7,7 @@ import { readWorkspace, writeWorkspace, workspaceId, type ErpWorkspace } from "@
 import { cents, paymentAmounts, PAYMENT_METHODS, PAYMENT_LABELS, validatePayments, sessionTotals, calculateCheckoutPricing, parseAppliedItemDiscounts, servicesFromCommandLines, canReopenCommand, type CheckoutDiscountInput } from "@/lib/checkout";
 import { unitPolicy } from "@/lib/unit-operations-policy";
 import { estimatePaymentFees } from "@/lib/management-finance-model";
-import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 import { hasProfessionalPermission } from "@/lib/professional-profile";
 import {awardPaidServices,rewardReferral,undoCheckoutRewards} from "@/lib/loyalty";
 import {couponPayments} from "@/lib/coupon-analytics";
@@ -81,7 +81,7 @@ async function synchronizeCommandDuration(
 ) {
   const appointment = await tx.appointment.findFirst({
     where: { id: appointmentId, barberShopId: shopId },
-    select: { id: true, startsAt: true, endsAt: true, barberId: true, serviceId: true, status: true },
+    select: { id: true, unitId:true, startsAt: true, endsAt: true, barberId: true, serviceId: true, status: true },
   });
   if (!appointment || ["CANCELED", "NO_SHOW", "COMPLETED"].includes(appointment.status))
     throw new OperationError("Este agendamento não pode mais ter a duração alterada.");
@@ -103,9 +103,9 @@ async function synchronizeCommandDuration(
   if (!Number.isSafeInteger(minutes) || minutes > 24 * 60) throw new OperationError("A duração do atendimento é muito longa.");
   const endsAt = new Date(appointment.startsAt.getTime() + minutes * 60_000);
   if (endsAt.getTime() > (appointment.endsAt?.getTime() ?? appointment.startsAt.getTime())) {
-    if (!withinAgendaHours(appointment.startsAt, endsAt, workspace.settings.openHour, workspace.settings.closeHour))
+    if (!withinUnitHours(workspace,appointment.unitId,appointment.startsAt,endsAt))
       throw new OperationError("O serviço ultrapassa o horário da barbearia. Reagende o atendimento.");
-    if (appointment.barberId && hasAgendaBlock(workspace.agendaBlocks, appointment.barberId, appointment.startsAt, endsAt))
+    if (appointment.barberId && hasAgendaBlock(workspace.agendaBlocks, appointment.barberId, appointment.startsAt, endsAt,appointment.unitId))
       throw new OperationError("Há um horário bloqueado para o profissional. Reagende antes de incluir o serviço.");
     if (appointment.barberId) {
       const conflict = await tx.appointment.findFirst({

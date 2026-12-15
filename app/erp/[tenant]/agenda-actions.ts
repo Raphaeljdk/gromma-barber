@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { agendaReturnHref } from "@/lib/agenda";
 import { readWorkspace, writeWorkspace, workspaceId } from "@/lib/erp-workspace";
-import { parseAgendaInput, hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { parseAgendaInput, hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 
 const text = (f: FormData, key: string) => String(f.get(key) || "").trim().slice(0, 120);
 async function access(f: FormData) {
@@ -37,7 +37,7 @@ export async function rescheduleAppointment(f: FormData) {
         const end = new Date(start.getTime() + duration);
         const fresh = await tx.barberShop.findUniqueOrThrow({ where: { id: shop.id } });
         const ws = readWorkspace(fresh.enabledFeatures);
-        if (!withinAgendaHours(start, end, ws.settings.openHour, ws.settings.closeHour) || hasAgendaBlock(ws.agendaBlocks, barberId, start, end, item.unitId)) throw new Error("blocked");
+        if (!withinUnitHours(ws,item.unitId,start,end) || hasAgendaBlock(ws.agendaBlocks, barberId, start, end, item.unitId)) throw new Error("blocked");
         const conflict = await tx.appointment.findFirst({ where: { id: { not: item.id }, barberShopId: shop.id, barberId, status: { in: ["SCHEDULED", "CONFIRMED", "CHECKED_IN", "IN_SERVICE"] }, startsAt: { lt: end }, OR: [{ endsAt: { gt: start } }, { endsAt: null }] } });
         if (conflict) throw new Error("conflict");
         await tx.appointment.update({ where: { id: item.id }, data: { startsAt: start, endsAt: end, barberId } });

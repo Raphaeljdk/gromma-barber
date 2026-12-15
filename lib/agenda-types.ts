@@ -42,7 +42,7 @@ export type AgendaProfessional = {
   name: string;
   unitId: string | null;
 };
-export type AgendaUnit = { id: string; name: string };
+export type AgendaUnit = { id: string; name: string; hours?: import("./unit-hours").UnitHours };
 export type AgendaService = {
   id: string;
   name: string;

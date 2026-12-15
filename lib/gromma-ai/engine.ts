@@ -1,8 +1,9 @@
+import { unitHours } from "@/lib/unit-hours";
 import { readUsageConfig, tokenReservation } from "./usage-config";
 import { reserveUsage, settleUsage } from "./usage";
 import { readWorkspace } from "@/lib/erp-workspace";
 import { effectiveServiceMinutes } from "@/lib/service-scheduling";
-import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt } from "@/lib/professional-profile";
 import { prisma } from "@/lib/prisma";
 import { readGrommaAiSettings } from "@/lib/gromma-ai/barbershop-settings";
@@ -43,7 +44,7 @@ export async function getAvailableSlots(shopId: string, unitId: string, serviceI
   if(meta?.hidden || duration<=0) return {available:false,reason:"Serviço indisponível para reserva online."};
   const end=new Date(date.getTime()+duration*60000);
   const conflicts=await prisma.appointment.findMany({where:{barberShopId:shopId,barberId:{in:professionals.map(p=>p.id)},status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN","IN_SERVICE"]},startsAt:{lt:end},OR:[{endsAt:{gt:date}},{endsAt:null}]},select:{barberId:true}});
-  const free=professionals.filter(p=>withinAgendaHours(date,end,w.settings.openHour,w.settings.closeHour)&&!hasAgendaBlock(w.agendaBlocks,p.id,date,end,unit.id)&&professionalCanServeAt(w.professionalProfiles[p.id],date,end,[service.id])&&!conflicts.some(c=>c.barberId===p.id));
+  const free=professionals.filter(p=>withinUnitHours(w,unit.id,date,end)&&!hasAgendaBlock(w.agendaBlocks,p.id,date,end,unit.id)&&professionalCanServeAt(w.professionalProfiles[p.id],date,end,[service.id])&&!conflicts.some(c=>c.barberId===p.id));
   return {available:free.length>0,reason:free.length?"Horário disponível neste momento.":"Horário indisponível na escala ou agenda.", startsAt:date.toISOString(),endsAt:end.toISOString(), professionals:free,serviceName:service.name,durationMinutes:duration};
 
 }
@@ -57,7 +58,8 @@ export async function listAvailableSlots(shopId:string,unitId:string,serviceId:s
   if(!Number.isFinite(base.getTime())||base.toISOString().slice(0,10)!==day)return [];
   const slots:{start:string;professionals:string[]}[]=[];
   // Limit output and DB workload; evaluate real availability per slot.
-  for(let minute=w.settings.openHour*60;minute<w.settings.closeHour*60 && slots.length<12;minute+=Math.max(15,w.settings.slotMinutes)){
+  const h=unitHours(w,unitId);
+  for(let minute=h.openMinute;minute<h.closeMinute && slots.length<12;minute+=Math.max(15,w.settings.slotMinutes)){
     const date=new Date(base.getTime()+minute*60000);
     if(!validateStart(date.toISOString()))continue;
     const result=await getAvailableSlots(shopId,unitId,serviceId,date.toISOString(),barberId);
@@ -78,7 +80,7 @@ export async function runGrommaAi(shopId: string, history: Array<{role: string; 
   const model = process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
   const workspace=readWorkspace(shop.enabledFeatures);
   const catalog = JSON.stringify({
-    shop: shop.tradeName, units: shop.units, address:shop.address, city:shop.city, phone:shop.phone, openHour:workspace.settings.openHour, closeHour:workspace.settings.closeHour,
+    shop: shop.tradeName, units: shop.units.map(unit=>({...unit, hours:unitHours(workspace,unit.id)})), address:shop.address, city:shop.city, phone:shop.phone,
     plans:workspace.clubPlans.filter(p=>p.active&&!p.hidden).map(p=>({id:p.id,name:p.name,monthlyAmount:p.monthlyAmount,benefits:p.benefits,visitsPerMonth:p.visitsPerMonth})),
     services: shop.services.filter(s=>!workspace.serviceCatalogSettings[s.id]?.hidden).map(s => ({ id: s.id, name: s.name, price: Number(s.price), durationMinutes: s.durationMinutes })),
     professionals: shop.users,

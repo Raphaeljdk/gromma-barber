@@ -70,3 +70,12 @@ test("página de comissões transmite explicitamente o filtro de filial ao cálc
  const page=fs.readFileSync(path.resolve(__dirname,"../app/erp/[tenant]/page.tsx"),"utf8");
  assert.ok(page.includes("{ workspace, unitId: comissoesUnidade || undefined }"));
 });
+
+test("bonificação por faturamento considera parcelas recebidas e exclui estornos e outras filiais",async()=>{
+ const enabled={exports:{}};
+ new Function("require","module","exports",js)(name=>name==="@prisma/client"?{Prisma}:name==="./professional-profile"?{subscriptionSalesEnabled:()=>true}:{resolveProductCommissionRate:()=>0},enabled,enabled.exports);
+ const w={...workspace,professionalExtraRates:{p1:{subscriptionPercent:10}},clubSales:[{id:"sale",memberId:"m",sellerId:"p1",planName:"Clube"}],clubCharges:["e1","e2","e3"].map(entryId=>({entryId,memberId:"m"})),clubRefunds:[{entryId:"e3",status:"COMPLETED"}]};
+ const fake={serviceCommand:{findMany:async()=>[]},financialEntry:{findMany:async({where})=>{assert.equal(where.unitId,"u1");assert.equal(where.status,"PAID");assert.deepEqual(where.id.in,["e1","e2","e3"]);return [{id:"e1",amount:100},{id:"e2",amount:200},{id:"e3",amount:80}];}}};
+ const result=await enabled.exports.calculateCommission(fake,"shop1","p1",new Date("2026-10-01"),new Date("2026-11-01"),0,0,{},[],{workspace:w,unitId:"u1"});
+ assert.equal(Number(result.categories.SUBSCRIPTION),30);assert.equal(result.lines.length,2);
+});

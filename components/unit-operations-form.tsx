@@ -1,3 +1,4 @@
+import { hourLabel, type UnitHours } from "@/lib/unit-hours";
 import { saveCompleteUnit } from "@/app/erp/[tenant]/unit-complete-actions";
 import { PAYMENT_METHODS,PAYMENT_LABELS } from "@/lib/unit-operations-policy";
 import type { UnitOperationsPolicy,FinancialBankAccountConfig,FinancialCustomPaymentMethod } from "@/lib/erp-workspace";
@@ -5,8 +6,8 @@ import { UnitBankFields } from "@/components/unit-bank-fields";
 import { Pencil } from "lucide-react";
 
 type Unit={id:string;code:string;name:string;city:string;state:string;address:string|null;active:boolean};
-export function UnitOperationsForm({tenantCode,unit,policy,verifiedAccounts,customPaymentMethods}:{
-  tenantCode:string;unit:Unit;policy:UnitOperationsPolicy;
+export function UnitOperationsForm({tenantCode,unit,policy,operatingHours,verifiedAccounts,customPaymentMethods}:{
+  tenantCode:string;unit:Unit;policy:UnitOperationsPolicy;operatingHours:UnitHours;
   verifiedAccounts:FinancialBankAccountConfig[];
   customPaymentMethods:FinancialCustomPaymentMethod[];
 }){
@@ -45,6 +46,12 @@ export function UnitOperationsForm({tenantCode,unit,policy,verifiedAccounts,cust
       </div>
       <p className="small muted">O CNPJ fica bloqueado após o primeiro cadastro. Alterações fiscais exigem validação administrativa.</p>
 
+      <h3>Horário de funcionamento</h3>
+      <div className="gromma-unit-details-grid">
+        <label>Abertura (HH:MM)<input className="input" name="opensAt" required pattern="[0-2][0-9]:[0-5][0-9]" defaultValue={hourLabel(operatingHours.openMinute)}/></label>
+        <label>Fechamento (HH:MM)<input className="input" name="closesAt" required pattern="[0-2][0-9]:[0-5][0-9]" defaultValue={hourLabel(operatingHours.closeMinute)}/></label>
+      </div>
+      <p className="small muted">Horário local da filial, utilizado na agenda, no totem e na Gromma I.A. Para meia-noite, informe 24:00.</p>
       <h3>Conta de recebimento</h3>
       <UnitBankFields policy={policy} unitId={unit.id} verifiedAccounts={verifiedAccounts}/>
       <div className="gromma-unit-pix-grid">

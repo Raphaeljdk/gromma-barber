@@ -322,7 +322,7 @@ export default async function ProfessionalRegistration({params,searchParams}:Pro
       </p>
     </section>
     <section id="assinaturas-profissional" className="card">
-      <h3 className="professional-section-title"><strong>8. Bonificação pela venda de assinaturas</strong> <span className="muted"> · percentuais e metas comerciais</span></h3>
+      <h3 className="professional-section-title"><strong>8. Bonificação pelo faturamento de assinaturas</strong> <span className="muted"> · percentuais e metas comerciais</span></h3>
       <ProfessionalSubscriptionCommissionEditor tenantCode={code} userId={user.id}
         enabled={subscriptionSalesEnabled(profile,
           workspace.professionalExtraRates[user.id]?.subscriptionPercent??0,

@@ -87,7 +87,7 @@ export async function calculateCommission(prisma: PrismaClient | Prisma.Transact
   }
   const extraRate = options?.workspace.professionalExtraRates[userId]?.subscriptionPercent ?? 0;
   const configuredTiers = options?.workspace.subscriptionCommissionTiers[userId] ?? [];
-  // Esta é uma remuneração OPCIONAL por vender um plano novo. Nunca
+  // Esta é uma remuneração OPCIONAL pelo faturamento recebido dos planos atribuídos ao profissional. Nunca
   // se confunde com o pote de atendimentos de assinantes.
   const saleBonusEnabled = subscriptionSalesEnabled(
     options?.workspace?.professionalProfiles[userId], extraRate, configuredTiers,
@@ -96,16 +96,14 @@ export async function calculateCommission(prisma: PrismaClient | Prisma.Transact
     if (!Number.isFinite(extraRate) || extraRate > 100) throw new Error("Invalid subscription rate");
     const workspace = options.workspace;
     const sales = workspace.clubSales.filter(s => s.sellerId === userId);
-    const firstCharges = new Map<string, typeof workspace.clubCharges[number]>();
-    for (const charge of [...workspace.clubCharges].sort((a,b) => a.periodStart.localeCompare(b.periodStart))) {
-      if (!firstCharges.has(charge.memberId)) firstCharges.set(charge.memberId, charge);
-    }
-    const linked = sales.map(sale => ({ sale, charge: firstCharges.get(sale.memberId) }))
-      .filter((entry): entry is { sale: typeof sales[number]; charge: typeof workspace.clubCharges[number] } => Boolean(entry.charge));
+    const linked = workspace.clubCharges.flatMap(charge => {
+      const sale = sales.find(s=>s.memberId===charge.memberId);
+      return sale ? [{sale,charge}] : [];
+    });
     if (linked.length) {
       const paidEntries = await prisma.financialEntry.findMany({
         where: { barberShopId: shopId, id: { in: linked.map(x => x.charge.entryId) },
-          type: "RECEIVABLE", status: "PAID", paidAt: { gte: start, lt: endExclusive } },
+          type: "RECEIVABLE", status: "PAID", paidAt: { gte: start, lt: endExclusive }, ...(options.unitId ? {unitId:options.unitId} : {}) },
         select: { id: true, amount: true },
       });
       const qualifyingSales = paidEntries.filter(entry => !workspace.clubRefunds.some(refund => refund.entryId === entry.id && refund.status === "COMPLETED"));
@@ -119,7 +117,7 @@ export async function calculateCommission(prisma: PrismaClient | Prisma.Transact
         const commission = base.mul(effectiveRate).div(100).toDecimalPlaces(2);
         categoryTotals.SUBSCRIPTION = categoryTotals.SUBSCRIPTION.plus(commission);
         gross = gross.plus(commission);
-        lines.push({ commandId: entry.id, itemId: match.sale.id, category: "SUBSCRIPTION",
+        lines.push({ commandId: entry.id, itemId: entry.id, category: "SUBSCRIPTION",
           description: match.sale.planName, quantity: 1, base: base.toString(),
           percent: effectiveRate, commission: commission.toString() });
       }

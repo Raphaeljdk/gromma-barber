@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { readWorkspace, writeWorkspace } from "@/lib/erp-workspace";
 import { canCancelOnline, unitPolicy } from "@/lib/unit-operations-policy";
-import { hasAgendaBlock, withinAgendaHours } from "@/lib/agenda-availability";
+import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
 import { professionalCanServeAt } from "@/lib/professional-profile";
 import { randomBytes } from "node:crypto";
 import { inviteHash } from "@/lib/club-invite";
@@ -38,7 +38,7 @@ export async function changeCustomerAppointment(shopId:string,customerId:string,
         tx.barberShopUnit.findFirst({where:{id:a.unitId,barberShopId:shopId,active:true}}),
         tx.service.findFirst({where:{id:a.serviceId,barberShopId:shopId,active:true}}),
       ]);
-      if(!pro||!unit||!service||!withinAgendaHours(start,end,w.settings.openHour,w.settings.closeHour)||hasAgendaBlock(w.agendaBlocks,a.barberId,start,end,a.unitId)||!professionalCanServeAt(w.professionalProfiles[a.barberId],start,end,[a.serviceId]))throw Error("Novo horário fora da escala ou bloqueado.");
+      if(!pro||!unit||!service||!withinUnitHours(w,a.unitId,start,end)||hasAgendaBlock(w.agendaBlocks,a.barberId,start,end,a.unitId)||!professionalCanServeAt(w.professionalProfiles[a.barberId],start,end,[a.serviceId]))throw Error("Novo horário fora da escala ou bloqueado.");
       const conflict=await tx.appointment.findFirst({where:{id:{not:a.id},barberShopId:shopId,barberId:a.barberId,status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN","IN_SERVICE"]},startsAt:{lt:end},OR:[{endsAt:{gt:start}},{endsAt:null}]}});
       if(conflict)throw Error("Novo horário ocupado.");
       data={startsAt:start,endsAt:end,status:w.settings.autoConfirm?"CONFIRMED":"SCHEDULED"};
