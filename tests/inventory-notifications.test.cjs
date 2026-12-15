@@ -12,7 +12,15 @@ test("sininho discreto do proprietário mostra badge somente com alertas não li
   assert.match(bell, /unread > 0 && <span className="erp-notify-count"/);
   assert.match(bell, /aria-expanded=\{open\}/);
   assert.match(bell, /useEffect\(/);
-  assert.match(bell, /router\.refresh\(\)/);
+  const provider = read("components/inventory-notification-provider.tsx");
+  const route = read("app/erp/[tenant]/api/inventory-notifications/route.ts");
+  assert.doesNotMatch(bell + provider, /router\.refresh\(\)/);
+  assert.match(provider, /api\/inventory-notifications/);
+  assert.match(route, /viewer.role !== "OWNER"/);
+  assert.match(route, /viewer.barberShopId !== shop.id/);
+  assert.match(route, /private, no-store/);
+  assert.match(page, /<Suspense key=\{activeModule\} fallback=/);
+  assert.match(page, /activeModule === "notificacoes" && isOwner/);
   assert.match(bell, /Ver todas as notificações/);
   assert.match(page, /isOwner && <InventoryNotificationBell/);
 });

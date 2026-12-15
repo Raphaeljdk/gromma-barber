@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { Bell, CheckCheck, ClipboardCheck, PackageMinus, ShoppingCart, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { InventoryNotice } from "@/lib/inventory-notifications";
+import { useInventoryNotificationSummary } from "./inventory-notification-provider";
 
-type Props = { tenantCode: string; notices: InventoryNotice[] };
+type Props = { tenantCode: string };
 const icons = { compra: ShoppingCart, estoque: PackageMinus, divergencia: ClipboardCheck, contabilidade: ClipboardCheck };
 const labels = { compra: "Compras", estoque: "Estoque baixo", divergencia: "Divergências", contabilidade: "Contabilidade" };
 
-export function InventoryNotificationBell({ tenantCode, notices }: Props) {
+export function InventoryNotificationBell({ tenantCode }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-  const unread = notices.filter(notice => !notice.read).length;
-  const visible = [...notices.filter(n => !n.read), ...notices.filter(n => n.read)].slice(0, 4);
+  const { summary, error, refresh } = useInventoryNotificationSummary();
+  const unread = summary?.unread ?? 0;
+  const visible = summary?.recent ?? [];
   const base = "/erp/" + encodeURIComponent(tenantCode);
 
   useEffect(() => {
@@ -34,28 +33,21 @@ export function InventoryNotificationBell({ tenantCode, notices }: Props) {
     };
   }, [open]);
 
-  // Atualiza contadores durante uso prolongado sem exigir nova navegação.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 60000);
-    return () => window.clearInterval(timer);
-  }, [router]);
-
   return <div className="erp-notify" ref={root}>
     <button type="button" className={"erp-notify-button" + (open ? " is-open" : "")}
       aria-label={unread > 0 ? `Notificações, ${unread} não lidas` : "Notificações"}
       aria-expanded={open} aria-controls="erp-notify-panel"
-      onClick={() => setOpen(value => !value)}>
+      onClick={() => { if (!open && (!summary || error)) refresh(); setOpen(value => !value); }}>
       <Bell size={19} strokeWidth={1.85} aria-hidden="true"/>
       {unread > 0 && <span className="erp-notify-count" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
     </button>
     {open && <div id="erp-notify-panel" className="erp-notify-panel" role="region" aria-label="Notificações recentes">
       <div className="erp-notify-header">
-        <div><strong>Notificações</strong><small>{unread > 0 ? `${unread} não lida(s)` : "Tudo em dia"}</small></div>
+        <div><strong>Notificações</strong><small>{!summary ? error ? "Consulta indisponível" : "Carregando…" : unread > 0 ? `${unread} não lida(s)` : "Tudo em dia"}</small></div>
         <button type="button" className="erp-notify-close" aria-label="Fechar notificações" onClick={() => setOpen(false)}><X size={17}/></button>
       </div>
       <div className="erp-notify-list">
+        {!summary && <div className="erp-notify-empty" role="status">{error ? "Não foi possível carregar. Feche e abra para tentar novamente." : "Consultando notificações…"}</div>}
         {visible.map(item => {
           const Icon = icons[item.kind];
           return <Link href={item.href} onClick={() => setOpen(false)} className={"erp-notify-item" + (!item.read ? " is-unread" : "")} key={item.id}>
@@ -65,7 +57,7 @@ export function InventoryNotificationBell({ tenantCode, notices }: Props) {
             {!item.read && <span className="erp-notify-unread-dot" aria-label="Não lida"/>}
           </Link>;
         })}
-        {!visible.length && <div className="erp-notify-empty"><CheckCheck size={24}/><span>Nenhuma notificação por enquanto.</span></div>}
+        {summary && !visible.length && <div className="erp-notify-empty"><CheckCheck size={24}/><span>Nenhuma notificação por enquanto.</span></div>}
       </div>
       <Link href={base + "/notificacoes"} onClick={() => setOpen(false)} className="erp-notify-footer">
         Ver todas as notificações <span aria-hidden="true">→</span>
