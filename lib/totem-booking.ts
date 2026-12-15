@@ -45,11 +45,14 @@ async function phoneMatches(tx:Prisma.TransactionClient,c:Ctx,phone:string){
 }
 async function customer(tx:Prisma.TransactionClient,c:Ctx,i:Identity){
  const name=clean(i.name,120),phone=phoneDigits(clean(i.phone,40)),cpf=digits(clean(i.cpf,20));
- if(name.length<3||!/^\d{10,11}$/.test(phone)||(cpf&&!validCpf(cpf))||!["new","existing","booking"].includes(i.mode))throw Error("Confira nome, telefone e CPF.");
- const matches=await phoneMatches(tx,c,phone),same=matches.filter(x=>x.active&&normalizedName(x.name)===normalizedName(name)&&(!x.cpf||digits(x.cpf)===cpf));
- if(matches.length){if(i.mode==="new"||same.length!==1)throw Error("Não foi possível validar o cadastro. Procure a recepção ou use Já sou cliente.");return same[0].id;}
- if(i.mode==="existing")throw Error("Cadastro não validado. Procure a recepção ou use Primeiro acesso.");
+ if(name.length<3||(phone&&!/^\d{10,11}$/.test(phone))||(cpf&&!validCpf(cpf))||(!phone&&!cpf)||!["new","existing","booking"].includes(i.mode))throw Error("Informe nome e telefone com DDD ou CPF válido.");
+ const formatted=cpf?cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9):"";
+ const matches=phone?await phoneMatches(tx,c,phone):await tx.customer.findMany({where:{barberShopId:c.shop.id,OR:[{cpf},{cpf:formatted}]},select:{id:true,active:true,name:true,cpf:true},take:3});
+ const same=matches.filter(x=>x.active&&normalizedName(x.name)===normalizedName(name)&&(!cpf||!x.cpf||digits(x.cpf)===cpf));
+ if(matches.length){if(i.mode==="new"||same.length!==1)throw Error("Não foi possível validar o cadastro. Confira nome, telefone e CPF ou procure a recepção.");return same[0].id;}
+ if(i.mode==="existing")throw Error("Cadastro não validado. Confira os dados ou procure a recepção.");
  if(cpf&&await tx.customer.findFirst({where:{barberShopId:c.shop.id,OR:[{cpf},{cpf:cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9)}]},select:{id:true}}))throw Error("Cadastro não validado. Procure a recepção.");
+ if(!phone)throw Error("Para um novo cadastro, informe também o telefone com DDD.");
  const email=clean(i.email,180),birth=clean(i.birthDate,10),birthDate=birth?new Date(birth+"T12:00:00Z"):null;
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("E-mail inválido.");
  if(birthDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(birth)||!Number.isFinite(birthDate.getTime())||birthDate.toISOString().slice(0,10)!==birth||birthDate>new Date()))throw Error("Data de nascimento inválida.");
@@ -75,10 +78,22 @@ export async function checkin(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf
  if(!code&&ids.length!==1)throw Error("Não foi possível realizar check-in. Use o código do agendamento ou procure a recepção.");
  const now=new Date(),start=new Date(dayKey(now)+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const found=await tx.appointment.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:{in:ids},status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN"]},startsAt:{gte:start,lt:end},...(code?{id:code}:{})},select:{id:true,status:true,startsAt:true,endsAt:true,customerId:true,barberId:true}});
- const eligible=found.filter(a=>a.startsAt.getTime()-now.getTime()<=3600000&&(a.endsAt??a.startsAt).getTime()+3600000>=now.getTime());
- if(eligible.length!==1)throw Error("Não foi possível realizar check-in. Confira os dados e horário ou procure a recepção.");
+ const eligible=found;
+ if(eligible.length!==1)throw Error("Não foi possível realizar check-in. Confira os dados e se o agendamento é de hoje ou procure a recepção.");
  const a=eligible[0];if(a.status==="CHECKED_IN")return;
- const updated=await tx.appointment.updateMany({where:{id:a.id,barberShopId:c.shop.id,status:{in:["SCHEDULED","CONFIRMED"]}},data:{status:"CHECKED_IN"}});
+ const updated=await tx.appointment.updateMany({where:{id:a.id,barberShopId:c.shop.id,unitId:c.branch.id,startsAt:{gte:start,lt:end},status:{in:["SCHEDULED","CONFIRMED"]}},data:{status:"CHECKED_IN"}});
  if(updated.count!==1)throw Error("Atendimento alterado. Procure a recepção.");
  await tx.adminAuditLog.create({data:{barberShopId:c.shop.id,action:"APPOINTMENT_STATUS_CHANGED",adminEmail:"Totem",details:{appointmentId:a.id,customerId:a.customerId,unitId:c.branch.id,barberId:a.barberId,previousStatus:a.status,newStatus:"CHECKED_IN",performedVia:"TOTEM"}}});
+}
+
+export async function locateCheckout(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string){
+ const phoneOk=/^\d{10,11}$/.test(phone),cpfOk=validCpf(cpf);
+ const fail=()=>Error("Não foi possível localizar uma comanda. Procure a recepção.");
+ if(phoneOk===cpfOk)throw Error("Escolha telefone com DDD ou CPF válido.");
+ const formatted=cpfOk?cpf.slice(0,3)+"."+cpf.slice(3,6)+"."+cpf.slice(6,9)+"-"+cpf.slice(9):"";
+ const matches=phoneOk?await phoneMatches(tx,c,phone):await tx.customer.findMany({where:{barberShopId:c.shop.id,active:true,OR:[{cpf},{cpf:formatted}]},select:{id:true,active:true},take:2});
+ const ids=matches.filter(x=>x.active).map(x=>x.id);
+ if(ids.length!==1)throw fail();
+ const command=await tx.serviceCommand.findFirst({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId:ids[0],status:"OPEN"},select:{id:true}});
+ if(!command)throw fail();
 }
