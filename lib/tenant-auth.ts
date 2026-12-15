@@ -58,11 +58,29 @@ function decode(value?: string): TenantSession | null {
   }
 }
 
+// Neon Free can briefly refuse a connection while its suspended compute starts.
+// Retry only read-only authentication lookups; never trust stale session claims
+// or retry database writes (which may already have committed).
+async function retryAuthRead<T>(read: () => Promise<T>): Promise<T> {
+  const delays = [250, 750, 1500];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      const failure = error as { name?: string; code?: string; errorCode?: string; message?: string } | null;
+      const transient = failure?.code === "P1001" || failure?.errorCode === "P1001" ||
+        (failure?.name === "PrismaClientInitializationError" && /can't reach database server/i.test(failure.message ?? ""));
+      if (!transient || attempt >= delays.length) throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 export async function authenticateTenant(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail || !password) return null;
 
-  const candidates = await prisma.shopUser.findMany({
+  const candidates = await retryAuthRead(() => prisma.shopUser.findMany({
     where: {
       email: { equals: normalizedEmail, mode: "insensitive" },
       active: true,
@@ -82,7 +100,7 @@ export async function authenticateTenant(email: string, password: string) {
       },
     },
     take: 5,
-  });
+  }));
 
   const matches = candidates.filter((user) => {
     if (!user.passwordHash) return false;
@@ -144,12 +162,12 @@ export async function requireTenantAccess(tenantCode: string) {
   if (session && session.tenantCode === normalizedTenant) {
     // Role/active status must come from the database; session claims may be stale
     // after an administrator blocks an employee or changes their permissions.
-    const current = await prisma.shopUser.findFirst({
+    const current = await retryAuthRead(() => prisma.shopUser.findFirst({
       where: { id: session.userId, barberShopId: session.barberShopId,
         active: true, barberShop: { tenantCode: normalizedTenant,
           status: "APPROVED", accessReleased: true } },
       select: { role: true, email: true, barberShopId: true },
-    });
+    }));
     if (current) return { type: "TENANT" as const, ...session,
       role: current.role, email: current.email, barberShopId: current.barberShopId };
   }
