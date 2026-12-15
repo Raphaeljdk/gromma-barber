@@ -65,3 +65,22 @@ test("limites de uso, custo parametrizado e reserva conservadora",()=>{
  assert.equal(d.monthlyTokens,250000);assert.equal(costMicros(1000,500,d),2000);assert.equal(hasRates(d),true);
  assert.ok(tokenReservation([{role:"user",content:"Olá"}],550).input>256);
 });
+
+test("credenciais Meta: criptografia autenticada, escopo por empresa e aprovação fechada por padrão",()=>{
+ const m=load("lib/gromma-ai/meta-credentials.ts");
+ const previous=process.env.GROMMA_META_ENCRYPTION_KEY, approval=process.env.META_EMBEDDED_SIGNUP_APPROVED;
+ try {
+  delete process.env.META_EMBEDDED_SIGNUP_APPROVED;assert.equal(m.embeddedApproved(),false);
+  delete process.env.GROMMA_META_ENCRYPTION_KEY;assert.throws(()=>m.credentialKey());
+  process.env.GROMMA_META_ENCRYPTION_KEY=crypto.randomBytes(32).toString("hex");
+  const ctx=m.credentialContext("shop-a","12345","67890"),value="dummy-test-credential";
+  const sealed=m.sealMeta(value,ctx);assert.notEqual(sealed,m.sealMeta(value,ctx));
+  assert.equal(m.openMeta(sealed,ctx),value);assert.equal(sealed.includes(value),false);
+  assert.throws(()=>m.openMeta(sealed,m.credentialContext("shop-b","12345","67890")));
+  const parts=sealed.split(".");parts[1]=Buffer.alloc(16).toString("base64url");
+  assert.throws(()=>m.openMeta(parts.join("."),ctx));
+ } finally {
+  if(previous===undefined)delete process.env.GROMMA_META_ENCRYPTION_KEY;else process.env.GROMMA_META_ENCRYPTION_KEY=previous;
+  if(approval===undefined)delete process.env.META_EMBEDDED_SIGNUP_APPROVED;else process.env.META_EMBEDDED_SIGNUP_APPROVED=approval;
+ }
+});

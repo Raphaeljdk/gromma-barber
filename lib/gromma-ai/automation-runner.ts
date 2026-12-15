@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { readWorkspace } from "@/lib/erp-workspace";
 import { readGrommaAiSettings } from "./barbershop-settings";
 import { readAutomationConfig, inSendWindow, type AutomationKind } from "./automation-config";
-import { metaConnections, claimDelivery, finishDelivery, sendMeta, contactPhone, findVerifiedCustomer, type MetaConnection } from "./meta";
+import { resolvedMetaConnections, claimDelivery, finishDelivery, sendMeta, contactPhone, findVerifiedCustomer, type MetaConnection } from "./meta";
 import { businessDay, dayDifference, delinquencyCycle } from "./policy";
 import { showDate, type AppointmentOperation } from "./customer-actions";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
@@ -11,7 +11,7 @@ import { effectiveClubMember } from "@/lib/club-lifecycle";
 export async function runGrommaAutomations(now=new Date()){
  let accepted=0,failed=0,skipped=0, budget=10;
  if(process.env.GROMMA_AI_AUTOMATIONS_ENABLED!=="true")return {accepted,failed,skipped,disabled:true};
- for(const conn of metaConnections()){
+ for(const conn of await resolvedMetaConnections()){
   if(budget<=0)break;
   const shop=await prisma.barberShop.findFirst({where:{id:conn.shopId,status:"APPROVED",accessReleased:true,isDemo:false}});
   if(!shop)continue;
