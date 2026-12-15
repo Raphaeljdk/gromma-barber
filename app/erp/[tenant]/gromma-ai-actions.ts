@@ -4,7 +4,7 @@ import { Prisma, Prisma as PrismaValue } from "@prisma/client";
 import { readUsageConfig } from "@/lib/gromma-ai/usage-config";
 import { readAutomationConfig, automationKinds } from "@/lib/gromma-ai/automation-config";
 import { brazilPhone } from "@/lib/gromma-ai/policy";
-import { findVerifiedCustomer, metaConnections, claimDelivery, finishDelivery, sendMeta } from "@/lib/gromma-ai/meta";
+import { findVerifiedCustomer, resolvedMetaConnections, claimDelivery, finishDelivery, sendMeta } from "@/lib/gromma-ai/meta";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -205,7 +205,7 @@ export async function sendGrommaHumanReply(form:FormData){
  const key=String(form.get("messageKey")||"");
  if(!message||message.length>1200||!/^human:[a-f0-9-]{36}$/.test(key))redirect(path+"?erro=gromma-handoff");
  const c=await prisma.grommaAiConversation.findFirst({where:{id,barberShopId:shop.id,status:"HUMAN",lastInboundAt:{gt:new Date(Date.now()-23*3600000)}}});
- const conn=metaConnections().find(c=>c.shopId===shop.id);
+ const conn=(await resolvedMetaConnections()).find(c=>c.shopId===shop.id);
  if(!c?.whatsappKey||!c.customerPhone||!conn)redirect(path+"?erro=gromma-handoff");
  const claim=await claimDelivery(shop.id,key,"HUMAN_REPLY");
  if(!claim)redirect(path+"?ok=gromma-handoff");

@@ -2012,7 +2012,7 @@ export async function TenantERPView({
           </div>
 
           {(viewer.type === "ADMIN" || ["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)) && <GrommaAiSimulator tenantCode={tenantCode} />}
-          <GrommaWhatsappConnectionPanel tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />
+          <GrommaWhatsappConnectionPanel shopId={shop.id} tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />
           <GrommaAiSettingsPanel tenantCode={tenantCode} settings={grommaAiSettings} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
 
           {activeModule==="gromma-ia"&&<GrommaAiAutomationPanel shopId={shop.id} tenantCode={tenantCode} features={shop.enabledFeatures} canManage={canManage} canOperate={viewer.type==="ADMIN"||["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)} ok={actionOk} error={actionError}/>}

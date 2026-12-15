@@ -13,6 +13,25 @@ export function metaConnections():MetaConnection[]{
     return list.filter(x=>list.filter(y=>y.shopId===x.shopId||y.phoneNumberId===x.phoneNumberId).length===1);
   }catch{return [];}
 }
+// Commercial credentials are never consulted until the explicit approval gate is open.
+export async function resolvedMetaConnections(): Promise<MetaConnection[]> {
+  const legacy = metaConnections();
+  if (process.env.META_EMBEDDED_SIGNUP_APPROVED !== "true") return legacy;
+  const { openMeta, credentialContext } = await import("./meta-credentials");
+  const rows = await prisma.grommaMetaConnection.findMany({
+    where: { status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      barberShop: { status: "APPROVED", accessReleased: true } },
+  });
+  const result = [...legacy];
+  for (const row of rows) {
+    if (legacy.some(x => x.shopId === row.barberShopId || x.phoneNumberId === row.phoneNumberId || x.wabaId === row.wabaId)) continue;
+    try {
+      result.push({ shopId: row.barberShopId, phoneNumberId: row.phoneNumberId, wabaId: row.wabaId,
+        accessToken: openMeta(row.encryptedToken, credentialContext(row.barberShopId, row.wabaId, row.phoneNumberId)) });
+    } catch { /* fail closed on invalid ciphertext */ }
+  }
+  return result;
+}
 export async function sendMeta(connection:MetaConnection,to:string,payload:Record<string,unknown>){
   const version=process.env.META_GRAPH_VERSION;
   if(!version||!/^v\d+\.\d+$/.test(version))throw Error("META_GRAPH_VERSION");
