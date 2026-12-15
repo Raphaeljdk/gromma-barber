@@ -34,7 +34,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, isFixedNavigationSector, primaryNavigationItemId, type ErpNavigationNode, type ErpNavigationSector } from "@/lib/erp-navigation";
 
@@ -124,6 +124,20 @@ export function ErpSidebar({
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function cancelPrefetch() {
+    if (prefetchTimer.current !== null) clearTimeout(prefetchTimer.current);
+    prefetchTimer.current = null;
+  }
+  function prefetchOnIntent(href: string) {
+    cancelPrefetch();
+    if (href === pathname) return;
+    prefetchTimer.current = setTimeout(() => {
+      prefetchTimer.current = null;
+      router.prefetch(href);
+    }, 250);
+  }
+  useEffect(() => () => cancelPrefetch(), [pathname]);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -188,11 +202,13 @@ export function ErpSidebar({
           <Link
             scroll={false}
             href={routeFor(tenantCode, isLocked ? "plano" : item.route)}
-            prefetch={true}
-            onMouseEnter={() => router.prefetch(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
-            onFocus={() => router.prefetch(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
+            prefetch={false}
+            onMouseEnter={() => prefetchOnIntent(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
+            onFocus={() => prefetchOnIntent(routeFor(tenantCode, isLocked ? "plano" : item.route!))}
+            onMouseLeave={cancelPrefetch}
+            onBlur={cancelPrefetch}
             className={["erp-nav-item", activeItem ? "active" : "", activeInside ? "has-active-child" : "", isLocked ? "locked" : ""].join(" ")}
-            onClick={() => setMobileOpen(false)}
+            onClick={() => { cancelPrefetch(); setMobileOpen(false); }}
             aria-current={activeItem ? "page" : undefined}
             title={collapsed ? item.label : undefined}
           >

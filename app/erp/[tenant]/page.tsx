@@ -1,5 +1,7 @@
 import { unitHours } from "@/lib/unit-hours";
 import { PerformancePanel, PricingPanel } from "@/components/business-intelligence-panels";
+import { resolveAiSetupStep } from "@/lib/gromma-ai/setup-steps";
+import { GrommaAiStepNavigation } from "@/components/gromma-ai-step-navigation";
 import { GrommaAiAutomationPanel } from "@/components/gromma-ai-automation-panel";
 import { ClubPlansPanel } from "@/components/club-plans-panel";
 import { CommissionSelectionTable } from "@/components/commission-selection-table";
@@ -385,12 +387,15 @@ export async function TenantERPView({
   const actionOk = valueOf("ok");
   const actionError = valueOf("erro");
   const activeModule = moduleId ?? "dashboard";
-  if(activeModule==="mensagens")redirect("/erp/"+encodeURIComponent(tenantCode)+"/gromma-ia");
+  if(activeModule==="mensagens")redirect("/erp/"+encodeURIComponent(tenantCode)+"/gromma-ia?etapa=campanhas");
   if(activeModule==="marketing-promocoes-servicos"||activeModule==="marketing-promocoes-produtos")
     redirect("/erp/"+encodeURIComponent(tenantCode)+"/promocoes");
+  const canOperateAi = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST"].includes(viewer.role);
+  const aiStep = resolveAiSetupStep(valueOf("etapa"), actionError || actionOk, valueOf("campanha"), canOperateAi);
+  const needsRelationship = activeModule === "gromma-ia" && aiStep === "campanhas";
   const needsCustomerList = activeModule === "clientes";
-  const needsCustomerDirectory = ["agenda", "assinaturas", "gromma-ia"].includes(activeModule);
-  const needsCustomerCount = ["dashboard", "clientes", "gromma-ia", "relatorios"].includes(activeModule);
+  const needsCustomerDirectory = ["agenda", "assinaturas"].includes(activeModule) || needsRelationship;
+  const needsCustomerCount = ["dashboard", "clientes", "relatorios"].includes(activeModule) || needsRelationship;
   const needsAgendaList = activeModule === "agenda";
   const needsAgendaCount = ["dashboard", "agenda", "relatorios", "gerencial"].includes(activeModule);
   const needsCommandList = activeModule === "comandas";
@@ -404,7 +409,6 @@ export async function TenantERPView({
   const needsFinancialHealth = ["dashboard", "financeiro", "gerencial", "alertas"].includes(activeModule) || financeSubmodule;
   const needsCashAggregates = ["dashboard", "caixa", "relatorios", "gerencial"].includes(activeModule);
   const needsAgendaBoard = activeModule === "agenda";
-  const needsRelationship = ["gromma-ia"].includes(activeModule);
   const needsProduction = ["dashboard", "comissoes", "gerencial"].includes(activeModule);
 
   const pageSize = 10;
@@ -489,7 +493,7 @@ export async function TenantERPView({
 
   // Direitos do clube exigem ciclo vigente e nenhuma cobrança vencida em aberto.
   const entitlementNow = new Date();
-  const dueChargeEntries = workspace.clubCharges.length ? await prisma.financialEntry.findMany({
+  const dueChargeEntries = ["agenda", "clientes", "comandas", "assinaturas-resgate-pontos"].includes(activeModule) && workspace.clubCharges.length ? await prisma.financialEntry.findMany({
     where: { barberShopId: shop.id, id: { in: workspace.clubCharges.map(charge => charge.entryId) },
       status: "PENDING", dueDate: { lte: entitlementNow } },
     select: { id: true },
@@ -792,32 +796,33 @@ export async function TenantERPView({
     return { customerId, history, visits };
   }));
   const agendaCustomerIds = [...new Set(agendaBoardAppointments.flatMap((item) => item.customerId ? [item.customerId] : []))];
-  const firstVisits = agendaCustomerIds.length ? await prisma.appointment.groupBy({
-    by: ["customerId"],
-    where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "COMPLETED" },
-    _min: { startsAt: true },
-  }) : [];
-  const firstVisitByCustomer = new Map(firstVisits.map((item) => [item.customerId, item._min.startsAt]));
-  const lastVisits = agendaCustomerIds.length ? await prisma.appointment.groupBy({
-    by: ["customerId"], where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "COMPLETED", startsAt: { lt: new Date() } }, _max: { startsAt: true },
-  }) : [];
-  const lastVisitByCustomer = new Map(lastVisits.map(item => [item.customerId, item._max.startsAt?.toISOString() || null]));
-  // Três atendimentos efetivamente realizados por cliente, nunca de outra empresa.
-  const customerHistories = agendaCustomerIds.length ? await prisma.customer.findMany({
-    where: { barberShopId: shop.id, id: { in: agendaCustomerIds } },
-    select: {
-      appointments: {
-        where: { barberShopId: shop.id, status: "COMPLETED", startsAt: { lt: new Date() } },
-        select: {
-          id: true, customerId: true, startsAt: true, status: true,
-          service: { select: { name: true } }, barber: { select: { name: true } },
+  const [firstVisits, lastVisits, customerHistories] = agendaCustomerIds.length ? await Promise.all([
+    prisma.appointment.groupBy({
+      by: ["customerId"],
+      where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "COMPLETED" },
+      _min: { startsAt: true },
+    }),
+    prisma.appointment.groupBy({
+      by: ["customerId"], where: { barberShopId: shop.id, customerId: { in: agendaCustomerIds }, status: "COMPLETED", startsAt: { lt: new Date() } }, _max: { startsAt: true },
+    }),
+    prisma.customer.findMany({
+      where: { barberShopId: shop.id, id: { in: agendaCustomerIds } },
+      select: {
+        appointments: {
+          where: { barberShopId: shop.id, status: "COMPLETED", startsAt: { lt: new Date() } },
+          select: {
+            id: true, customerId: true, startsAt: true, status: true,
+            service: { select: { name: true } }, barber: { select: { name: true } },
+          },
+          orderBy: { startsAt: "desc" },
+          // One extra entry allows excluding the appointment currently being viewed.
+          take: 4,
         },
-        orderBy: { startsAt: "desc" },
-        // One extra entry allows excluding the appointment currently being viewed.
-        take: 4,
       },
-    },
-  }) : [];
+    }),
+  ]) : [[], [], []];
+  const firstVisitByCustomer = new Map(firstVisits.map((item) => [item.customerId, item._min.startsAt]));
+  const lastVisitByCustomer = new Map(lastVisits.map(item => [item.customerId, item._max.startsAt?.toISOString() || null]));
   const previousAppointments = customerHistories.flatMap(customer => customer.appointments);
   const lastThreeByCustomer = new Map<string, {
     id: string; date: string; service: string; professional: string; status: string;
@@ -1092,7 +1097,7 @@ export async function TenantERPView({
         comissoesUnidade || undefined)
     : null;
 
-  const commissionRows = await Promise.all(shop.users
+  const commissionRows = (needsProduction ? await Promise.all(shop.users
     .filter((user) => ["OWNER", "MANAGER", "BARBER"].includes(user.role))
     .map(async (user) => {
       const production = productionByUser.get(user.id) ?? 0;
@@ -1129,7 +1134,7 @@ export async function TenantERPView({
         deductions,
         netCommission: Math.max(0, grossCommission - deductions),
       };
-    }));
+    })) : []);
 
   const commissionPayments = process.env.COMMISSION_PAYMENTS_ENABLED === "true" && (activeModule === "comissoes" || activeModule === "dashboard")
     ? await prisma.commissionPayment.findMany({ where: { barberShopId: shop.id }, include: { professional: { select: { name: true } } }, orderBy: { paidAt: "desc" }, take: 200 })
@@ -1195,7 +1200,7 @@ export async function TenantERPView({
   );
   // O último atendimento concluído por cliente e serviço define o próximo retorno.
   // Esta consulta não envia mensagens: apenas constrói uma fila operacional.
-  const repurchaseAppointments=activeModule==="gromma-ia"&&canManageCampaigns
+  const repurchaseAppointments=needsRelationship&&canManageCampaigns
     ? await prisma.appointment.findMany({
         where:{barberShopId:shop.id,customerId:{not:null},status:"COMPLETED"},
         select:{id:true,startsAt:true,customerId:true,serviceId:true,
@@ -1385,7 +1390,7 @@ export async function TenantERPView({
         {activeModule === "clientes-historico-compras" && <CustomerPurchaseHistory
           shopId={shop.id} tenantCode={tenantCode} query={qs} canManage={canManage} />}
 
-        <div className="erp-command-center" hidden={Boolean(moduleId && moduleId !== "dashboard")}>
+        {activeModule === "dashboard" && <div className="erp-command-center">
           <article className="erp-command-card">
             <CalendarDays size={19} />
             <div><span>Hoje</span><strong>{today}</strong></div>
@@ -1417,9 +1422,9 @@ export async function TenantERPView({
               <div><span>Totem / Tablet</span><strong>Disponível no Pro</strong></div>
             </Link>
           )}
-        </div>
+        </div>}
 
-        <section id="dashboard" className="demo-section" hidden={Boolean(moduleId && moduleId !== "dashboard")}>
+        {activeModule === "dashboard" && <section id="dashboard" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Dashboard</div><h2>Visão geral da operação</h2></div>
             <StatusPill tone="ready">Atualizado</StatusPill>
@@ -1458,9 +1463,9 @@ export async function TenantERPView({
               <small>agendamentos carregados</small>
             </article>
           </div>
-        </section>
+        </section>}
 
-        <section id="agenda" className="demo-section" hidden={Boolean(moduleId && moduleId !== "agenda")}>
+        {activeModule === "agenda" && <section id="agenda" className="demo-section">
           {valueOf("checkoutError") && <div role="alert" className="notice error-notice">{valueOf("checkoutError")}</div>}
           {valueOf("checkoutOk") && <div role="status" className="notice success">Comanda atualizada.</div>}
           <div className="section-head">
@@ -1537,9 +1542,9 @@ export async function TenantERPView({
           {actionError === "comanda-pendente" && <div className="notice erp-inline-notice error-notice">Este atendimento possui uma comanda aberta. Receba e feche a comanda antes de concluir o atendimento.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
 
-        </section>
+        </section>}
 
-        <section id="clientes" className="demo-section" hidden={Boolean(moduleId && moduleId !== "clientes")}>
+        {activeModule === "clientes" && <section id="clientes" className="demo-section">
           <div className="section-head"><div><div className="eyebrow">Cadastros</div><h2>Clientes</h2></div><StatusPill tone="ready">Operacional</StatusPill></div>
           {actionOk === "cliente" && <div className="notice erp-inline-notice success">Cliente cadastrado com sucesso.</div>}
           {actionOk === "cliente-atualizado" && <div className="notice erp-inline-notice success">Cliente e prontuário atualizados.</div>}
@@ -1679,9 +1684,9 @@ export async function TenantERPView({
             )) : <p className="muted erp-customer-directory-empty">Nenhum cliente cadastrado.</p>}
           </div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/clientes`} searchParams={qs} param="clientesPage" page={clientesPage} total={customersTotal} pageSize={pageSize} hash="clientes" label="clientes" />
-        </section>
+        </section>}
 
-        <section id="servicos" className="demo-section gromma-services-registration" hidden={Boolean(moduleId && moduleId !== "servicos")}>
+        {activeModule === "servicos" && <section id="servicos" className="demo-section gromma-services-registration">
           <div className="section-head"><div><div className="eyebrow">Cadastros</div><h2>Serviços</h2></div><StatusPill tone="ready">Operacional</StatusPill></div>
           {actionOk === "servico" && <div className="notice erp-inline-notice success">Serviço cadastrado com sucesso.</div>}
           {actionOk === "servico-editado" && <div className="notice erp-inline-notice success">Serviço atualizado. Agendamentos já registrados foram preservados.</div>}
@@ -1757,9 +1762,9 @@ export async function TenantERPView({
             }) : <tr><td colSpan={7} className="muted">Nenhum serviço cadastrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/servicos`} searchParams={qs} param="servicosPage" page={servicosPage} total={servicesTotal} pageSize={pageSize} hash="servicos" label="serviços" />
-        </section>
+        </section>}
 
-        <section id="comandas" className="demo-section" hidden={Boolean(moduleId && moduleId !== "comandas")}>
+        {activeModule === "comandas" && <section id="comandas" className="demo-section">
           {valueOf("checkoutError") && <div role="alert" className="notice error-notice">{valueOf("checkoutError")}</div>}
           {valueOf("checkoutOk") && <div role="status" className="notice success">Operação salva com sucesso.</div>}
           <div className="section-head"><div><div className="eyebrow">Caixa / Comandas</div><h2>Comandas e pagamentos</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/caixa`}>Voltar ao caixa</Link></div>
@@ -1799,7 +1804,7 @@ export async function TenantERPView({
             )) : <tr><td colSpan={7} className="muted">Nenhuma comanda encontrada.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/comandas`} searchParams={qs} param="comandasPage" page={comandasPage} total={commandsTotal} pageSize={pageSize} hash="comandas" label="comandas" />
-        </section>
+        </section>}
 
         {activeModule==="totem-personalizacao"&&<TotemSettings tenantCode={tenantCode} tradeName={shop.tradeName} units={shop.units} features={shop.enabledFeatures} query={qs} isPro={isPro} canManage={canManage}/>}
         {activeModule==="relatorios"&&hasStaffPermission(viewerRole,workspace.rolePermissions,"VIEW_FINANCE")&&<section className="card" style={{padding:16}}><h2>Relatórios financeiros</h2><div className="actions">{Object.entries(FINANCIAL_MANAGEMENT_REPORTS).map(([id,label])=><Link key={id} className="btn secondary" href={"/erp/"+encodeURIComponent(tenantCode)+"/"+id}>{label}</Link>)}</div></section>}
@@ -1826,7 +1831,7 @@ export async function TenantERPView({
         {Object.hasOwn(PROFESSIONAL_REPORTS,activeModule) && <ProfessionalReports view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
         {SUBSCRIPTION_REPORTS[activeModule] && <SubscriptionReports report={activeModule} tenantCode={tenantCode} shopId={shop.id} workspace={workspace} canFinance={isOwner} searchParams={qs} />}
 
-        <section id="assinaturas" className="demo-section" hidden={Boolean(moduleId && moduleId !== "assinaturas")}>
+        {activeModule === "assinaturas" && <section id="assinaturas" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Clube de assinaturas</div><h2>Planos, assinantes e cobranças</h2></div>
             <div className="erp-section-actions">
@@ -1979,13 +1984,13 @@ export async function TenantERPView({
             </article>
           </div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/assinaturas`} searchParams={qs} param="assinaturasPage" page={safeAssinaturasPage} total={filteredClubMemberRows.length} pageSize={pageSize} label="assinantes" />
-        </section>
+        </section>}
 
         {activeModule === "skills" && (
           <section className="demo-section" aria-label="Skills">
             <div className="section-head">
               <div><div className="eyebrow">Inteligência</div><h2>Skills</h2></div>
-              <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia#gromma-ia-configuracoes`}>Configurar Gromma I.A.</Link>
+              <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia?etapa=atendente#gromma-ia-configuracoes`}>Configurar Gromma I.A.</Link>
             </div>
             <article className="card erp-workspace-card">
               <p className="small muted">Consulte as habilidades configuradas para esta barbearia. A habilitação não garante a execução: integrações, consentimentos e permissões continuam sendo verificados.</p>
@@ -2006,19 +2011,14 @@ export async function TenantERPView({
           </section>
         )}
 
-        <section id="gromma-ia" className="demo-section" hidden={Boolean(moduleId && moduleId !== "gromma-ia")}>
-          <div className="section-head">
-            <div><div className="eyebrow">GROMMA I.A. / Relacionamento</div><h2>Atendimento inteligente e configurações</h2></div>
-            <StatusPill tone="ready">Segmentação ativa</StatusPill>
-          </div>
-
-          {(viewer.type === "ADMIN" || ["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)) && <GrommaAiSimulator tenantCode={tenantCode} />}
-          <GrommaWhatsappConnectionPanel shopId={shop.id} tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />
-          <GrommaAiSettingsPanel tenantCode={tenantCode} settings={grommaAiSettings} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />
-
-          {activeModule==="gromma-ia"&&<GrommaAiAutomationPanel shopId={shop.id} tenantCode={tenantCode} features={shop.enabledFeatures} canManage={canManage} canOperate={viewer.type==="ADMIN"||["OWNER","MANAGER","RECEPTIONIST"].includes(viewerRole)} ok={actionOk} error={actionError}/>}
+        {activeModule === "gromma-ia" && <section id="gromma-ia" className="demo-section">
+          <GrommaAiStepNavigation tenantCode={tenantCode} step={aiStep} canOperate={canOperateAi} />
+          {aiStep === "whatsapp" && <GrommaWhatsappConnectionPanel shopId={shop.id} tenantCode={tenantCode} onboarding={readGrommaWhatsappOnboarding(shop.enabledFeatures)} canEdit={canManage} saved={actionOk==="whatsapp-number"} error={actionError==="whatsapp-number"} />}
+          {aiStep === "atendente" && <GrommaAiSettingsPanel tenantCode={tenantCode} settings={grommaAiSettings} canEdit={canManage} saved={actionOk==="gromma-ia-config"} error={actionError==="gromma-ia-config"} />}
+          {aiStep === "simulador" && canOperateAi && <GrommaAiSimulator tenantCode={tenantCode} />}
+          {canOperateAi && (aiStep === "automacoes" || aiStep === "conversas" || aiStep === "consumo") && <GrommaAiAutomationPanel step={aiStep} shopId={shop.id} tenantCode={tenantCode} features={shop.enabledFeatures} canManage={canManage} canOperate={canOperateAi} ok={actionOk} error={actionError}/>}
+          {aiStep === "campanhas" && <>
           {canManageCampaigns&&<ServiceRepurchaseReminders reminders={repurchaseReminders}/>}
-
           <div className="erp-kpi-row">
             <article><span>Inativos 30+ dias</span><strong>{inactive30.length}</strong><small>oportunidades de retorno</small></article>
             <article><span>Inativos 60+ dias</span><strong>{inactive60.length}</strong><small>recuperação de clientes</small></article>
@@ -2046,7 +2046,7 @@ export async function TenantERPView({
                 {workspace.campaigns.filter((item) => item.kind !== "PROMOTION").slice(0, 8).map((campaign) => (
                   <div key={campaign.id}>
                     <div><strong>{campaign.title}</strong><span>{workspace.customerGroups.find((group) => group.id === campaign.groupId)?.name ?? AUDIENCE_LABELS[campaign.audience] ?? campaign.audience}</span></div>
-                    <Link href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia?campanha=${encodeURIComponent(campaign.id)}`} className="btn secondary">Preparar contatos</Link>
+                    <Link href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia?etapa=campanhas&campanha=${encodeURIComponent(campaign.id)}`} className="btn secondary">Preparar contatos</Link>
                   </div>
                 ))}
                 {!workspace.campaigns.some((item) => item.kind !== "PROMOTION") && <small className="muted">Nenhuma campanha salva ainda.</small>}
@@ -2056,7 +2056,7 @@ export async function TenantERPView({
             <article className="card erp-workspace-card">
               <div className="erp-card-title"><div><span>WhatsApp Business</span><strong>{selectedCampaign ? selectedCampaign.title : "Mensagem individual"}</strong></div><StatusPill tone={workspace.settings.whatsappNumber ? "ready" : "pending"}>{workspace.settings.whatsappNumber ? "Número configurado" : "Configurar número"}</StatusPill></div>
               <p className="small muted">Sem API autorizada, cada mensagem precisa de envio manual. {selectedCampaign ? `Somente clientes elegíveis: ${campaignContacts.length} contato(s).` : "Selecione uma campanha salva para filtrar os destinatários antes de enviar."}</p>
-              {selectedCampaign&&<Link href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia`} className="small">Limpar filtro de campanha</Link>}
+              {selectedCampaign&&<Link href={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia?etapa=campanhas`} className="small">Limpar filtro de campanha</Link>}
               <div className="erp-contact-list">
                 {messageContacts.map((customer) => {
                   const phone = (customer.whatsapp || customer.phone || "").replace(/\D/g, "");
@@ -2072,10 +2072,12 @@ export async function TenantERPView({
               </div>
             </article>
           </div>
-        <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia`} searchParams={qs} param="mensagensPage" page={mensagensPage} total={campaignContacts.length} pageSize={pageSize} label="clientes" />
-        </section>
+        <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/gromma-ia`} searchParams={{...qs, etapa:"campanhas"}} param="mensagensPage" page={mensagensPage} total={campaignContacts.length} pageSize={pageSize} label="clientes" />
+          </>}
+          <GrommaAiStepNavigation tenantCode={tenantCode} step={aiStep} canOperate={canOperateAi} footer />
+        </section>}
 
-        <section id="financeiro" className="demo-section gromma-financial-workspace" hidden={Boolean(moduleId && moduleId !== "financeiro")}>
+        {activeModule === "financeiro" && <section id="financeiro" className="demo-section gromma-financial-workspace">
           <FinanceCurrentDashboard
             tenantCode={tenantCode} units={shop.units.filter(unit=>unit.active).map(unit=>({id:unit.id,name:unit.name}))}
             selectedUnit={financeSelectedUnit} startDate={finInicio} endDate={finFim}
@@ -2144,7 +2146,7 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/financeiro`} searchParams={qs} param="financeiroPage" page={financeiroPage} total={financialTotal} pageSize={pageSize} hash="financeiro" label="lançamentos" />
             </div>
           </details>
-        </section>
+        </section>}
 
         {financeSubmodule && <FinancialSubpage tenantCode={tenantCode} shopId={shop.id}
           bankDirectory={bankDirectory}
@@ -2172,7 +2174,7 @@ export async function TenantERPView({
             payablePaid:financeValue("PAYABLE","PAID"),
           }}
           ok={actionOk} error={actionError}/>}
-        <section id="caixa" className="demo-section" hidden={Boolean(moduleId && moduleId !== "caixa")}>
+        {activeModule === "caixa" && <section id="caixa" className="demo-section">
           {valueOf("checkoutError") && <div role="alert" className="notice error-notice">{valueOf("checkoutError")}</div>}
           {valueOf("checkoutOk") && <div role="status" className="notice success">Operação salva com sucesso.</div>}
           <div className="cash-command-shortcut">
@@ -2186,7 +2188,7 @@ export async function TenantERPView({
             <article className="card demo-metric"><span className="small muted">Saldo</span><strong>{brl(cashBalance)}</strong><small>visão consolidada</small></article>
             <article className="card demo-metric"><span className="small muted">Comandas abertas</span><strong>{openCommands}</strong><small>impacto operacional</small></article>
           </div>
-        </section>
+        </section>}
 
         {activeModule === "caixa-historico" && (
           (canOperate || canFinance) ? (
@@ -2220,7 +2222,7 @@ export async function TenantERPView({
           canManage={canManage} query={qs} />}
 
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
-        <section id="estoque" className="demo-section" hidden={Boolean(moduleId && moduleId !== "estoque")}>
+        {activeModule === "estoque" && <section id="estoque" className="demo-section">
           <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`}>Ajuste de estoque →</Link>}</div>
           {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
@@ -2282,7 +2284,7 @@ export async function TenantERPView({
             }) : <tr><td colSpan={10} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/estoque`} searchParams={qs} param="estoquePage" page={estoquePage} total={productsTotal} pageSize={pageSize} hash="estoque" label="produtos" />
-        </section>
+        </section>}
 
         {activeModule === "comissoes" && <section id="comissoes" className="demo-section">
           <div className="section-head">
@@ -2407,7 +2409,7 @@ export async function TenantERPView({
 
         </section>}
 
-        <section id="equipe" className="demo-section" hidden={Boolean(moduleId && moduleId !== "equipe")}>
+        {activeModule === "equipe" && <section id="equipe" className="demo-section">
           <div className="section-head"><div><div className="eyebrow">Empresa / Cadastro</div><h2>Profissionais</h2></div><div className="gromma-directory-heading-actions"><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/unidades`}>Cadastro de filiais · {shop.units.length}</Link><StatusPill tone="ready">Operacional</StatusPill></div></div>
           {isOwner && <details className="erp-quick-create erp-directory-create">
             <summary><Plus size={15}/> Novo profissional <small>Cadastro e edição na mesma área</small></summary>
@@ -2461,10 +2463,10 @@ export async function TenantERPView({
             </table>
           </div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/equipe`} searchParams={qs} param="equipePage" page={equipePage} total={professionalsTotal} pageSize={pageSize} hash="equipe" label="profissionais" />
-        </section>
+        </section>}
 
         
-        <section id="funcionarios-destaque" className="demo-section gromma-featured-staff" hidden={Boolean(moduleId && moduleId !== "funcionarios-destaque")}>
+        {activeModule === "funcionarios-destaque" && <section id="funcionarios-destaque" className="demo-section gromma-featured-staff">
           <div className="section-head">
             <div><div className="eyebrow">Empresa / Cadastro</div><h2>Funcionários em destaque</h2></div>
             <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/equipe`}>Todos os profissionais</Link>
@@ -2488,10 +2490,10 @@ export async function TenantERPView({
             })}
             {!shop.users.some(user=>["OWNER","MANAGER","BARBER"].includes(user.role))&&<tr><td colSpan={4}>Nenhum profissional elegível cadastrado.</td></tr>}</tbody>
           </table></div>
-        </section>
+        </section>}
 
         
-        <section id="grupos-acesso" className="demo-section gromma-access-groups" hidden={Boolean(moduleId && moduleId !== "grupos-acesso")}>
+        {activeModule === "grupos-acesso" && <section id="grupos-acesso" className="demo-section gromma-access-groups">
           <div className="section-head"><div><div className="eyebrow">Empresa / Segurança</div><h2>Grupos de acesso</h2></div></div>
           <p className="small muted">Defina as permissões de consulta e gestão por função. A função de cada funcionário é atribuída na ficha profissional. O proprietário mantém acesso integral.</p>
           {actionOk==="permissoes"&&<p className="notice success" role="status">Permissões do grupo atualizadas.</p>}
@@ -2511,7 +2513,7 @@ export async function TenantERPView({
             </form>)}
           </div>
           <p className="small muted">As permissões são registradas na auditoria. A alteração pode afetar o acesso de todos os funcionários desta função.</p>
-        </section>
+        </section>}
 
         {(!moduleId || moduleId==="dados") && <div hidden={Boolean(moduleId && moduleId!=="dados")}>
           <BusinessDataSection tenantCode={tenantCode} business={shop}
@@ -2524,7 +2526,7 @@ export async function TenantERPView({
             ok={valueOf("dadosOk")} error={valueOf("dadosErro")}/>
         </div>}
 
-        <section id="unidades" className="demo-section gromma-company-units" hidden={Boolean(moduleId && moduleId !== "unidades")}>
+        {activeModule === "unidades" && <section id="unidades" className="demo-section gromma-company-units">
           <div className="section-head">
             <div><div className="eyebrow">Empresa / Cadastro</div><h2>Cadastro de filiais</h2></div>
             <StatusPill tone="ready">Por unidade</StatusPill>
@@ -2595,7 +2597,7 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/unidades`}
             searchParams={qs} param="unidadesPage" page={unidadesPage} total={unitsTotal}
             pageSize={pageSize} hash="unidades" label="filiais"/>
-        </section>
+        </section>}
 
         {activeModule === "dashboard" && <section id="indicadores-consolidados" className="demo-section">
           <div className="section-head">
@@ -2649,7 +2651,7 @@ export async function TenantERPView({
           </article>
         </section>}
 
-        <section id="gerencial" className="demo-section" hidden={Boolean(moduleId && moduleId !== "gerencial")}>
+        {activeModule === "gerencial" && <section id="gerencial" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Gerencial</div><h2>Indicadores para decisão</h2></div>
             <StatusPill tone="ready">Consolidado</StatusPill>
@@ -2693,9 +2695,9 @@ export async function TenantERPView({
               </div>
             </article>
           </div>
-        </section>
+        </section>}
 
-        <section id="documentos" className="demo-section gromma-company-documents" hidden={Boolean(moduleId && moduleId !== "documentos")}>
+        {activeModule === "documentos" && <section id="documentos" className="demo-section gromma-company-documents">
           <div className="section-head">
             <div><div className="eyebrow">Documentos</div><h2>Central documental</h2></div>
             <StatusPill tone="ready">Catálogo ativo</StatusPill>
@@ -2738,9 +2740,9 @@ export async function TenantERPView({
             </article>
           </div>
         <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/documentos`} searchParams={qs} param="documentosPage" page={documentosPage} total={workspace.documents.length} pageSize={pageSize} label="documentos" />
-        </section>
+        </section>}
 
-        <section id="avaliacoes" className="demo-section" hidden={Boolean(moduleId && moduleId !== "avaliacoes")}>
+        {activeModule === "avaliacoes" && <section id="avaliacoes" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Experiência</div><h2>Avaliações e satisfação</h2></div>
             <StatusPill tone="ready">Recebidas dos clientes</StatusPill>
@@ -2774,9 +2776,9 @@ export async function TenantERPView({
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/avaliacoes`}
             searchParams={qs} param="avaliacoesPage" page={safeReviewsPage}
             total={customerReviews.length} pageSize={pageSize} label="avaliações"/>
-        </section>
+        </section>}
 
-        <section id="alertas" className="demo-section" hidden={Boolean(moduleId && moduleId !== "alertas")}>
+        {activeModule === "alertas" && <section id="alertas" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Alertas</div><h2>Central de atenção</h2></div>
             <StatusPill tone="ready">Atualização automática</StatusPill>
@@ -2789,9 +2791,9 @@ export async function TenantERPView({
             <article className="card"><CalendarDays size={18} /><div><strong>{waitlist.length} cliente(s) na espera</strong><span>Buscar encaixes na agenda e horários livres.</span><Link href={`/erp/${encodeURIComponent(tenantCode)}/agenda`}>Abrir agenda →</Link></div></article>
             <article className="card"><Star size={18} /><div><strong>{workspace.reviews.filter((review) => review.score <= 2).length} avaliação(ões) crítica(s)</strong><span>Priorizar retorno ao cliente e plano de recuperação.</span><Link href={`/erp/${encodeURIComponent(tenantCode)}/avaliacoes`}>Abrir avaliações →</Link></div></article>
           </div>
-        </section>
+        </section>}
 
-        <section id="treinamentos" className="demo-section gromma-training-library" hidden={Boolean(moduleId && moduleId !== "treinamentos")}>
+        {activeModule === "treinamentos" && <section id="treinamentos" className="demo-section gromma-training-library">
           <div className="section-head">
             <div><div className="eyebrow">Empresa / Capacitação</div><h2>Tutoriais e cursos</h2></div>
             <span className="small muted">{workspace.training.length} conteúdo(s) cadastrado(s)</span>
@@ -2826,9 +2828,9 @@ export async function TenantERPView({
             {!trainingPageRows.length&&<div className="gromma-training-empty"><strong>Nenhum conteúdo encontrado</strong><span>{workspace.training.length?"Ajuste a pesquisa ou os filtros.":"Adicione o primeiro vídeo, curso ou material da equipe."}</span></div>}
           </div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/treinamentos`} searchParams={qs} param="treinamentosPage" page={treinamentosPage} total={filteredTraining.length} pageSize={pageSize} label="conteúdos"/>
-        </section>
+        </section>}
 
-        <section id="auditoria" className="demo-section" hidden={Boolean(moduleId && moduleId !== "auditoria")}>
+        {activeModule === "auditoria" && <section id="auditoria" className="demo-section">
           <div className="section-head">
             <div><div className="eyebrow">Gestão · Auditoria</div><h2>Histórico de movimentações da agenda</h2></div>
             <StatusPill tone="ready">Registro persistente</StatusPill>
@@ -2911,9 +2913,9 @@ export async function TenantERPView({
             <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/auditoria`} searchParams={qs}
               param="auditoriaPage" page={auditPage} total={auditCount} pageSize={25} label="movimentações" />
           </>}
-        </section>
+        </section>}
 
-        <section id="configuracoes" className="demo-section gromma-settings-enterprise" hidden={Boolean(moduleId && moduleId !== "configuracoes")}>
+        {activeModule === "configuracoes" && <section id="configuracoes" className="demo-section gromma-settings-enterprise">
           <div className="section-head"><div><div className="eyebrow">Empresa / Administração</div><h2>Configurações operacionais</h2></div><StatusPill tone="ready">Configurações salvas no ERP</StatusPill></div>
           <p className="small muted gromma-module-description">Defina horários, critérios de atendimento e preferências gerais. Integrações externas somente operam quando estiverem conectadas.</p>
           {actionOk==="configuracoes"&&<p className="notice success" role="status">Configurações atualizadas.</p>}
@@ -2954,7 +2956,7 @@ export async function TenantERPView({
             </form>:<p className="small muted">Somente proprietário ou gerente pode alterar estas preferências.</p>}
           </article>
           {["intervalo","comodidades"].includes(actionError)&&<p role="alert" className="notice error-notice">Revise as opções: o intervalo deve ser de 5 a 120 minutos, em múltiplos de 5, e as comodidades precisam ser válidas.</p>}
-        </section>
+        </section>}
 
         {(["identidade", "clube-config"] as const).map(mode =>
           (!moduleId || moduleId === mode) && (
@@ -2966,7 +2968,7 @@ export async function TenantERPView({
         )}
 
 
-        <section id="plano" className="demo-section gromma-company-plan" hidden={Boolean(moduleId && moduleId !== "plano")}>
+        {activeModule === "plano" && <section id="plano" className="demo-section gromma-company-plan">
           <div className="section-head"><div><div className="eyebrow">Empresa / Contrato</div><h2>Meu plano</h2></div><StatusPill tone="ready">{plan.name}</StatusPill></div>
           <p className="small muted">Informações do plano contratado e recursos previstos. A disponibilidade de algumas funções depende de integrações e configurações externas.</p>
           <div className="gromma-plan-summary">
@@ -2980,9 +2982,9 @@ export async function TenantERPView({
             <summary><strong>Recursos do plano ({features.length})</strong><span className="small muted">Clique para consultar a relação completa</span></summary>
             <div className="gromma-plan-features-grid">{features.map(feature=><div key={feature} className="gromma-plan-feature"><span aria-hidden="true">✓</span><span>{feature}</span></div>)}</div>
           </details>
-        </section>
+        </section>}
 
-        <section id="fatura" className="demo-section gromma-company-billing" hidden={Boolean(moduleId && moduleId !== "fatura")}>
+        {activeModule === "fatura" && <section id="fatura" className="demo-section gromma-company-billing">
           <div className="section-head"><div><div className="eyebrow">Empresa / Financeiro do contrato</div><h2>Fatura</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/plano`}>Voltar ao plano</Link></div>
           <div className="gromma-billing-summary"><div><span>Plano vinculado</span><strong>{plan.name}</strong></div><div><span>Mensalidade contratada de referência</span><strong>{brl(plan.monthlyFee)}</strong></div></div>
           {actionOk==="solicitacao"&&<p role="status" className="notice success">Solicitação registrada. A mensalidade não foi marcada como paga; o suporte precisa conferir a cobrança.</p>}
@@ -3012,7 +3014,7 @@ export async function TenantERPView({
             </table></div>
             <p className="small muted">A regularização financeira exige uma cobrança real e confirmação do provedor ou da administração. Nenhuma mensalidade é baixada automaticamente nesta tela.</p>
           </article>
-        </section>
+        </section>}
 
 
       </section>

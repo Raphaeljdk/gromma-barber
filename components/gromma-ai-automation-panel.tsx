@@ -5,23 +5,24 @@ import { readAutomationConfig, automationKinds } from "@/lib/gromma-ai/automatio
 import { resolvedMetaConnections } from "@/lib/gromma-ai/meta";
 import { saveGrommaAutomationConfig, saveGrommaConsent, resumeGrommaConversation, sendGrommaHumanReply, saveGrommaUsageConfig, takeGrommaConversation } from "@/app/erp/[tenant]/gromma-ai-actions";
 const labels={confirmation:"Confirmação (2 h)",birthday:"Aniversário",delinquency:"Inadimplência",winback:"Recuperação",repurchase:"Recompra"};
-export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canManage,canOperate,ok,error}:{shopId:string;tenantCode:string;features:unknown;canManage:boolean;canOperate:boolean;ok?:string;error?:string}){
+export async function GrommaAiAutomationPanel({step,shopId,tenantCode,features,canManage,canOperate,ok,error}:{step:"automacoes"|"conversas"|"consumo";shopId:string;tenantCode:string;features:unknown;canManage:boolean;canOperate:boolean;ok?:string;error?:string}){
  if(!canOperate)return null;
  const config=readAutomationConfig(features);
  const usageConfig=readUsageConfig(features), month=usageMonth();
  const [products,deliveries,human,contacts,usage,bot]=await Promise.all([
-  prisma.product.findMany({where:{barberShopId:shopId,active:true},select:{id:true,name:true},orderBy:{name:"asc"}}),
-  prisma.grommaAiDelivery.groupBy({by:["kind","status"],where:{barberShopId:shopId},_count:{_all:true}}),
-  prisma.grommaAiConversation.findMany({where:{barberShopId:shopId,status:"HUMAN"},orderBy:{updatedAt:"desc"},take:30,select:{id:true,customerPhone:true,whatsappKey:true,lastInboundAt:true,updatedAt:true,messages:{orderBy:{createdAt:"desc"},take:5,select:{role:true,content:true}}}}),
-  prisma.grommaAiContact.count({where:{barberShopId:shopId,OR:[{marketingConsent:true},{utilityConsent:true}]}}),
-  prisma.grommaAiUsage.findUnique({where:{barberShopId_month:{barberShopId:shopId,month}}}),
-  prisma.grommaAiConversation.findMany({where:{barberShopId:shopId,status:"BOT",whatsappKey:{not:null}},orderBy:{updatedAt:"desc"},take:30,select:{id:true,customerPhone:true,messages:{orderBy:{createdAt:"desc"},take:5,select:{role:true,content:true}}}})
+  step==="automacoes"&&canManage ? prisma.product.findMany({where:{barberShopId:shopId,active:true},select:{id:true,name:true},orderBy:{name:"asc"}}) : Promise.resolve([]),
+  step==="automacoes" ? prisma.grommaAiDelivery.groupBy({by:["kind","status"],where:{barberShopId:shopId},_count:{_all:true}}) : Promise.resolve([]),
+  step==="conversas" ? prisma.grommaAiConversation.findMany({where:{barberShopId:shopId,status:"HUMAN"},orderBy:{updatedAt:"desc"},take:30,select:{id:true,customerPhone:true,whatsappKey:true,lastInboundAt:true,updatedAt:true,messages:{orderBy:{createdAt:"desc"},take:5,select:{role:true,content:true}}}}) : Promise.resolve([]),
+  step==="automacoes" ? prisma.grommaAiContact.count({where:{barberShopId:shopId,OR:[{marketingConsent:true},{utilityConsent:true}]}}) : Promise.resolve(0),
+  step==="consumo" ? prisma.grommaAiUsage.findUnique({where:{barberShopId_month:{barberShopId:shopId,month}}}) : Promise.resolve(null),
+  step==="conversas" ? prisma.grommaAiConversation.findMany({where:{barberShopId:shopId,status:"BOT",whatsappKey:{not:null}},orderBy:{updatedAt:"desc"},take:30,select:{id:true,customerPhone:true,messages:{orderBy:{createdAt:"desc"},take:5,select:{role:true,content:true}}}}) : Promise.resolve([])
  ]);
  const configured=(await resolvedMetaConnections()).some(c=>c.shopId===shopId);
  return <article className="card erp-workspace-card">
-  <div className="erp-card-title"><div><span>Gromma I.A.</span><strong>Operação e automações</strong></div><span>{configured?"Credenciais Meta cadastradas":"Meta não configurada"}</span></div>
+  <div className="erp-card-title"><div><span>Gromma I.A.</span><strong>{step==="automacoes"?"Regras de automação":step==="conversas"?"Fila de atendimentos":"Consumo e limites"}</strong></div><span>{configured?"Credenciais Meta cadastradas":"Meta não configurada"}</span></div>
   {ok?.startsWith("gromma-")&&<p role="status">Configuração salva.</p>}
   {error?.startsWith("gromma-")&&<p role="alert">Confira os dados e tente novamente.</p>}
+  {step==="consumo"&&<>
   <div className="erp-stacked-list"><p><strong>Consumo Groq ({month})</strong></p><p>Consultas: {usage?.requests||0} / {usageConfig.monthlyRequests} · Tokens contabilizados: {usage?.accountedTokens||0} / {usageConfig.monthlyTokens}</p><p>Tokens informados: entrada {usage?.inputTokens||0} · saída {usage?.outputTokens||0} · solicitações sem medição final: {usage?.unsettled||0}</p><p>Custo estimado Groq: {hasRates(usageConfig)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(usage?.estimatedMicros||0)/1000000):"Tarifas não configuradas"} · não inclui Meta.</p></div>
   {canManage&&<details><summary>Limites de consumo e orçamento Groq</summary><form className="erp-compact-form" action={saveGrommaUsageConfig}>
    <input type="hidden" name="tenantCode" value={tenantCode}/>
@@ -32,6 +33,8 @@ export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canMan
    <label><span className="label">Tarifa saída por milhão de tokens em centavos de R$</span><input className="input" type="number" name="outputRateCents" min={0} max={1000000} defaultValue={usageConfig.outputRateCents} required/></label>
    <button className="btn" type="submit">Salvar limites</button>
   </form></details>}
+  </>}
+  {step==="automacoes"&&<>
   <p className="small muted">Contatos com consentimento: {contacts}. Aceito pela Meta não significa entregue ao cliente.</p>
   <div className="erp-stacked-list">{deliveries.map(d=><div key={d.kind+d.status}>{d.kind} · {d.status} · {d._count._all}</div>)}</div>
   {canManage&&<>
@@ -60,6 +63,8 @@ export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canMan
     </form>
    </details>
   </>}
+  </>}
+  {step==="conversas"&&<>
   <details><summary>Conversas com IA ({bot.length})</summary>{bot.map(c=><details key={c.id}><summary>{c.customerPhone}</summary>{c.messages.slice().reverse().map((m,i)=><p key={i}>{m.role}: {m.content}</p>)}<form action={takeGrommaConversation}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="conversationId" value={c.id}/><button className="btn" type="submit">Assumir atendimento</button></form></details>)}</details>
   <details><summary>Atendimento humano ({human.length})</summary>
    {human.map(c=><details key={c.id}><summary>{c.customerPhone||"Simulador"} · {c.updatedAt.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</summary>
@@ -68,5 +73,6 @@ export async function GrommaAiAutomationPanel({shopId,tenantCode,features,canMan
     <form action={resumeGrommaConversation}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="conversationId" value={c.id}/><button className="btn" type="submit">Devolver à IA</button></form>
    </details>)}
   </details>
+  </>}
  </article>;
 }

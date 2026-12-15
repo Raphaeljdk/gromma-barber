@@ -1,0 +1,17 @@
+.panel { border: 1px solid var(--gx-stroke); border-radius: 12px; background: var(--gx-paper); padding: 18px; margin-bottom: 16px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.heading small { color: var(--gx-secondary); font-size: 12px; font-weight: 600; }
+.heading h3 { color: var(--gx-ink); font-size: 22px; margin: 4px 0; }
+.heading p, .hint { color: var(--gx-secondary); font-size: 13px; margin: 0; }
+.progress { display: flex; gap: 4px; width: 130px; }
+.progress span { flex: 1; height: 5px; border-radius: 3px; background: var(--gx-stroke); }
+.progress .filled { background: var(--gx-purple); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 8px; margin: 18px 0 12px; }
+.steps a { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border: 1px solid var(--gx-stroke); border-radius: 8px; color: var(--gx-ink); text-decoration: none; font-size: 13px; font-weight: 600; min-width: 0; }
+.steps a span { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 25px; border-radius: 50%; background: var(--gx-paper-soft); color: var(--gx-secondary); }
+.steps a.active { border-color: var(--gx-purple); background: var(--gx-paper-soft); color: var(--gx-purple); }
+.steps a.active span { background: var(--gx-purple); color: white; }
+.steps a:hover, .steps a:focus-visible { border-color: var(--gx-purple); }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
+.footer a { display: inline-flex; align-items: center; gap: 6px; }
+@media(max-width: 520px) { .panel { padding: 12px; } .steps { grid-template-columns: repeat(2,minmax(0,1fr)); } .heading h3 { font-size: 19px; } }
