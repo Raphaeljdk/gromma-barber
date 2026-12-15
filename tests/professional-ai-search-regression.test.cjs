@@ -51,8 +51,10 @@ test("AI search is tenant authenticated, uses allowlisted IDs and local fallback
 });
 test("navigation prefetches page data only on intent, not a full reload",()=>{
  const side=read("components/erp-sidebar.tsx");
- assert.match(side,/onMouseEnter=\{\(\) => router\.prefetch\(/);
- assert.match(side,/onFocus=\{\(\) => router\.prefetch\(/);
+ assert.match(side,/onMouseEnter=\{\(\) => prefetchOnIntent\(/);
+ assert.match(side,/onFocus=\{\(\) => prefetchOnIntent\(/);
+ assert.match(side,/prefetch=\{false\}/);
+ assert.match(side,/onMouseLeave=\{cancelPrefetch\}/);
  assert.doesNotMatch(side,/window\.location\.href/);
 });
 

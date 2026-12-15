@@ -68,7 +68,7 @@ test("Promoções privadas, avaliação autenticada, Gromma IA e navegação",()
  for(const bad of ["marketing-agendamento-cliente","marketing-clientes-ausentes",
   "marketing-clientes-sem-preferencia","marketing-clientes-novos"])
    assert.equal(nav.includes(bad),false);
- assert.match(page,/moduleId !== "gromma-ia"/);
+ assert.match(page,/activeModule === "gromma-ia" && <section id="gromma-ia"/);
  assert.match(page,/activeModule==="mensagens"\)redirect/);
  assert.match(page,/LoyaltyPointsManager/);
  assert.match(page,/MarketingPromotions/);
