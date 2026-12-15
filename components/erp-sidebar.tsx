@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ClipboardList,
   FolderOpen,
+  GraduationCap,
   type LucideIcon,
   FileText,
   LayoutDashboard,
@@ -88,7 +89,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   avaliacoes: Star, unidades: Building2, equipe: UserRoundCog, servicos: Store,
   documentos: FileText, treinamentos: BookOpenCheck, configuracoes: Settings2,
   plano: BadgeDollarSign, financeiro: WalletCards, alertas: BellRing, totem: Store,
-  "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles, "gromma-ia": Sparkles, skills: BookOpenCheck,
+  "gromma-nf": ReceiptText, "financeiro-gromma-nf": ReceiptText, "standalone-gromma-ia": Sparkles, "gromma-ia": Sparkles, skills: GraduationCap,
   performance: LineChart, precificacao: Calculator,
 };
 
