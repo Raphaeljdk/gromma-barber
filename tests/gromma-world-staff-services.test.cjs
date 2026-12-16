@@ -19,7 +19,9 @@ test("time zones are IANA-valid worldwide and persist without Brazil-only allowl
 test("international language selector is accessible, persisted and honest about partial translation",()=>{
  const page=read("app/erp/[tenant]/page.tsx");
  const picker=read("components/erp-language-picker.tsx");
- assert.match(page,/<ErpLanguagePicker\/>/);
+ const account=read("components/erp-account-menu.tsx");
+ assert.match(page,/<ErpAccountMenu\b/);
+ assert.match(account,/<ErpLanguagePicker\s*\/>/);
  for(const lang of ["pt-BR","en","es","fr","de","it"])
   assert.ok(picker.includes('id:"'+lang+'"'),"Missing "+lang);
  assert.match(picker,/localStorage\.setItem\("gromma-locale"/);
