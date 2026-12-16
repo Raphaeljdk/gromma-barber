@@ -1,0 +1,63 @@
+/* Visual refinements: dashboard indicators, navigation, cashier and inventory. */
+@media (min-width:851px){
+  html .tenant-erp:not(:has(.erp-sidebar.is-collapsed)){grid-template-columns:260px minmax(0,1fr);}
+  html .tenant-erp:has(.professional-registration-page):not(:has(.erp-sidebar.is-collapsed)){grid-template-columns:260px minmax(0,1fr);}
+}
+@media (min-width:851px) and (max-width:1150px){
+  html .tenant-erp:not(:has(.erp-sidebar.is-collapsed)),
+  html .tenant-erp:has(.professional-registration-page):not(:has(.erp-sidebar.is-collapsed)){grid-template-columns:248px minmax(0,1fr);}
+}
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-row > .erp-nav-item,
+html .tenant-erp .erp-sidebar:not(.is-collapsed) .erp-nav .erp-nav-tree-item.is-nested > .erp-nav-tree-row > .erp-nav-item{font-size:13px!important;line-height:1.4!important;}
+html .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sector-copy strong{font-size:11px!important;}
+html .tenant-erp #agenda {gap:10px;}
+html .tenant-erp #agenda .section-head {margin-top:0;padding-top:0;margin-bottom:4px;}
+html .tenant-erp #agenda .agenda-page-title {font-size:clamp(1.25rem,2vw,1.65rem);font-weight:750;line-height:1.2;margin:4px 0 0;color:var(--gx-ink);}
+html[data-theme] .tenant-erp .agenda-interactive {--erp-gold:var(--gx-purple);--gold-2:var(--gx-purple);--agenda-highlight:var(--gx-purple);}
+html[data-theme] .tenant-erp .agenda-dashboard-panel .agenda-summary-grid article .agenda-kpi-value{display:inline-flex;align-items:center;gap:9px;justify-content:flex-start;}
+.tenant-erp .agenda-kpi-dot {display:inline-block;flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:var(--dot,#64748b);}
+.tenant-erp [data-tone="green"].agenda-kpi-dot{--dot:#188459;}
+.tenant-erp [data-tone="red"].agenda-kpi-dot{--dot:#ca424a;}
+.tenant-erp [data-tone="gray"].agenda-kpi-dot{--dot:#7b8491;}
+.tenant-erp [data-tone="orange"].agenda-kpi-dot{--dot:#e87824;}
+.tenant-erp [data-tone="blue"].agenda-kpi-dot{--dot:#347bd5;}
+.tenant-erp [data-tone="teal"].agenda-kpi-dot{--dot:#0d9488;}
+.tenant-erp [data-tone="purple"].agenda-kpi-dot{--dot:#7464d9;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item),
+html[data-theme] .tenant-erp .agenda-status-legend i.scheduled {--gromma-status-color:#188459;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).confirmed,
+html[data-theme] .tenant-erp .agenda-status-legend i.confirmed {--gromma-status-color:#12816b;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).checked-in,
+html[data-theme] .tenant-erp .agenda-status-legend i.checked-in{--gromma-status-color:#347bd5;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).service,
+html[data-theme] .tenant-erp .agenda-status-legend i.service{--gromma-status-color:#7464d9;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).completed,
+html[data-theme] .tenant-erp .agenda-status-legend i.completed{--gromma-status-color:#7b8491;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).canceled,
+html[data-theme] .tenant-erp .agenda-status-legend i.canceled{--gromma-status-color:#a72b42;}
+html[data-theme] .tenant-erp .agenda-interactive :is(.agenda-appointment,.agenda-week-item,.agenda-month-item).no-show,
+html[data-theme] .tenant-erp .agenda-status-legend i.no-show{--gromma-status-color:#ca424a;}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-status-legend i{background:var(--gromma-status-color);box-shadow:none;width:9px;height:9px;}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-status-legend span{font-size:.72rem;line-height:1.4;}
+html[data-theme] .tenant-erp #caixa article.demo-metric[data-finance-tone="in"]{background:#edf8f1!important;border-color:#c9e6d4!important;border-top-color:#18794e!important;}
+html[data-theme] .tenant-erp #caixa article.demo-metric[data-finance-tone="out"]{background:#fff1f2!important;border-color:#f0cbd0!important;border-top-color:#b53e45!important;}
+html[data-theme="dark"] .tenant-erp #caixa article.demo-metric[data-finance-tone="in"]{background:#20382e!important;border-color:#375848!important;border-top-color:#70d7a5!important;}
+html[data-theme="dark"] .tenant-erp #caixa article.demo-metric[data-finance-tone="out"]{background:#3c2930!important;border-color:#6a4149!important;border-top-color:#f28c94!important;}
+html .tenant-erp #estoque .stock-entry-head{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:12px;}
+html .tenant-erp #estoque .stock-entry-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:9px;}
+html .tenant-erp #estoque .stock-entry-actions .btn{white-space:normal;text-align:center;}
+html .tenant-erp #estoque-compras .stock-balance-table :is(th,td){font-size:.86rem!important;line-height:1.45;}
+html .tenant-erp #estoque-compras .stock-balance-table th{font-weight:700;}
+html .tenant-erp #estoque-compras .stock-balance-table td .stock-balance-sku{font-size:.77rem!important;}
+html .tenant-erp #estoque-compras .stock-balance-table :is(.input,.btn){font-size:.83rem!important;}
+html[data-theme] .tenant-erp #clientes .erp-quick-create > summary.customer-create-trigger{display:inline-flex!important;width:fit-content;max-width:100%;min-height:40px!important;padding:10px 13px!important;gap:7px;font-size:.74rem!important;font-weight:700;border-radius:8px;background:var(--gx-button)!important;color:var(--gx-on-button)!important;cursor:pointer;list-style:none;}
+.tenant-erp #clientes .customer-create-trigger::marker{content:"";}
+.tenant-erp #clientes .customer-create-trigger::-webkit-details-marker{display:none;}
+.tenant-erp .club-contract-field{display:grid;gap:12px;}
+.tenant-erp .club-contract-field .textarea{min-height:110px;resize:vertical;}
+.tenant-erp .club-contract-file{display:grid;gap:8px;max-width:100%;padding:12px;border:1px dashed var(--gx-stroke-strong);border-radius:9px;background:var(--gx-paper-soft);}
+.tenant-erp .club-contract-file .btn{width:fit-content;max-width:100%;}
+.tenant-erp .club-contract-file input[type=file]{max-width:100%;font-size:.85rem;color:var(--gx-ink);}
+.tenant-erp .club-contract-file input::file-selector-button{background:var(--gx-button);color:var(--gx-on-button);border:0;border-radius:7px;padding:9px 12px;margin-right:9px;cursor:pointer;}
+.tenant-erp .club-contract-file a{overflow-wrap:anywhere;}
+@media(max-width:650px){html .tenant-erp #estoque .stock-entry-actions .btn{flex:1 1 135px;}html .tenant-erp #estoque-compras .stock-balance-table td::before{font-size:.82rem;}}

@@ -22,6 +22,7 @@ import "./gromma-kpi-totem.css";
 import "./totem-appearance.css";
 import "./gromma-account-header.css";
 import "./customer-portal.css";
+import "./gromma-operations-refinement.css";
 
 export const metadata = {
   title: "GROMMA BARBER",

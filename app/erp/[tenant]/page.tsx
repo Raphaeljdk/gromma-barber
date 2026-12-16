@@ -1387,7 +1387,7 @@ export async function TenantERPView({
           {valueOf("checkoutError") && <div role="alert" className="notice error-notice">{valueOf("checkoutError")}</div>}
           {valueOf("checkoutOk") && <div role="status" className="notice success">Comanda atualizada.</div>}
           <div className="section-head">
-            <div><div className="eyebrow">Agenda operacional</div><h2>Agenda, disponibilidade e fila de espera</h2></div>
+            <div><div className="eyebrow">Agenda operacional</div><h1 className="agenda-page-title">Agenda, disponibilidade e fila de espera</h1></div>
             <StatusPill tone="ready">Operacional</StatusPill>
           </div>
 
@@ -1471,7 +1471,7 @@ export async function TenantERPView({
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {canOperate && (
           <details className="erp-quick-create">
-            <summary><Plus size={18} /> Cadastrar novo cliente <small>Dados pessoais e prontuário</small></summary>
+            <summary className="btn customer-create-trigger"><Plus size={16} /> Cadastrar novo cliente</summary>
             <form action={createCustomer} className="erp-quick-form">
               <input type="hidden" name="tenantCode" value={tenantCode} />
               <label><span className="label">Nome</span><input className="input" name="name" required maxLength={120} placeholder="Nome completo" /></label>
@@ -1744,7 +1744,7 @@ export async function TenantERPView({
             view={activeModule as ClubManagementModule} month={valueOf("clubeMes")} query={qs}
             isOwner={isOwner} ok={actionOk} error={actionError}/>}
 
-        {activeModule==="clube-planos"&&<ClubPlansPanel tenantCode={tenantCode} plans={workspace.clubPlans} services={shop.services.map(s=>({id:s.id,name:s.name}))} products={await prisma.product.findMany({where:{barberShopId:shop.id,active:true},select:{id:true,name:true}})} categories={workspace.stockCategories.map(s=>({id:s,name:s}))} professionals={shop.users.filter(u=>["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=>({id:u.id,name:u.name}))} isOwner={isOwner} ok={actionOk} error={actionError}/>}
+        {activeModule==="clube-planos"&&<ClubPlansPanel tenantCode={tenantCode} plans={workspace.clubPlans} contractFiles={isOwner ? await prisma.clubPlanContract.findMany({where:{barberShopId:shop.id},select:{planId:true,fileName:true,size:true}}) : []} services={shop.services.map(s=>({id:s.id,name:s.name}))} products={await prisma.product.findMany({where:{barberShopId:shop.id,active:true},select:{id:true,name:true}})} categories={workspace.stockCategories.map(s=>({id:s,name:s}))} professionals={shop.users.filter(u=>["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=>({id:u.id,name:u.name}))} isOwner={isOwner} ok={actionOk} error={actionError}/>}
         {Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,activeModule) && <ManagementFinanceReport view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
         {Object.hasOwn(PROFESSIONAL_REPORTS,activeModule) && <ProfessionalReports view={activeModule} shopId={shop.id} tenantCode={tenantCode} workspace={workspace} query={qs}/>}
         {SUBSCRIPTION_REPORTS[activeModule] && <SubscriptionReports report={activeModule} tenantCode={tenantCode} shopId={shop.id} workspace={workspace} canFinance={isOwner} searchParams={qs} />}
@@ -2141,7 +2141,7 @@ export async function TenantERPView({
 
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
         {activeModule === "estoque" && <section id="estoque" className="demo-section">
-          <div className="section-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`}>Ajuste de estoque →</Link>}</div>
+          <div className="section-head stock-entry-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div><div className="stock-entry-actions">{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`}>Ajuste de estoque →</Link>}</div></div>
           {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
           {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
           {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
@@ -3000,7 +3000,7 @@ export async function TenantERPView({
           <div className="gromma-context-plan">Plano {plan.name}</div>
         </div>
 
-        <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
+        {activeModule !== "agenda" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
           <div>
             <div className="eyebrow">{activeModule==="dashboard"?"Painel principal":"Gestão do negócio"}</div>
             <h1>{moduleId === "dashboard" ? shop.tradeName : activeModuleTitle}</h1>
@@ -3010,7 +3010,7 @@ export async function TenantERPView({
             <span className="badge approved">Operação ativa</span>
             <span className="badge">Plano {plan.name}</span>
           </div>}
-        </header>
+        </header>}
 
         <Suspense key={activeModule} fallback={<div className="card erp-workspace-card" role="status" aria-live="polite" style={{minHeight: 160, padding: 20}}>
           <p className="small muted">Carregando {activeModuleTitle}…</p>

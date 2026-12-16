@@ -10,6 +10,7 @@ import { calculateCommission } from "@/lib/commission-calculation";
 import { agendaReturnHref, isAgendaDate } from "@/lib/agenda";
 
 import type { Prisma } from "@prisma/client";
+import { readClubContractFile } from "@/lib/club-plan-contract-file";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -78,6 +79,7 @@ async function persistWorkspace(
   shop: WorkspaceShop,
   mutate: (workspace: ErpWorkspace) => void,
   audit?: { action: string; actor: string; details: Record<string, unknown> },
+  after?: (tx: Prisma.TransactionClient) => Promise<void>,
 ) {
   await prisma.$transaction(async tx => {
     const fresh = await tx.barberShop.findUnique({ where: { id: shop.id } });
@@ -85,6 +87,7 @@ async function persistWorkspace(
     const workspace = cloneWorkspace(readWorkspace(fresh.enabledFeatures));
     mutate(workspace);
     await tx.barberShop.update({ where: { id: shop.id }, data: { enabledFeatures: writeWorkspace(fresh.enabledFeatures, workspace) } });
+    if (after) await after(tx);
     if (audit) await tx.adminAuditLog.create({ data: { barberShopId: shop.id,
       action: audit.action, adminEmail: audit.actor, details: audit.details as Prisma.InputJsonValue } });
   }, { isolationLevel: "Serializable" });
@@ -182,9 +185,11 @@ export async function saveClubPlan(formData: FormData) {
   if (name.length < 2 || monthlyAmount < 0) redirect(`${path}?erro=plano`);
 
   try {
+    const contract = formData.has("advancedPlan") ? await readClubContractFile(formData.get("contractFile")) : null;
+    const planId = workspaceId("club");
     await persistWorkspace(shop, (workspace) => {
       workspace.clubPlans.unshift({
-        id: workspaceId("club"),
+        id: planId,
         name,
         monthlyAmount,
         visitsPerMonth: visitsRaw > 0 ? Math.round(visitsRaw) : null,
@@ -193,7 +198,7 @@ export async function saveClubPlan(formData: FormData) {
         active: true,
         createdAt: new Date().toISOString(),
       });
-    });
+    }, undefined, contract ? async tx => { await tx.clubPlanContract.create({data:{barberShopId:shop.id,planId,...contract}}); } : undefined);
   } catch (error) {
     console.error("Failed to save club plan", error);
     redirect(`${path}?erro=banco`);
@@ -214,6 +219,7 @@ export async function editClubPlan(formData: FormData) {
   const benefits = value(formData, "benefits", 600);
   if (name.length < 2 || !Number.isFinite(monthlyAmount) || monthlyAmount < 0 || !Number.isFinite(visits) || visits < 0) redirect(`${path}?erro=plano`);
   try {
+    const contract = formData.has("advancedPlan") ? await readClubContractFile(formData.get("contractFile")) : null;
     await persistWorkspace(shop, workspace => {
       const plan = workspace.clubPlans.find(item => item.id === planId);
       if (!plan) throw new Error("Plan not found");
@@ -222,7 +228,7 @@ export async function editClubPlan(formData: FormData) {
       plan.visitsPerMonth = visits > 0 ? Math.round(visits) : null;
       plan.benefits = benefits;
       if(formData.has("advancedPlan"))Object.assign(plan,planExtras(formData));
-    });
+    }, undefined, contract ? async tx => { await tx.clubPlanContract.upsert({where:{barberShopId_planId:{barberShopId:shop.id,planId}},create:{barberShopId:shop.id,planId,...contract},update:contract}); } : undefined);
   } catch (error) { console.error("Failed to edit club plan", error); redirect(`${path}?erro=plano`); }
   revalidatePath(`/erp/${encodeURIComponent(tenantCode)}`, "layout");
   redirect(`${path}?ok=plano-editado`);
