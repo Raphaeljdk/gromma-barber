@@ -1,0 +1,29 @@
+.customer-portal{min-height:100dvh;background:#eef1f5;color:#162330;padding:18px 12px 48px;font-family:system-ui,sans-serif}
+.customer-portal-wrap{max-width:760px;margin:0 auto;display:grid;gap:14px}
+.customer-portal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px 12px}
+.customer-portal-header>a:first-child{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-size:1.1rem}
+.customer-portal-header>a:last-child{color:#475568;font-size:.86rem}
+.customer-portal-header img{object-fit:contain;border-radius:10px}
+.customer-portal-monogram{height:44px;width:44px;display:grid;place-items:center;background:#172733;color:white;border-radius:10px;font-weight:800}
+.customer-portal-card{min-width:0;background:white;border:1px solid #dce1e8;border-radius:15px;padding:18px;display:grid;gap:12px}
+.customer-portal-auth{max-width:460px;width:100%;margin:0 auto}
+.customer-portal h1,.customer-portal h2{margin:0;color:#162330;line-height:1.2}
+.customer-portal h1{font-size:1.65rem}.customer-portal h2{font-size:1.15rem}
+.customer-portal p{margin:0;color:#526174;font-size:.9rem;line-height:1.45}
+.customer-portal-fields{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}
+.customer-portal-fields>label{display:grid;gap:5px;color:#263748;font-size:.84rem;font-weight:700}
+.customer-portal-fields>label>input,.customer-portal-fields select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #cbd3dd;border-radius:9px;padding:9px;color:#162330;background:white;font:inherit;font-size:16px}
+.customer-portal-primary,.customer-portal-secondary,.customer-portal-times button{border:1px solid #cbd3dd;background:white;color:#172733;padding:10px 13px;border-radius:9px;min-height:44px;font:inherit;font-weight:700;cursor:pointer}
+.customer-portal-primary{background:#172733;border-color:#172733;color:white}
+.customer-portal button:disabled{opacity:.5;cursor:not-allowed}
+.customer-portal-services{display:grid;gap:6px;margin-top:8px}
+.customer-portal-service{display:flex;align-items:center;gap:8px;padding:11px;border:1px solid #dce1e8;border-radius:9px}
+.customer-portal-service span{flex:1;min-width:0}.customer-portal-service small{display:block;color:#657282}.customer-portal-service b{font-size:.84rem;white-space:nowrap}
+.customer-portal-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px;margin-top:8px}
+.customer-portal-times button[aria-pressed=true]{background:#172733;color:white}
+.customer-portal-message{padding:10px;border:1px solid #cbd3dd;border-radius:8px;background:#f4f7fa}
+.customer-portal-visit{display:grid;gap:4px;border-top:1px solid #e2e5eb;padding:12px 0 0;font-size:.9rem}
+.customer-portal-visit span{color:#526174}
+.customer-portal-visit-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}
+.customer-portal-small{font-size:.8rem!important}
+.customer-portal a{color:#234a6f}
