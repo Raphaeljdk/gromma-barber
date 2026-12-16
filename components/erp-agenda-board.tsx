@@ -117,7 +117,7 @@ const STATUS_LABELS: Record<string, string> = {
   CONFIRMED: "Confirmado",
   CHECKED_IN: "No local",
   IN_SERVICE: "Em atendimento",
-  COMPLETED: "Concluído",
+  COMPLETED: "Finalizado",
   CANCELED: "Cancelado",
   NO_SHOW: "Não compareceu",
 };
@@ -202,8 +202,8 @@ function AgendaLegend({planNames}:{planNames:string[]}) {
     { icon: Store, label: "Agendado pelo totem" },
     { icon: Sparkles, label: "Primeira visita" },
     { icon: Cake, label: "Aniversariante do dia" },
-    { icon: Crown, label: "Com plano" },
-    { icon: UserRound, label: "Sem plano" },
+    { icon: Crown, label: "Com plano", tone: "orange" },
+    { icon: UserRound, label: "Sem plano", tone: "green" },
     { icon: MapPin, label: "Cliente no local" },
   ];
   return (
@@ -212,10 +212,10 @@ function AgendaLegend({planNames}:{planNames:string[]}) {
         <span>Legendas dos agendamentos</span>
       </div>
       <div className="agenda-information-legend">
-        {signals.map(({ icon: Icon, label }) => (
+        {signals.map(({ icon: Icon, label, tone }) => (
           <span key={label}>
             <Icon size={15} aria-hidden="true" />
-            {label}
+            {label}{tone && <i className="agenda-kpi-dot" data-tone={tone} aria-hidden="true" />}
           </span>
         ))}
       </div>
@@ -596,43 +596,50 @@ export function ErpAgendaBoard({
     {
       icon: CalendarDays,
       label: "Agendados",
+      tone: "green",
       value: dayAppointments.filter((item) =>
         ["SCHEDULED", "CONFIRMED"].includes(item.status),
       ).length,
     },
     {
-      icon: Clock3,
-      label: "Em atendimento",
-      value: dayAppointments.filter((item) => item.status === "IN_SERVICE")
+      icon: UserRound,
+      label: "Não compareceu",
+      tone: "red",
+      value: dayAppointments.filter((item) => item.status === "NO_SHOW")
         .length,
     },
     {
       icon: Users,
-      label: "Concluídos",
+      label: "Finalizados",
+      tone: "gray",
       value: dayAppointments.filter((item) => item.status === "COMPLETED")
         .length,
     },
-    { icon: Clock3, label: "Horários livres", value: availableSlots.length },
+    { icon: Clock3, label: "Horários livres", tone: "teal", value: availableSlots.length },
     {
       icon: Users,
       label: "Ocupação",
+      tone: "purple",
       value: `${capacity ? Math.round((occupiedSlots / capacity) * 100) : 0}%`,
     },
     {
       icon: UserRound,
       label: "Clientes sem plano",
+      tone: "green",
       value: countCustomers(activeDay.filter((item) => !item.hasPlan)),
       filter: "without-plan",
     },
     {
       icon: Crown,
       label: "Clientes com plano",
+      tone: "orange",
       value: countCustomers(activeDay.filter((item) => item.hasPlan)),
       filter: "with-plan",
     },
     {
       icon: MapPin,
       label: "No local",
+      tone: "blue",
       value: countCustomers(
         activeDay.filter((item) =>
           ["CHECKED_IN", "IN_SERVICE"].includes(item.status),
@@ -747,7 +754,7 @@ export function ErpAgendaBoard({
           <section className="agenda-dashboard-panel" aria-label="Indicadores do dia">
             <div className="agenda-dashboard-head"><span>Indicadores do dia</span><strong>{dateLabel(selectedDate, { day: "2-digit", month: "2-digit" })}</strong></div>
             <div className="agenda-summary-grid">
-              {summaries.map(({ icon: Icon, label, value, filter }) => (
+              {summaries.map(({ icon: Icon, label, value, filter, tone }) => (
                 <article
                   className={
                     filter && selectedClientFilter === filter ? "selected" : ""
@@ -765,7 +772,7 @@ export function ErpAgendaBoard({
                       <Icon size={18} />
                       <span>
                         <small>{label}</small>
-                        <strong>{value}</strong>
+                        <strong className="agenda-kpi-value">{value}<i className="agenda-kpi-dot" data-tone={tone} aria-hidden="true" /></strong>
                       </span>
                     </Link>
                   ) : (
@@ -773,7 +780,7 @@ export function ErpAgendaBoard({
                       <Icon size={18} />
                       <div>
                         <span>{label}</span>
-                        <strong>{value}</strong>
+                        <strong className="agenda-kpi-value">{value}<i className="agenda-kpi-dot" data-tone={tone} aria-hidden="true" /></strong>
                       </div>
                     </>
                   )}

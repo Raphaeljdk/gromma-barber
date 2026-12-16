@@ -113,6 +113,7 @@ model BarberShop {
   grommaAiUsage GrommaAiUsage[]
   metaConnection GrommaMetaConnection?
   portalAccounts CustomerPortalAccount[]
+  clubPlanContracts ClubPlanContract[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -497,4 +498,18 @@ model CustomerPortalAccount {
   @@unique([barberShopId, email])
   @@unique([barberShopId, document])
   @@unique([barberShopId, phone])
+}
+
+model ClubPlanContract {
+  id           String   @id @default(cuid())
+  barberShopId String
+  planId       String
+  fileName     String
+  contentType  String
+  content      Bytes
+  size         Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  barberShop BarberShop @relation(fields:[barberShopId], references:[id], onDelete:Cascade)
+  @@unique([barberShopId, planId])
 }
