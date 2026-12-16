@@ -18,7 +18,7 @@ const mod = {exports:{}};
 new Function("module","exports",compiled)(mod,mod.exports);
 
 test("Caixa is a single header link, not a fixed overlay",()=>{
-  const header = erp.slice(erp.indexOf('<div className="erp-topbar">'),erp.indexOf('<div className="erp-enterprise-context'));
+  const header = erp.slice(erp.indexOf('<div className="erp-topbar erp-account-topbar">'),erp.indexOf('<div className="erp-enterprise-context'));
   assert.match(header, /className="erp-header-cash"/);
   assert.match(header, /href=\{`\/erp\/\$\{encodeURIComponent\(tenantCode\)\}\/caixa`\}/);
   assert.equal((erp.match(/aria-label="Abrir caixa"/g)||[]).length,1);
