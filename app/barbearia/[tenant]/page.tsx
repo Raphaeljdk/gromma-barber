@@ -39,7 +39,10 @@ export default async function PublicBarbershop({params}:{params:Promise<{tenant:
           <div><strong style={{fontSize:20}}>{shop.tradeName}</strong>
             <p style={{margin:"4px 0",opacity:.7}}>{shop.city} / {shop.state}</p></div>
         </div>
-        <Link href="/cliente/login" style={{color:"#f5f3ed",fontSize:13}}>Acesso da equipe</Link>
+        <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <Link href={"/barbearia/"+encodeURIComponent(tenant)+"/cliente"} style={{background:brand.accentColor,color:"#101820",fontWeight:750,padding:"10px 14px",borderRadius:9}}>Minha conta · Agendar</Link>
+          <Link href="/cliente/login" style={{color:"#f5f3ed",fontSize:13}}>Acesso da equipe</Link>
+        </div>
       </header>
       <section style={{marginTop:28,background:cardTone,borderRadius:20,overflow:"hidden"}}>
         {brand.coverImageUrl&&<img src={brand.coverImageUrl} alt={"Apresentação de "+shop.tradeName}

@@ -202,8 +202,12 @@ export default async function BarberShopDetail({
                 <div className="feature-list">{PLAN_FEATURES.PRO.filter((item) => !essentialSet.has(item)).map((feature) => <span className="feature" key={feature}>{feature}</span>)}</div>
               </div>
 
+              <label><span className="label">Senha inicial do proprietário (opcional)</span><input className="input" name="ownerPassword" type="password" autoComplete="new-password" minLength={10} maxLength={128} placeholder="Mínimo de 10 caracteres" /><small className="muted">Preencha para definir o acesso ao ERP; deixe em branco para manter a senha existente.</small></label>
+              {qs.erro === "senha" && <p role="alert">A senha precisa ter entre 10 e 128 caracteres.</p>}
               <label><span className="label">Observação interna</span><textarea className="textarea" name="adminNotes" defaultValue={shop.adminNotes ?? ""} /></label>
-              <button className="btn" name="action" value="approve" type="submit">Aprovar e provisionar ERP</button>
+              <button className="btn" name="action" value="approve_owner_pilot" type="submit">Liberar piloto do proprietário · Pro grátis</button>
+              <p className="muted small">Piloto: todos os recursos do Pro, sem mensalidade, implantação ou data de cobrança. A administração deverá decidir quando iniciar a comercialização.</p>
+              <button className="btn secondary" name="action" value="approve" type="submit">Aprovar e provisionar ERP (plano regular)</button>
               <div className="grid grid-2">
                 <button className="btn secondary" name="action" value="pending" type="submit">Voltar para pendente</button>
                 <button className="btn danger" name="action" value="block" type="submit">Bloquear acesso</button>

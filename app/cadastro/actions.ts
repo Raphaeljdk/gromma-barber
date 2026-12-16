@@ -15,9 +15,10 @@ export async function registerBarberShop(formData: FormData) {
   const phone = clean(formData.get("phone"));
   const city = clean(formData.get("city"));
   const state = clean(formData.get("state")).toUpperCase().slice(0, 2);
-  const requestedPlan = clean(formData.get("requestedPlan")) === "PRO" ? "PRO" : "ESSENTIAL";
+  // A administração define os recursos de cada empresa durante o piloto.
+  const requestedPlan = "ESSENTIAL";
 
-  if (!tradeName || !ownerName || document.length < 11 || !email.includes("@") || !phone || !city || state.length !== 2) {
+  if (!tradeName || !ownerName || ![11,14].includes(document.length) || !email.includes("@") || !phone || !city || state.length !== 2) {
     redirect("/cadastro?erro=dados");
   }
 
