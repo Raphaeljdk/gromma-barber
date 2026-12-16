@@ -47,16 +47,15 @@ import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { logoutTenant } from "@/app/cliente/actions";
 import { brl, PLAN_CONFIG, PLAN_FEATURES } from "@/lib/plans";
-import { BackButton } from "@/components/back-button";
 import { DemoCommissionPay } from "@/components/demo-commission-pay";
-import { ErpSidebar } from "@/components/erp-sidebar";
+import { ErpSidebar, ErpMobileNavigationProvider, ErpMobileMenuButton } from "@/components/erp-sidebar";
+import { ErpAccountMenu } from "@/components/erp-account-menu";
 import { ArchiveProfessionalButton } from "@/components/archive-professional-button";
 import { CustomerPhotos } from "@/components/customer-photos";
 import { CustomerDeactivateButton } from "@/components/customer-deactivate-button";
 import { ErpCommandPalette } from "@/components/erp-command-palette";
 import { SectionPagination } from "@/components/section-pagination";
 import { ErpListToolbar } from "@/components/erp-list-toolbar";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {effectiveServiceMinutes,dueServiceRepurchases} from "@/lib/service-scheduling";
 import {ServiceRepurchaseReminders} from "@/components/service-repurchase-reminders";
 import {ServiceEditDialog} from "@/components/service-edit-dialog";
@@ -74,7 +73,6 @@ import {CustomerReports} from "@/components/customer-reports";
 import {CUSTOMER_REPORTS} from "@/lib/customer-reports-model";
 import {FinanceCurrentDashboard} from "@/components/finance-current-dashboard";
 import {classifyFinanceExpense,classifyFinanceOrigin,type FinanceOverviewRow,type FinanceRefundRow} from "@/lib/finance-overview";
-import { ErpLanguagePicker } from "@/components/erp-language-picker";
 import { CommandCheckout } from "@/components/command-checkout";
 import { CashRegister } from "@/components/cash-register";
 import { CashHistory } from "@/components/cash-history";
@@ -2942,6 +2940,7 @@ export async function TenantERPView({
 
   return (
     <InventoryNotificationProvider key={tenantCode + ":" + (viewer.type === "TENANT" ? viewer.userId : "admin")} tenantCode={tenantCode} enabled={isOwner}>
+    <ErpMobileNavigationProvider>
     <main className="demo-shell tenant-erp">
       <ErpSidebar
         business={shop.tradeName}
@@ -2964,7 +2963,7 @@ export async function TenantERPView({
       />
 
       <section className="demo-main erp-main">
-        <div className="erp-topbar">
+        <div className="erp-topbar erp-account-topbar">
           <div className="erp-breadcrumbs" aria-label="Breadcrumb">
             <Link href="/">GROMMA</Link>
             <span>/</span>
@@ -2976,15 +2975,19 @@ export async function TenantERPView({
             <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
           </div>
           <div className="erp-top-actions">
-            <BackButton fallback="/login" label="Voltar" />
-            <ErpLanguagePicker/>
-            <a href={supportHref} className="nav-quiet-link">Suporte</a>
-            <ThemeToggle />
-            {isOwner && <InventoryNotificationBell tenantCode={tenantCode} />}
+            <ErpMobileMenuButton />
             <Link className="erp-header-cash" href={`/erp/${encodeURIComponent(tenantCode)}/caixa`} aria-label="Abrir caixa">
               <WalletCards size={17} aria-hidden="true" />
               <span>Caixa</span>
             </Link>
+            {isOwner && <InventoryNotificationBell tenantCode={tenantCode} />}
+            <ErpAccountMenu
+              name={viewer.type === "TENANT" ? shop.users.find(user => user.id === viewer.userId)?.name || viewer.email : "Administrador"}
+              email={viewer.email}
+              role={viewerRole}
+              supportHref={supportHref}
+              logoutAction={viewer.type === "TENANT" ? logoutTenant : undefined}
+            />
           </div>
         </div>
 
@@ -3016,6 +3019,7 @@ export async function TenantERPView({
         </div>}><WorkspaceContent /></Suspense>
       </section>
     </main>
+    </ErpMobileNavigationProvider>
     </InventoryNotificationProvider>
   );
 }
