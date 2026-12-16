@@ -1,0 +1,77 @@
+/* ERP account and compact header — loaded after the legacy shell overrides. */
+html .tenant-erp .erp-account-topbar { isolation:isolate; z-index:40; }
+html .tenant-erp .erp-account-topbar .erp-top-actions { flex-wrap:nowrap; position:relative; }
+html .tenant-erp .erp-header-menu { display:none; }
+html .tenant-erp .erp-account { position:relative; flex:none; min-width:0; }
+html .tenant-erp .erp-account-trigger {
+  display:flex; align-items:center; gap:7px; min-height:40px; padding:4px 8px 4px 4px;
+  border:1px solid var(--gx-stroke); border-radius:10px; background:var(--gx-paper);
+  color:var(--gx-ink); font:inherit; cursor:pointer; max-width:190px;
+}
+html .tenant-erp .erp-account-avatar {
+  display:grid; place-items:center; width:32px; height:32px; flex:none;
+  border-radius:50%; background:var(--gx-selection); color:var(--gx-ink);
+  font-size:.78rem; font-weight:800; letter-spacing:0;
+}
+html .tenant-erp .erp-account-trigger-name { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.78rem; font-weight:750; }
+html .tenant-erp .erp-account-chevron { flex:none; color:var(--gx-secondary); }
+html .tenant-erp .erp-account-panel {
+  position:absolute; top:calc(100% + 8px); right:0; z-index:92;
+  width:min(320px,calc(100vw - 24px)); box-sizing:border-box;
+  max-height:min(70vh,480px); overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--gx-stroke); border-radius:14px; background:var(--gx-paper);
+  color:var(--gx-ink); box-shadow:0 12px 35px rgba(0,0,0,.16);
+}
+html .tenant-erp .erp-account-panel[hidden] { display:none; }
+html .tenant-erp .erp-account-identity { display:flex; align-items:center; gap:12px; padding:15px; border-bottom:1px solid var(--gx-stroke); }
+html .tenant-erp .erp-account-identity .erp-account-avatar { width:42px; height:42px; font-size:.95rem; }
+html .tenant-erp .erp-account-identity > div { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+html .tenant-erp .erp-account-identity strong { font-size:.9rem; }
+html .tenant-erp .erp-account-identity span:not(.erp-account-avatar),html .tenant-erp .erp-account-identity small { color:var(--gx-secondary); font-size:.75rem; }
+html .tenant-erp .erp-account-preferences { display:grid; gap:6px; padding:10px 12px; border-bottom:1px solid var(--gx-stroke); }
+html .tenant-erp .erp-account-preference { display:flex; align-items:center; justify-content:space-between; gap:9px; min-height:44px; font-size:.8rem; font-weight:650; }
+html .tenant-erp .erp-account-panel .gromma-language-picker,
+html .tenant-erp .erp-account-panel .theme-toggle { min-height:40px; max-width:100%; color:var(--gx-ink); background:var(--gx-paper-soft); border:1px solid var(--gx-stroke); }
+html .tenant-erp .erp-account-panel .theme-toggle span { display:inline; }
+html .tenant-erp .erp-account-links { display:grid; gap:2px; padding:7px; }
+html .tenant-erp .erp-account-links > a,
+html .tenant-erp .erp-account-links > .nav-back,
+html .tenant-erp .erp-account-links .erp-account-logout {
+  display:flex; align-items:center; justify-content:flex-start; gap:10px;
+  width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:8px;
+  box-sizing:border-box; background:transparent; color:var(--gx-ink);
+  font:inherit; font-size:.82rem; font-weight:650; text-decoration:none; cursor:pointer;
+}
+html .tenant-erp .erp-account-links form { margin:0; }
+html .tenant-erp .erp-account-links .erp-account-logout { color:#b84550; }
+html .tenant-erp .erp-account-links :is(a,button):hover,
+html .tenant-erp .erp-account-trigger:hover { background:var(--gx-paper-soft); }
+html .tenant-erp .erp-account-topbar :is(button,a,select):focus-visible { outline:2px solid var(--gx-purple); outline-offset:2px; }
+@media (max-width:850px) {
+  html .tenant-erp .erp-account-topbar { padding:10px 12px; gap:8px; }
+  html .tenant-erp .erp-account-topbar .erp-top-actions {
+    display:flex; width:100%; min-width:0; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:7px;
+  }
+  html .tenant-erp .erp-account-topbar .erp-header-menu {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none;
+    margin-right:auto; height:44px; min-height:44px; padding:0 10px;
+    border:1px solid var(--gx-stroke); border-radius:9px; background:var(--gx-paper);
+    color:var(--gx-ink); font:inherit; font-size:.82rem; font-weight:750; cursor:pointer;
+  }
+  html .tenant-erp .erp-account-topbar .erp-header-cash { margin-left:0; height:44px; min-height:44px; padding:0 10px; }
+  html .tenant-erp .erp-account-topbar .erp-notify-button { width:44px; height:44px; border-radius:9px; }
+  html .tenant-erp .erp-account-topbar .erp-notify { position:static; }
+  html .tenant-erp .erp-account-topbar .erp-notify-panel { right:0; width:min(380px,100%); }
+  html .tenant-erp .erp-account-topbar .erp-account { position:static; }
+  html .tenant-erp .erp-account-trigger { justify-content:center; width:44px; height:44px; min-height:44px; padding:0; }
+  html .tenant-erp .erp-account-trigger-name,html .tenant-erp .erp-account-chevron { display:none; }
+  html .tenant-erp .erp-account-panel { top:calc(100% + 8px); width:min(320px,100%); }
+  html .tenant-erp .erp-account-topbar .erp-top-center { width:100%; max-width:none; margin:0; }
+  html .tenant-erp .erp-account-topbar .erp-command-trigger { min-height:44px; }
+  html .tenant-erp .erp-account-topbar .erp-voice-mic { min-width:44px; min-height:44px; }
+}
+@media (max-width:350px) {
+  html .tenant-erp .erp-account-topbar .erp-top-actions { gap:5px; }
+  html .tenant-erp .erp-account-topbar .erp-header-menu,
+  html .tenant-erp .erp-account-topbar .erp-header-cash { padding-inline:8px; }
+}

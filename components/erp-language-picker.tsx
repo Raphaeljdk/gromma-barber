@@ -12,6 +12,10 @@ const LOCALES:{id:Locale;label:string}[]=[
 
 /** Interface glossary. Tenant-provided records, names and financial values are never sent for translation. */
 const labels:Record<string,[string,string,string,string,string]>={
+ "Idioma":["Language","Idioma","Langue","Sprache","Lingua"],
+ "Aparência":["Appearance","Apariencia","Apparence","Darstellung","Aspetto"],
+ "Sair da conta":["Sign out","Cerrar sesión","Se déconnecter","Abmelden","Esci"],
+ "Voltar ao admin":["Back to admin","Volver al administrador","Retour à l’administration","Zurück zur Verwaltung","Torna all’amministrazione"],
  "Voltar":["Back","Volver","Retour","Zurück","Indietro"],
  "Suporte":["Support","Soporte","Assistance","Support","Supporto"],
  "Caixa":["Cash register","Caja","Caisse","Kasse","Cassa"],
