@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LogOut, MessageCircle } from "lucide-react";
+import { Camera, ChevronDown, LogOut, MessageCircle, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { BackButton } from "@/components/back-button";
 import { ErpLanguagePicker } from "@/components/erp-language-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AccountAvatar, prepareAccountPhoto } from "@/components/erp-account-photo";
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Administrador", OWNER: "Proprietário", MANAGER: "Gerente",
@@ -18,11 +19,46 @@ type Props = {
   email: string;
   role: string;
   supportHref: string;
+  photoEndpoint?: string;
   logoutAction?: () => Promise<void>;
 };
 
-export function ErpAccountMenu({ name, email, role, supportHref, logoutAction }: Props) {
+export function ErpAccountMenu({ name, email, role, supportHref, logoutAction, photoEndpoint }: Props) {
   const [open, setOpen] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(photoEndpoint ?? null);
+  const [hasPhoto, setHasPhoto] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function changePhoto(file: File | undefined) {
+    if (!photoEndpoint || !file || photoBusy) return;
+    setPhotoBusy(true); setPhotoStatus("");
+    try {
+      const photo = await prepareAccountPhoto(file);
+      const form = new FormData();
+      form.append("photo", photo, "perfil.jpg");
+      const response = await fetch(photoEndpoint, { method: "POST", body: form });
+      if (!response.ok || response.redirected) throw new Error("Não foi possível salvar a foto.");
+      setHasPhoto(true);
+      setPhotoSrc(photoEndpoint + "?v=" + Date.now());
+      setPhotoStatus("Foto atualizada.");
+    } catch (error) {
+      setPhotoStatus(error instanceof Error ? error.message : "Não foi possível salvar a foto.");
+    } finally { setPhotoBusy(false); }
+  }
+
+  async function removePhoto() {
+    if (!photoEndpoint || photoBusy) return;
+    setPhotoBusy(true); setPhotoStatus("");
+    try {
+      const response = await fetch(photoEndpoint, { method: "DELETE" });
+      if (!response.ok || response.redirected) throw new Error("Não foi possível remover a foto.");
+      setPhotoSrc(null); setHasPhoto(false); setPhotoStatus("Foto removida.");
+    } catch (error) {
+      setPhotoStatus(error instanceof Error ? error.message : "Não foi possível remover a foto.");
+    } finally { setPhotoBusy(false); }
+  }
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
@@ -53,16 +89,27 @@ export function ErpAccountMenu({ name, email, role, supportHref, logoutAction }:
     <button ref={trigger} type="button" className="erp-account-trigger"
       aria-label="Abrir menu do perfil" aria-expanded={open} aria-controls="erp-account-panel"
       onClick={() => setOpen(value => !value)}>
-      <span className="erp-account-avatar" aria-hidden="true">{initials}</span>
+      <AccountAvatar initials={initials} src={photoSrc} onStatus={setHasPhoto} />
       <span className="erp-account-trigger-name" title={name}>{name}</span>
       <ChevronDown className="erp-account-chevron" size={15} aria-hidden="true" />
     </button>
     {/* Keep preferences mounted so the persisted language and theme still initialize. */}
     <div className="erp-account-panel" id="erp-account-panel" hidden={!open} role="region" aria-label="Minha conta">
       <div className="erp-account-identity">
-        <span className="erp-account-avatar" aria-hidden="true">{initials}</span>
+        <AccountAvatar initials={initials} src={photoSrc} />
         <div><strong>{name}</strong><span>{email}</span><small>{roleLabel}</small></div>
       </div>
+      {photoEndpoint && <div className="erp-account-photo-controls">
+        <input ref={fileInput} type="file" accept="image/*" hidden aria-label="Escolher foto de perfil"
+          onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void changePhoto(file); }} />
+        <button type="button" disabled={photoBusy} onClick={() => fileInput.current?.click()}>
+          <Camera size={17} aria-hidden="true" />{photoBusy ? "Salvando..." : hasPhoto ? "Alterar foto" : "Adicionar foto"}
+        </button>
+        {hasPhoto && <button type="button" className="erp-account-photo-remove" disabled={photoBusy} onClick={removePhoto}>
+          <Trash2 size={16} aria-hidden="true" />Remover
+        </button>}
+        {photoStatus && <p role="status">{photoStatus}</p>}
+      </div>}
       <div className="erp-account-preferences">
         <div className="erp-account-preference"><span>Idioma</span><ErpLanguagePicker /></div>
         <div className="erp-account-preference"><span>Aparência</span><ThemeToggle /></div>

@@ -2982,6 +2982,8 @@ export async function TenantERPView({
             </Link>
             {isOwner && <InventoryNotificationBell tenantCode={tenantCode} />}
             <ErpAccountMenu
+              key={viewer.type === "TENANT" ? viewer.userId : "admin"}
+              photoEndpoint={viewer.type === "TENANT" ? `/erp/${encodeURIComponent(tenantCode)}/api/account-photo` : undefined}
               name={viewer.type === "TENANT" ? shop.users.find(user => user.id === viewer.userId)?.name || viewer.email : "Administrador"}
               email={viewer.email}
               role={viewerRole}

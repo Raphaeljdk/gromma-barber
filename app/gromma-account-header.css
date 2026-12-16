@@ -75,3 +75,26 @@ html .tenant-erp .erp-account-topbar :is(button,a,select):focus-visible { outlin
   html .tenant-erp .erp-account-topbar .erp-header-menu,
   html .tenant-erp .erp-account-topbar .erp-header-cash { padding-inline:8px; }
 }
+
+/* Account photo: stable circular avatar and touch-friendly inline actions. */
+html .tenant-erp .erp-account-avatar { position:relative; overflow:hidden; }
+html .tenant-erp .erp-account-avatar > img {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  opacity:0; border-radius:50%;
+}
+html .tenant-erp .erp-account-avatar > img.is-loaded { opacity:1; }
+html .tenant-erp .erp-account-photo-controls {
+  display:flex; flex-wrap:wrap; gap:6px; padding:9px 12px;
+  border-bottom:1px solid var(--gx-stroke);
+}
+html .tenant-erp .erp-account-photo-controls > button {
+  display:inline-flex; align-items:center; gap:7px; justify-content:center; flex:1;
+  min-height:44px; padding:7px 9px; border:1px solid var(--gx-stroke); border-radius:8px;
+  background:var(--gx-paper-soft); color:var(--gx-ink); font:inherit; font-size:.77rem;
+  font-weight:700; white-space:nowrap; cursor:pointer;
+}
+html .tenant-erp .erp-account-photo-controls > button:disabled { opacity:.6; cursor:wait; }
+html .tenant-erp .erp-account-photo-controls > .erp-account-photo-remove { color:#b84550; flex:0 0 auto; }
+html .tenant-erp .erp-account-photo-controls > p {
+  flex:0 0 100%; margin:2px 0; font-size:.75rem; color:var(--gx-secondary);
+}
