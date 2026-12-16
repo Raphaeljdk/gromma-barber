@@ -34,7 +34,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, isFixedNavigationSector, primaryNavigationItemId, type ErpNavigationNode, type ErpNavigationSector } from "@/lib/erp-navigation";
 
@@ -57,6 +57,23 @@ type Props = {
   supportHref: string;
   logoutAction?: () => Promise<void>;
 };
+
+const MobileNavigationContext = createContext<{ open: boolean; setOpen: (open: boolean) => void } | null>(null);
+
+export function ErpMobileNavigationProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <MobileNavigationContext.Provider value={{ open, setOpen }}>{children}</MobileNavigationContext.Provider>;
+}
+
+export function ErpMobileMenuButton() {
+  const navigation = useContext(MobileNavigationContext);
+  if (!navigation) return null;
+  return <button type="button" className="erp-header-menu" aria-label="Abrir menu do ERP"
+    aria-expanded={navigation.open} aria-controls="erp-mobile-navigation"
+    onClick={() => navigation.setOpen(true)}>
+    <Menu size={20} aria-hidden="true" /><span>Menu</span>
+  </button>;
+}
 
 const NAV_GROUPS: readonly ErpNavigationSector[] = ERP_NAVIGATION
   .map((sector) => {
@@ -139,7 +156,10 @@ export function ErpSidebar({
   }
   useEffect(() => () => cancelPrefetch(), [pathname]);
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const navigation = useContext(MobileNavigationContext);
+  const [legacyMobileOpen, setLegacyMobileOpen] = useState(false);
+  const mobileOpen = navigation?.open ?? legacyMobileOpen;
+  const setMobileOpen = navigation?.setOpen ?? setLegacyMobileOpen;
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
 
@@ -163,11 +183,27 @@ export function ErpSidebar({
   }, [activeGroup, active]);
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = mobileOpen ? "hidden" : previousOverflow;
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    const desktop = window.matchMedia("(min-width: 851px)");
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    document.addEventListener("keydown", closeOnEscape);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [mobileOpen, setMobileOpen]);
 
   function goBack() {
     setMobileOpen(false);
@@ -248,7 +284,7 @@ export function ErpSidebar({
 
   return (
     <>
-      <button
+      {!navigation && <button
         className="erp-mobile-trigger"
         type="button"
         onClick={() => setMobileOpen(true)}
@@ -258,7 +294,7 @@ export function ErpSidebar({
       >
         <Menu size={20} />
         <span>Menu</span>
-      </button>
+      </button>}
 
       {mobileOpen && (
         <button
@@ -366,7 +402,7 @@ export function ErpSidebar({
             <small>{planPrice}/mês</small>
           </div>
 
-          <div className="erp-user-card">
+          {!navigation && <div className="erp-user-card">
             <div className="erp-user-avatar">{email.slice(0, 1).toUpperCase()}</div>
             <div className="erp-user-copy">
               <strong>{viewerType === "ADMIN" ? "Administrador" : "Proprietário"}</strong>
@@ -384,7 +420,7 @@ export function ErpSidebar({
                 <LogOut size={17} />
               </Link>
             )}
-          </div>
+          </div>}
         </div>
       </aside>
     </>
