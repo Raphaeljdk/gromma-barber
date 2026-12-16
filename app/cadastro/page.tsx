@@ -13,12 +13,12 @@ export default async function CadastroPage({
       <PublicHeader />
 
       <section className="intro-block compact commercial-contact-intro">
-        <div className="eyebrow">Contato comercial</div>
-        <h1>Fale com a nossa equipe.</h1>
-        <p>Preencha seus dados para solicitar uma apresentação privada do GROMMA BARBER.</p>
+        <div className="eyebrow">Cadastro da barbearia</div>
+        <h1>Cadastre sua barbearia.</h1>
+        <p>Preencha os dados para solicitar acesso à fase de testes. A liberação é feita pela administração, sem contratação ou cobrança online.</p>
       </section>
 
-      {qs.sucesso && <div className="notice form-notice">Solicitação enviada. Nossa equipe recebeu seu contato.</div>}
+      {qs.sucesso && <div className="notice form-notice">Cadastro recebido. Aguarde a liberação de acesso pela administração.</div>}
       {qs.erro === "dados" && <div className="notice form-notice">Revise os campos obrigatórios e tente novamente.</div>}
       {qs.erro === "documento" && <div className="notice form-notice">Este CPF/CNPJ já possui um cadastro.</div>}
       {qs.erro === "banco" && (
@@ -42,7 +42,7 @@ export default async function CadastroPage({
 
         <label><span className="label">Endereço</span><input className="input" name="address" /></label>
 
-        <button className="btn" type="submit">Quero conhecer o GROMMA</button>
+        <button className="btn" type="submit">Solicitar cadastro</button>
       </form>
     </main>
   );
