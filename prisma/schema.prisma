@@ -112,6 +112,7 @@ model BarberShop {
   aiDeliveries GrommaAiDelivery[]
   grommaAiUsage GrommaAiUsage[]
   metaConnection GrommaMetaConnection?
+  portalAccounts CustomerPortalAccount[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -197,6 +198,7 @@ model Customer {
   unit         BarberShopUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
   appointments Appointment[]
   commands     ServiceCommand[]
+  portalAccount CustomerPortalAccount?
 
   @@index([barberShopId, name])
   @@index([barberShopId, phone])
@@ -475,4 +477,24 @@ model GrommaMetaConnection {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   barberShop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Cascade)
+}
+
+model CustomerPortalAccount {
+  id            String   @id @default(cuid())
+  barberShopId  String
+  customerId    String   @unique
+  email         String
+  document      String
+  phone         String
+  passwordHash  String
+  sessionHash   String?  @unique
+  sessionExpiry DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  barberShop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  @@unique([barberShopId, email])
+  @@unique([barberShopId, document])
+  @@unique([barberShopId, phone])
 }
