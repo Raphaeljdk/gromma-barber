@@ -27,7 +27,7 @@ export async function reviewBarberShop(formData: FormData) {
   const session = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const action = String(formData.get("action") ?? "");
-  const selectedPlan = (String(formData.get("plan") ?? "ESSENTIAL") === "PRO" ? "PRO" : "ESSENTIAL") as PlanKey;
+  let selectedPlan = (String(formData.get("plan") ?? "ESSENTIAL") === "PRO" ? "PRO" : "ESSENTIAL") as PlanKey;
   const notes = String(formData.get("adminNotes") ?? "").trim() || null;
 
   if (!id) return;
@@ -47,8 +47,13 @@ export async function reviewBarberShop(formData: FormData) {
   }
 
   try {
-    if (action === "approve") {
+    if (action === "approve" || action === "approve_owner_pilot") {
+      // Only an authenticated platform administrator can grant the fee-free owner pilot.
+      const ownerPilot = action === "approve_owner_pilot" || currentFeatureObject.ownerPilot === true;
+      if (ownerPilot) selectedPlan = "PRO";
       const plan = PLAN_CONFIG[selectedPlan];
+      const monthlyAmount = ownerPilot ? 0 : plan.monthlyFee;
+      const setupAmount = ownerPilot ? 0 : plan.setupFee;
       const slug = current.slug ?? tenantSlug(current.tradeName, current.id);
       const tenantCode = current.tenantCode ?? `GROMMA-${current.id.slice(-8).toUpperCase()}`;
 
@@ -65,13 +70,14 @@ export async function reviewBarberShop(formData: FormData) {
             enabledFeatures: {
               ...currentFeatureObject,
               version: 4,
+              ...(ownerPilot ? { ownerPilot: true } : {}),
               plan: selectedPlan,
               features: [...plan.features],
               commercial: {
                 setupLabel: plan.setupLabel,
-                setupFee: plan.setupFee,
-                monthlyFee: plan.monthlyFee,
-                additionalUnitPercent: plan.additionalUnitPercent,
+                setupFee: setupAmount,
+                monthlyFee: monthlyAmount,
+                additionalUnitPercent: ownerPilot ? 0 : plan.additionalUnitPercent,
                 maxUnits: plan.maxUnits,
                 personalizedBrand: plan.personalizedBrand,
               },
@@ -118,8 +124,9 @@ export async function reviewBarberShop(formData: FormData) {
             where: { id: activeSubscription.id },
             data: {
               plan: selectedPlan,
-              monthlyAmount: plan.monthlyFee,
-              setupAmount: plan.setupFee,
+              monthlyAmount,
+              setupAmount,
+              ...(ownerPilot ? { nextBillingAt: null } : {}),
             },
           });
         } else {
@@ -128,9 +135,9 @@ export async function reviewBarberShop(formData: FormData) {
               barberShopId: id,
               plan: selectedPlan,
               status: "ACTIVE",
-              monthlyAmount: plan.monthlyFee,
-              setupAmount: plan.setupFee,
-              nextBillingAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+              monthlyAmount,
+              setupAmount,
+              nextBillingAt: ownerPilot ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
             },
           });
         }
@@ -140,7 +147,7 @@ export async function reviewBarberShop(formData: FormData) {
             barberShopId: id,
             action: "APPROVED_AND_PROVISIONED",
             adminEmail: session.email,
-            details: { plan: selectedPlan, tenantCode, slug, defaultUnit: "MATRIZ" },
+            details: { plan: selectedPlan, tenantCode, slug, defaultUnit: "MATRIZ", ownerPilot },
           },
         });
       });
