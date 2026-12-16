@@ -203,7 +203,9 @@ export default async function BarberShopDetail({
               </div>
 
               <label><span className="label">Observação interna</span><textarea className="textarea" name="adminNotes" defaultValue={shop.adminNotes ?? ""} /></label>
-              <button className="btn" name="action" value="approve" type="submit">Aprovar e provisionar ERP</button>
+              <button className="btn" name="action" value="approve_owner_pilot" type="submit">Liberar piloto do proprietário · Pro grátis</button>
+              <p className="muted small">Piloto: todos os recursos do Pro, sem mensalidade, implantação ou data de cobrança. A administração deverá decidir quando iniciar a comercialização.</p>
+              <button className="btn secondary" name="action" value="approve" type="submit">Aprovar e provisionar ERP (plano regular)</button>
               <div className="grid grid-2">
                 <button className="btn secondary" name="action" value="pending" type="submit">Voltar para pendente</button>
                 <button className="btn danger" name="action" value="block" type="submit">Bloquear acesso</button>
