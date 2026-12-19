@@ -1,3 +1,4 @@
+import {verifyPassword} from "@/lib/customer-portal-auth";
 import type {Prisma} from "@prisma/client";
 import { unitHours } from "@/lib/unit-hours";
 import {readWorkspace} from "@/lib/erp-workspace";
@@ -90,20 +91,33 @@ export async function book(tx:Prisma.TransactionClient,c:Ctx,i:{identity:Identit
  await tx.adminAuditLog.create({data:{barberShopId:c.shop.id,action:"APPOINTMENT_CREATED",adminEmail:"Totem",details:{appointmentId:a.id,customerId,unitId:c.branch.id,barberId:slot.barberId,scheduledAt:start.toISOString(),newStatus:"CONFIRMED",performedVia:"TOTEM"}}});
  return {code:a.id,service:service.name,professional:slot.barberName,day:i.day,time:i.time};
 }
+export async function arrivals(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string){
+ const customerId=await identifyCustomer(tx,c,phone,cpf);
+ const start=new Date(dayKey(new Date())+"T00:00:00-03:00");
+ const rows=await tx.appointment.findMany({
+  where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId,status:{in:["SCHEDULED","CONFIRMED"]},startsAt:{gte:start,lt:new Date(+start+86400000)}},
+  orderBy:{startsAt:"asc"},
+  select:{id:true,startsAt:true,customer:{select:{name:true}},service:{select:{name:true}},barber:{select:{name:true}}}
+ });
+ return rows.map(r=>({id:r.id,label:[r.customer?.name.split(" ")[0],r.startsAt.toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"}),r.service?.name,r.barber?.name,c.branch.name].filter(Boolean).join(" · ")}));
+}
 export async function checkin(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string,code:string){
  const customerId=await identifyCustomer(tx,c,phone,cpf);
  const now=new Date(),start=new Date(dayKey(now)+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const found=await tx.appointment.findMany({where:{barberShopId:c.shop.id,unitId:c.branch.id,customerId,status:{in:["SCHEDULED","CONFIRMED","CHECKED_IN"]},startsAt:{gte:start,lt:end},...(code?{id:code}:{})},select:{id:true,status:true,startsAt:true,endsAt:true,customerId:true,barberId:true}});
- const eligible=found;
+ const eligible=found.filter(row=>row.id===code);
  if(eligible.length!==1)throw Error("Não foi possível realizar check-in. Confira os dados e se o agendamento é de hoje ou procure a recepção.");
- const a=eligible[0];await ensureCommand(tx,c,a.id);if(a.status==="CHECKED_IN")return;
+ const a=eligible[0];if(a.status==="CHECKED_IN")throw Error("Check-in já realizado.");await ensureCommand(tx,c,a.id);
  const updated=await tx.appointment.updateMany({where:{id:a.id,barberShopId:c.shop.id,unitId:c.branch.id,startsAt:{gte:start,lt:end},status:{in:["SCHEDULED","CONFIRMED"]}},data:{status:"CHECKED_IN"}});
  if(updated.count!==1)throw Error("Atendimento alterado. Procure a recepção.");
  await tx.adminAuditLog.create({data:{barberShopId:c.shop.id,action:"APPOINTMENT_STATUS_CHANGED",adminEmail:"Totem",details:{appointmentId:a.id,customerId:a.customerId,unitId:c.branch.id,barberId:a.barberId,previousStatus:a.status,newStatus:"CHECKED_IN",performedVia:"TOTEM"}}});
 }
 
-export async function locateCheckout(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string){
- const customerId=await identifyCustomer(tx,c,phone,cpf);
+export async function locateCheckout(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string,password:string){
+ const owner=await identifyCustomer(tx,c,phone,cpf);
+ const account=await tx.customerPortalAccount.findFirst({where:{barberShopId:c.shop.id,customerId:owner},select:{passwordHash:true}});
+ if(!password||password.length>128||!await verifyPassword(password,account?.passwordHash)||!account)throw Error("Valide seu acesso ao portal ou procure a recepção.");
+ const customerId=owner;
  const fail=()=>Error("Não foi possível localizar uma comanda única. Procure a recepção.");
  const start=new Date(dayKey(new Date())+"T00:00:00-03:00"),end=new Date(start.getTime()+86400000);
  const where:Prisma.ServiceCommandWhereInput={barberShopId:c.shop.id,unitId:c.branch.id,status:"OPEN",OR:[
@@ -120,5 +134,5 @@ export async function locateCheckout(tx:Prisma.TransactionClient,c:Ctx,phone:str
  }
  if(commands.length!==1)throw fail();
  const command=commands[0];
- return {id:command.id,total:Number(command.total),subtotal:Number(command.subtotal),discount:Number(command.discount),items:command.items.map(item=>({id:item.id,description:item.description,quantity:Number(item.quantity),total:Number(item.total)}))};
+ return {id:command.id,total:Number(command.total),subtotal:Number(command.subtotal),discount:Number(command.discount),items:command.items.map(item=>({id:item.id,description:item.description,unitPrice:Number(item.unitPrice),quantity:Number(item.quantity),total:Number(item.total)}))};
 }

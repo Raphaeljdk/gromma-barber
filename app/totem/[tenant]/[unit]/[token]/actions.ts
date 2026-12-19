@@ -1,7 +1,7 @@
 "use server";
 import {prisma} from "@/lib/prisma";
 import {revalidatePath} from "next/cache";
-import {accessTotem,slots,book,checkin,locateCheckout,type Access,type Identity} from "@/lib/totem-booking";
+import {accessTotem,slots,book,checkin,arrivals,locateCheckout,type Access,type Identity} from "@/lib/totem-booking";
 import {clean,phoneDigits} from "@/lib/totem-config";
 import {digits} from "@/lib/totem-booking-model";
 const message=(e:unknown)=>e instanceof Error&&e.message.length<180&&!/prisma|invocation|transaction|database|constraint|connection/i.test(e.message)?e.message:"Não foi possível concluir. Atualize os horários ou procure a recepção.";
@@ -10,4 +10,6 @@ export async function getSlots(a:Access,s:string,b:string,d:string){try{const c=
 export async function confirmBooking(a:Access,i:{identity:Identity;serviceId:string;barberId:string;day:string;time:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>book(tx,await accessTotem(tx,a),{identity:i.identity,serviceId:clean(i.serviceId,80),barberId:clean(i.barberId,80),day:clean(i.day,10),time:clean(i.time,5)}),{isolationLevel:"Serializable"});revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/agenda");return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
 export async function confirmCheckin(a:Access,i:{phone:string;cpf:string;code:string}){try{await limit(a);await prisma.$transaction(async tx=>checkin(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20)),clean(i.code,80)),{isolationLevel:"Serializable"});revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/agenda");return {ok:true as const};}catch(e){return {ok:false as const,error:message(e)};}}
 
-export async function findCheckout(a:Access,i:{phone:string;cpf:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>locateCheckout(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20))),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
+export async function listArrivals(a:Access,i:{phone:string;cpf:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>arrivals(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20))),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
+
+export async function findCheckout(a:Access,i:{phone:string;cpf:string;password:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>locateCheckout(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20)),i.password),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
