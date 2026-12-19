@@ -182,6 +182,7 @@ function routeFor(tenantCode: string, id: string) {
 export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, canManage, canViewPerformance }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [aiIds, setAiIds] = useState<string[]>([]);
@@ -249,15 +250,22 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   }, []);
 
   useEffect(() => {
+    const previous = document.body.style.overflow;
+    const focus = document.activeElement;
+    const dialog = modal.current;
     if (open) {
-      window.setTimeout(() => inputRef.current?.focus(), 30);
+      dialog?.showModal();
+      inputRef.current?.focus();
       document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "";
       setQuery("");
     }
     return () => {
-      document.body.style.overflow = "";
+      if(open){
+        dialog?.close();
+        document.body.style.overflow = previous;
+        if(focus instanceof HTMLElement) focus.focus();
+      }
     };
   }, [open]);
 
@@ -305,18 +313,18 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       "financeiro-gromma-nf":["nota fiscal","notas fiscais","nf-e","nfs-e","sefaz","fiscal"],
       "financeiro":["receita","despesa","lucro","fluxo de caixa","saldo"],
       "rel-fin-saidas":["despesas pagas","despesa paga","contas pagas","saidas pagas","gastos pagos","pagamentos realizados"],
-      "caixa":["abrir caixa","fechar caixa","sangria"],
+      "caixa":["caixa","abrir caixa","fechar caixa","sangria"],
       "clientes":["cliente","consumidor","cadastro cliente"],
       "servicos":["serviço","servico","corte","barba","preço do corte"],
       "assinaturas":["clube","assinante","assinatura","mensalidade"],
       "relatorios":["relatório","relatorio","indicador","resultado"],
-      "performance":["performance","desempenho","produtividade","taxa de comparecimento"],
+      "performance":["comparar","metas","faturamento","performance","desempenho","produtividade","taxa de comparecimento"],
       "precificacao":["precificacao","preco","custo de produto","formacao de preco"],
       "estoque":["estoque","produto","mercadoria","inventário"],
     };
     const ranked=accessible.map((item)=>{
       const normalizedText=normalize(`${item.label} ${item.group}`);
-      const direct=normalizedText.includes(normalized)?10:0;
+      const direct=item.id==="performance" && normalized.includes("comparar")?30:normalizedText.includes(normalized)?10:0;
       const synonyms=quickTerms[item.id]?.some(word=>normalized.includes(normalize(word)))?(item.id==="rel-fin-saidas"?15:5):0;
       const ai=aiIds.includes(item.id)?20-aiIds.indexOf(item.id):0;
       return {item,rank:direct+synonyms+ai};
@@ -331,7 +339,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       router.push(routeFor(tenantCode, "plano"));
       return;
     }
-    router.push(routeFor(tenantCode, id));
+    router.push(routeFor(tenantCode, id)+(id==="performance" && normalize(query).includes("comparar")?"?view=comparativos":""));
   }
 
   return (
@@ -346,6 +354,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       </div>
 
       {open && (
+        <dialog className="gromma-search" ref={modal} aria-label="Busca com IA" onCancel={()=>setOpen(false)}>
         <div className="erp-command-overlay" role="presentation" onMouseDown={() => setOpen(false)}>
           <section
             className="erp-command-dialog"
@@ -415,7 +424,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
               <span>Páginas isoladas por tenant</span>
             </footer>
           </section>
-        </div>
+        </div></dialog>
       )}
     </>
   );

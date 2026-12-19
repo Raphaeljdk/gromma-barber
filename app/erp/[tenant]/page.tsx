@@ -1463,7 +1463,7 @@ export async function TenantERPView({
         </section>}
 
         {activeModule === "clientes" && <section id="clientes" className="demo-section">
-          <div className="section-head"><div><div className="eyebrow">Cadastros</div><h2>Clientes</h2></div><StatusPill tone="ready">Operacional</StatusPill></div>
+          <div className="section-head"><div><div className="eyebrow">Cadastros</div></div><StatusPill tone="ready">Operacional</StatusPill></div>
           {actionOk === "cliente" && <div className="notice erp-inline-notice success">Cliente cadastrado com sucesso.</div>}
           {actionOk === "cliente-atualizado" && <div className="notice erp-inline-notice success">Cliente e prontuário atualizados.</div>}
           {actionOk === "cliente-desativado" && <div className="notice erp-inline-notice success">Cliente desativado, com histórico preservado.</div>}
@@ -2750,7 +2750,7 @@ export async function TenantERPView({
 
         {activeModule === "auditoria" && <section id="auditoria" className="demo-section">
           <div className="section-head">
-            <div><div className="eyebrow">Gestão · Auditoria</div><h2>Histórico de movimentações da agenda</h2></div>
+            <div><h2>Histórico de movimentações da agenda</h2></div>
             <StatusPill tone="ready">Registro persistente</StatusPill>
           </div>
           {!auditCanView ? <p className="notice error-notice">A auditoria depende de permissão de consulta.</p> : <>
@@ -3000,9 +3000,9 @@ export async function TenantERPView({
           <div className="gromma-context-plan">Plano {plan.name}</div>
         </div>
 
-        {activeModule !== "agenda" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
+        {activeModule !== "agenda" && activeModule !== "auditoria" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
           <div>
-            <div className="eyebrow">{activeModule==="dashboard"?"Painel principal":"Gestão do negócio"}</div>
+            {activeModule==="dashboard"&&<div className="eyebrow">Painel principal</div>}
             <h1>{moduleId === "dashboard" ? shop.tradeName : activeModuleTitle}</h1>
             {activeModule === "dashboard" && <p>Acompanhe a operação, os atendimentos e as pendências em um único lugar.</p>}
           </div>

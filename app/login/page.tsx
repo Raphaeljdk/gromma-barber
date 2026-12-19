@@ -1,3 +1,4 @@
+import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
 import { PublicHeader } from "@/components/public-header";
 import { loginAdmin } from "@/app/admin/login/actions";
@@ -33,7 +34,7 @@ export default function LoginPage() {
             </label>
             <label>
               <span className="label">Senha</span>
-              <input className="input" name="password" type="password" autoComplete="current-password" required />
+              <LoginPassword/>
             </label>
             <button className="btn full" type="submit">Entrar como cliente</button>
           </form>
@@ -58,7 +59,7 @@ export default function LoginPage() {
             </label>
             <label>
               <span className="label">Senha</span>
-              <input className="input" name="password" type="password" autoComplete="current-password" required />
+              <LoginPassword/>
             </label>
             <button className="btn secondary full admin-hub-submit" type="submit">
               Entrar como administrador
