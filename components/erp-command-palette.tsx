@@ -30,7 +30,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSpeechRecognition, speechErrorMessage, type VoiceRecognition } from "@/lib/search-voice";
 import { ERP_NAVIGATION, type ErpNavigationNode } from "@/lib/erp-navigation";
@@ -191,27 +191,27 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   const [listening,setListening]=useState(false);
   const [voiceMessage,setVoiceMessage]=useState("");
   const timeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
-  function clearVoiceTimer(){
+  const clearVoiceTimer=useCallback(()=>{
     if(timeoutRef.current!==null){clearTimeout(timeoutRef.current);timeoutRef.current=null;}
-  }
-  function cancelVoice(){
+  },[]);
+  const cancelVoice=useCallback(()=>{
     clearVoiceTimer();
     const current=voiceRef.current;
     voiceRef.current=null;
     if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch{}}
-  }
-  function setQuery(value:string){
+  },[clearVoiceTimer]);
+  const setQuery=useCallback((value:string)=>{
     updateQuery(value);
     setAiIds([]);
     setAiStatus(value.trim().length>=3?"loading":"idle");
-  }
-  function dismiss(){
+  },[]);
+  const dismiss=useCallback(()=>{
     cancelVoice();
     setListening(false);
     setVoiceMessage("");
     setQuery("");
     setOpen(false);
-  }
+  },[cancelVoice,setQuery]);
   function startVoice(){
     setOpen(true);
     if(voiceRef.current){try{voiceRef.current.stop();setVoiceMessage("Finalizando transcrição…");}catch{cancelVoice();setListening(false);}return;}
@@ -242,10 +242,10 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     try{recognition.start();setListening(true);setVoiceMessage("Ouvindo… fale o que deseja pesquisar.");timeoutRef.current=setTimeout(()=>{if(voiceRef.current===recognition){cancelVoice();setListening(false);setVoiceMessage("Tempo de escuta encerrado. Tente novamente ou digite.");}},30000);}
     catch{cancelVoice();setListening(false);setVoiceMessage("Não foi possível iniciar o microfone. Verifique as permissões.");}
   }
-  useEffect(()=>()=>cancelVoice(),[]);
+  useEffect(()=>()=>cancelVoice(),[cancelVoice]);
   useEffect(()=>{
     if(!open){cancelVoice();}
-  },[open]);
+  },[open,cancelVoice]);
 
 
   useEffect(() => {
@@ -259,7 +259,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open,dismiss]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;

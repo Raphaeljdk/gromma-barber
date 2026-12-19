@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {CheckCircle2,Scissors,ArrowLeft} from "lucide-react";
 import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
@@ -21,8 +21,8 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  const [checkout,setCheckout]=useState<Checkout|null>(null),[page,setPage]=useState(0),[week,setWeek]=useState(0);
  const lock=useRef(false);
  const [moduleChoice,setModuleChoice]=useState<"booking"|"checkin"|"checkout">("booking");
- function reset(){if(lock.current)return;mask(null);setOptions(null);S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);}
- useEffect(()=>{if(screen==="home"||busy)return;let timer:ReturnType<typeof setTimeout>;const restart=()=>{clearTimeout(timer);timer=setTimeout(reset,screen==="done"||screen==="arrived"?12000:screen==="checkoutFound"?60000:180000);};restart();window.addEventListener("pointerdown",restart);window.addEventListener("keydown",restart);return()=>{clearTimeout(timer);window.removeEventListener("pointerdown",restart);window.removeEventListener("keydown",restart);};},[screen,busy]);
+ const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
+ useEffect(()=>{if(screen==="home"||busy)return;let timer:ReturnType<typeof setTimeout>;const restart=()=>{clearTimeout(timer);timer=setTimeout(reset,screen==="done"||screen==="arrived"?12000:screen==="checkoutFound"?60000:180000);};restart();window.addEventListener("pointerdown",restart);window.addEventListener("keydown",restart);return()=>{clearTimeout(timer);window.removeEventListener("pointerdown",restart);window.removeEventListener("keydown",restart);};},[screen,busy,reset]);
  function choose(id:typeof modules[number]["id"]){I(i=>({...i,mode:id==="booking"?"booking":"existing"}));E("");setModuleChoice(id);S("identify");}
  function clear(){L([]);P(null);Q(false);E("");setPage(0);}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;U(true);E("");try{await fn();}catch{E("Não foi possível concluir. Confira com a recepção antes de tentar novamente.");}finally{lock.current=false;U(false);}}

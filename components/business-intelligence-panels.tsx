@@ -22,15 +22,15 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
   return <article className={styles.metric}><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
 }
 
-export async function PerformancePanel({ owner, shopId, tenantCode, query, units, canViewFinance, canManageGoals, workspace, features }: BaseProps & { owner:string; units: Unit[]; canViewFinance: boolean; canManageGoals: boolean; workspace: ErpWorkspace; features: unknown }) {
+export async function PerformancePanel({ restrictedUnit, owner, shopId, tenantCode, query, units, canViewFinance, canManageGoals, workspace, features }: BaseProps & { restrictedUnit?:string|null;owner:string; units: Unit[]; canViewFinance: boolean; canManageGoals: boolean; workspace: ErpWorkspace; features: unknown }) {
   const base = "/erp/" + encodeURIComponent(tenantCode);
-  if(canViewFinance && read(query,"view")!=="agenda")return <CommercialPerformanceDashboard owner={owner} shopId={shopId} tenantCode={tenantCode} query={query} units={units} workspace={workspace} features={features} canManageGoals={canManageGoals}/>;
+  if(canViewFinance && read(query,"view")!=="agenda")return <CommercialPerformanceDashboard restrictedUnit={restrictedUnit} owner={owner} shopId={shopId} tenantCode={tenantCode} query={query} units={units} workspace={workspace} features={features} canManageGoals={canManageGoals}/>;
 
   const today = agendaDateKey(new Date());
   const rawFrom = read(query, "de"), rawTo = read(query, "ate"), rawUnit = read(query, "filial");
   const from = rawFrom || today.slice(0, 8) + "01";
   const to = rawTo || today;
-  const unit = units.some(item => item.id === rawUnit) ? rawUnit : "";
+  const unit = restrictedUnit || (units.some(item => item.id === rawUnit) ? rawUnit : "");
   const error = !isAgendaDate(from) || !isAgendaDate(to) ? "Informe datas válidas."
     : from > to ? "A data inicial deve ser anterior ou igual à final."
     : (Date.parse(to) - Date.parse(from)) / 86400000 > 365 ? "Selecione um intervalo de até 366 dias."
@@ -68,7 +68,7 @@ export async function PerformancePanel({ owner, shopId, tenantCode, query, units
       <div className={styles.filters}>
         <label>De<input className="input" type="date" name="de" defaultValue={isAgendaDate(from) ? from : today} required /></label>
         <label>Até<input className="input" type="date" name="ate" defaultValue={isAgendaDate(to) ? to : today} required /></label>
-        <label>Filial<select className="select" name="filial" defaultValue={unit}><option value="">Todas as filiais</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+        <label>Filial<select className="select" name="filial" defaultValue={unit}>{!restrictedUnit&&<option value="">Todas as filiais</option>}{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
         <button className="btn" type="submit">Filtrar</button>
       </div>
       <nav className={styles.actions} aria-label="Períodos rápidos">

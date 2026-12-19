@@ -82,7 +82,7 @@ function GoalEditor({tenantCode,view,month,people,professional,book,query}:{tena
   </article>;
 }
 
-export async function CommercialPerformanceDashboard({owner,shopId,tenantCode,query,workspace,features,units,canManageGoals}:{owner:string;shopId:string;tenantCode:string;query:Query;workspace:ErpWorkspace;features:unknown;units:Unit[];canManageGoals:boolean}){
+export async function CommercialPerformanceDashboard({restrictedUnit,owner,shopId,tenantCode,query,workspace,features,units,canManageGoals}:{restrictedUnit?:string|null;owner:string;shopId:string;tenantCode:string;query:Query;workspace:ErpWorkspace;features:unknown;units:Unit[];canManageGoals:boolean}){
   const path="/erp/"+encodeURIComponent(tenantCode)+"/performance";
   const requested=read(query,"view");
   const view=canManageGoals&&["meta-profissional","meta-barbearia","resultado","comparativos"].includes(requested)?requested:"historico";
@@ -90,25 +90,27 @@ export async function CommercialPerformanceDashboard({owner,shopId,tenantCode,qu
   const current=monthOf(new Date()),requestedMonth=read(query,"month"),month=isMonth(requestedMonth)?requestedMonth:current;
   const goals=canManageGoals?readGoalBook(features):{};
   const requestedProfessional=read(query,"profissional");
-  const unitRaw=read(query,"filial"),unit=units.some(u=>u.id===unitRaw)?unitRaw:"";
+  const unitRaw=read(query,"filial"),unit=restrictedUnit||(units.some(u=>u.id===unitRaw)?unitRaw:"");
   const link=(tab:string)=>path+"?"+new URLSearchParams({view:tab,...(tab==="historico"&&unit?{filial:unit}:{})});
   let content:React.ReactNode;
   if(view==="meta-profissional"||view==="meta-barbearia"){
-    const people=view==="meta-profissional"?await prisma.shopUser.findMany({where:{barberShopId:shopId,active:true,role:{in:["BARBER","OWNER","MANAGER"]}},select:{id:true,name:true,active:true,unitId:true},orderBy:{name:"asc"}}):[];
+    if(restrictedUnit&&view==="meta-barbearia")return <section><Link href={path}>Performance</Link><p>A edição da meta global exige acesso a todas as filiais.</p></section>;
+    const people=view==="meta-profissional"?await prisma.shopUser.findMany({where:{barberShopId:shopId,...(restrictedUnit?{unitId:restrictedUnit}:{}),active:true,role:{in:["BARBER","OWNER","MANAGER"]}},select:{id:true,name:true,active:true,unitId:true},orderBy:{name:"asc"}}):[];
     const professional=people.find(p=>p.id===requestedProfessional)??people[0];
     content=<GoalEditor tenantCode={tenantCode} view={view} month={month} people={people} professional={professional} book={goals} query={query}/>;
   }else{
     const report=await loadCommercialPerformance(shopId,workspace,unit||undefined,undefined,new Date(),read(query,"inicio"),read(query,"fim")).catch(()=>null);
     if(!report)return <section className={styles.wrap}><div className={styles.heading}><h2>Desempenho da barbearia</h2><Link className="btn secondary" href={path+"?view=agenda"}>Agenda</Link></div><p role="alert" className="notice error-notice">Não foi possível consultar as vendas agora. Tente novamente.</p>{canManageGoals&&<Link className="btn secondary" href={link("meta-profissional")}>Metas</Link>}</section>;
+    if(restrictedUnit)report.professionals=report.professionals.filter(person=>!person.unitId||person.unitId===restrictedUnit);
     const scope=read(query,"escopo")==="profissional"?"profissional":"barbearia";
     const professional=report.professionals.find(p=>p.id===requestedProfessional);
     const selectedSeries=scope==="profissional"?professional?.series:report.shop;
-    const branches=units.filter(u=>u.id!==unit&&[query.comparar].flat().includes(u.id));
+    const branches=restrictedUnit?[]:units.filter(u=>u.id!==unit&&[query.comparar].flat().includes(u.id));
     const extra=branches.length&&unit?await Promise.all(branches.map(async u=>({unit:u,report:await loadCommercialPerformance(shopId,workspace,u.id,undefined,new Date(),read(query,"inicio"),read(query,"fim"))}))):[];
     const comparisons=unit&&report.shop?[{id:unit,name:units.find(u=>u.id===unit)!.name,series:report.shop},...extra.flatMap(e=>e.report.shop&&!e.report.error?[{id:e.unit.id,name:e.unit.name,series:e.report.shop}]:[])]:[];
     const filters=<form action={path} method="get" className={styles.filters}>
       <input type="hidden" name="view" value={view}/>
-      <label>Filial<select className="select" name="filial" defaultValue={unit}><option value="">Todas as filiais</option>{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+      <label>Filial<select className="select" name="filial" defaultValue={unit}>{!restrictedUnit&&<option value="">Todas as filiais</option>}{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
       {units.length>1&&<details><summary>Comparar com a filial selecionada</summary>{units.map(u=><label key={u.id}><input type="checkbox" name="comparar" value={u.id} defaultChecked={branches.includes(u)}/>{u.name}</label>)}</details>}
       <label>Início<input className="input" type="month" name="inicio" max={current} defaultValue={report.months[0]}/></label>
       <label>Fim<input className="input" type="month" name="fim" max={current} defaultValue={report.months.at(-1)}/></label>

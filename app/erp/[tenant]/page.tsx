@@ -470,6 +470,7 @@ export async function TenantERPView({
   const isPro = planKey === "PRO";
   const subscription = shop.subscriptions[0];
   const features = planKey === "PRO" ? PLAN_FEATURES.PRO : PLAN_FEATURES.ESSENTIAL;
+  const reportUnit=viewer.type==="TENANT"&&viewer.role!=="OWNER"?shop.users.find(u=>u.id===viewer.userId)?.unitId:null;
   const viewerRole = viewer.type === "TENANT" ? viewer.role : "ADMIN";
   const canOperate = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST", "BARBER"].includes(viewerRole);
   const grommaAiSettings = readGrommaAiSettings(shop.enabledFeatures);
@@ -1294,8 +1295,8 @@ export async function TenantERPView({
         )}
 
         {activeModule === "performance" && (
-          <PerformancePanel owner={viewer.type==="TENANT"?viewer.userId:"admin"} shopId={shop.id} tenantCode={tenantCode} query={qs}
-            units={shop.units.map(unit => ({ id: unit.id, name: unit.name }))}
+          <PerformancePanel restrictedUnit={reportUnit} owner={viewer.type==="TENANT"?viewer.userId:"admin"} shopId={shop.id} tenantCode={tenantCode} query={qs}
+            units={shop.units.filter(u=>!reportUnit||u.id===reportUnit).map(unit => ({ id: unit.id, name: unit.name }))}
             canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")}
             canManageGoals={canManage} workspace={workspace} features={shop.enabledFeatures} />
         )}
