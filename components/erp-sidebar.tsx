@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import {
   BadgeDollarSign,
   BellRing,
@@ -318,9 +319,9 @@ export function ErpSidebar({
         ].join(" ")}
       >
         <div className="erp-sidebar-head">
-          <Link href="/" className="brand erp-brand" title="GROMMA BARBER">
-            <span className="brand-mark">G</span>
-            <span className="erp-sidebar-label">GROMMA</span>
+          <Link href="/" className="brand erp-brand gromma-platform-brand gromma-platform-brand--sidebar" title="GROMMA BARBER" aria-label="GROMMA BARBER - início">
+            <GrommaLogo variant="horizontal" />
+            <GrommaLogo variant="mark" />
           </Link>
 
           <button

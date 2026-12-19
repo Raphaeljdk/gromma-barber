@@ -1,5 +1,6 @@
 import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import { PublicHeader } from "@/components/public-header";
 import { loginAdmin } from "@/app/admin/login/actions";
 import { loginTenant } from "@/app/cliente/actions";
@@ -45,7 +46,7 @@ export default function LoginPage() {
         </article>
 
         <article className="card login-choice-card login-form-card admin-choice-card">
-          <div className="login-choice-icon">G</div>
+          <div className="gromma-login-mark"><GrommaLogo variant="mark" /></div>
           <div>
             <div className="eyebrow">Gestão da plataforma</div>
             <h2>Administração GROMMA</h2>

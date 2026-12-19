@@ -23,10 +23,12 @@ import "./totem-appearance.css";
 import "./gromma-account-header.css";
 import "./customer-portal.css";
 import "./gromma-operations-refinement.css";
+import "./gromma-platform-brand.css";
 
 export const metadata = {
   title: "GROMMA BARBER",
   description: "Gestão para barbearias",
+  icons: { icon: { url: "/branding/gromma-mark.jpeg", type: "image/jpeg" } },
 };
 
 const themeScript = `

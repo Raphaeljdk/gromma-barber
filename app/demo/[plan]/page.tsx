@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import { notFound } from "next/navigation";
 import { brl } from "@/lib/plans";
 import { getDemoProfile } from "@/lib/demo-profiles";
@@ -34,7 +35,7 @@ export default async function DemoPlanPage({ params }: { params: Promise<{ plan:
   return (
     <main className="demo-shell">
       <aside className="demo-sidebar">
-        <Link href="/" className="brand"><span className="brand-mark">G</span> GROMMA BARBER</Link>
+        <Link href="/" className="brand gromma-platform-brand" aria-label="GROMMA BARBER - início"><GrommaLogo /></Link>
         <div className="demo-badge">ERP DEMONSTRAÇÃO</div>
 
         <div className="demo-company">

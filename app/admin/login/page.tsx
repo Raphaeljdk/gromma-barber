@@ -1,5 +1,6 @@
 import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import { BackButton } from "@/components/back-button";
 import { loginAdmin } from "./actions";
 
@@ -18,9 +19,8 @@ export default async function AdminLogin({
           <Link href="/" className="login-home-link">Início</Link>
         </div>
 
-        <Link href="/" className="brand admin-login-brand">
-          <span className="brand-mark">G</span>
-          <span>GROMMA BARBER</span>
+        <Link href="/" className="brand admin-login-brand gromma-platform-brand" aria-label="GROMMA BARBER - início">
+          <GrommaLogo />
         </Link>
 
         <div className="admin-login-copy">

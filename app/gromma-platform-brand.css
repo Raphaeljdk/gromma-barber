@@ -1,0 +1,55 @@
+/* Official artwork on its original white background, including dark mode. */
+.gromma-platform-brand {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gromma-platform-logo {
+  display: block;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
+  max-width: 100%;
+  height: auto;
+}
+
+.gromma-platform-logo--horizontal {
+  width: 236px;
+}
+
+.gromma-platform-logo--mark {
+  width: 42px;
+  border-radius: 8px;
+}
+
+.public-header .gromma-platform-brand {
+  min-width: 0;
+  width: clamp(138px, 43vw, 252px);
+  flex: 0 1 auto;
+}
+
+.public-header .gromma-platform-logo--horizontal {
+  width: 100%;
+}
+
+.gromma-platform-brand--sidebar .gromma-platform-logo--horizontal {
+  width: 196px;
+  min-width: 0;
+}
+
+.gromma-platform-brand--sidebar .gromma-platform-logo--mark {
+  display: none;
+}
+
+.gromma-login-mark {
+  width: 44px;
+}
+
+@media (min-width: 851px) {
+  .erp-sidebar.is-collapsed .gromma-platform-brand--sidebar .gromma-platform-logo--horizontal {
+    display: none;
+  }
+  .erp-sidebar.is-collapsed .gromma-platform-brand--sidebar .gromma-platform-logo--mark {
+    display: block;
+  }
+}

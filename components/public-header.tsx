@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 
 export function PublicHeader() {
   return (
     <header className="public-header">
-      <Link href="/" className="brand public-brand" aria-label="GROMMA BARBER - início">
-        <span className="brand-mark">G</span>
-        <span className="brand-text">GROMMA BARBER</span>
+      <Link href="/" className="brand public-brand gromma-platform-brand" aria-label="GROMMA BARBER - início">
+        <GrommaLogo />
       </Link>
 
       <nav className="desktop-nav" aria-label="Navegação principal">
