@@ -1,4 +1,4 @@
-/* Official artwork on its original white background, including dark mode. */
+/* Keep official marks on continuous white brand strips, not floating white cards. */
 .gromma-platform-brand {
   min-width: 0;
   max-width: 100%;
@@ -7,8 +7,11 @@
 .gromma-platform-logo {
   display: block;
   object-fit: contain;
-  background: #fff;
-  border-radius: 6px;
+  background: transparent;
+  border-radius: 0;
+  /* The source JPEG has near-white pixels; blend them into the white strip. */
+  mix-blend-mode: multiply;
+  filter: brightness(1.04);
   max-width: 100%;
   height: auto;
 }
@@ -19,7 +22,6 @@
 
 .gromma-platform-logo--mark {
   width: 42px;
-  border-radius: 8px;
 }
 
 .public-header .gromma-platform-brand {
@@ -43,6 +45,8 @@
 
 .gromma-login-mark {
   width: 44px;
+  background: #fff;
+  border-radius: 8px;
 }
 
 @media (min-width: 851px) {
@@ -52,4 +56,112 @@
   .erp-sidebar.is-collapsed .gromma-platform-brand--sidebar .gromma-platform-logo--mark {
     display: block;
   }
+}
+
+/* The platform logo is navy, so its header is white in both theme modes. */
+html[data-theme] .public-header:has(.gromma-platform-brand) {
+  background: #fff;
+  color: #0b1b36;
+  border-color: #e1e5eb;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand)::after {
+  display: none;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .public-brand,
+html[data-theme] .public-header:has(.gromma-platform-brand) .desktop-nav > a:not(.btn) {
+  color: #0b1b36;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .desktop-nav > a:not(.btn):hover {
+  color: #19539a;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .desktop-nav .login-button,
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-panel .mobile-login-link {
+  background: #0b1b36;
+  border-color: #0b1b36;
+  color: #fff;
+  box-shadow: none;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .desktop-nav .login-button:hover,
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-panel .mobile-login-link:hover {
+  background: #17385f;
+  color: #fff;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav summary {
+  background: #fff;
+  border-color: #dce2ea;
+  color: #0b1b36;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .menu-icon {
+  color: #0b1b36;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-panel {
+  background: #fff;
+  color: #0b1b36;
+  border-color: #dce2ea;
+  box-shadow: 0 12px 30px rgba(11, 27, 54, .12);
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-panel a:not(.mobile-login-link) {
+  color: #0b1b36;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-panel a:not(.mobile-login-link):hover {
+  background: #f2f5f9;
+  color: #0b1b36;
+}
+
+html[data-theme] .public-header:has(.gromma-platform-brand) .mobile-nav-divider {
+  background: #e1e5eb;
+}
+
+/* ERP brand strip and controls must retain contrast in both sidebar states. */
+html .tenant-erp .erp-sidebar-head {
+  background: #fff;
+  color: #0b1b36;
+  border-bottom: 1px solid #e1e5eb;
+}
+
+html .tenant-erp .erp-sidebar-head .erp-brand {
+  color: #0b1b36;
+}
+
+html .tenant-erp .erp-sidebar-head :is(.erp-collapse, .erp-mobile-close) {
+  background: #fff;
+  border-color: #dce2ea;
+  color: #0b1b36;
+  box-shadow: none;
+}
+
+html .tenant-erp .erp-sidebar-head :is(.erp-collapse, .erp-mobile-close):hover {
+  background: #f2f5f9;
+  border-color: #b6c3d3;
+  color: #0b1b36;
+}
+
+html .tenant-erp .erp-sidebar-head :is(.erp-collapse, .erp-mobile-close):focus-visible,
+html[data-theme] .public-header:has(.gromma-platform-brand) :is(a, summary):focus-visible {
+  outline: 2px solid #19539a;
+  outline-offset: 2px;
+}
+
+/* Give the other platform-brand rows a coherent white surface, independent of customer themes. */
+.enterprise-admin-sidebar > .gromma-platform-brand,
+.demo-sidebar:not(.erp-sidebar) > .gromma-platform-brand,
+.admin-access-card > .gromma-platform-brand,
+.review-login-card > .gromma-platform-brand {
+  width: 100%;
+  max-width: none;
+  background: #fff;
+  padding: 6px 0;
 }
