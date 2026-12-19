@@ -184,7 +184,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   const inputRef = useRef<HTMLInputElement>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, updateQuery] = useState("");
   const [aiIds, setAiIds] = useState<string[]>([]);
   const [aiStatus, setAiStatus] = useState<"idle"|"loading"|"ai"|"local">("idle");
   const voiceRef = useRef<VoiceRecognition|null>(null);
@@ -199,6 +199,18 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     const current=voiceRef.current;
     voiceRef.current=null;
     if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch{}}
+  }
+  function setQuery(value:string){
+    updateQuery(value);
+    setAiIds([]);
+    setAiStatus(value.trim().length>=3?"loading":"idle");
+  }
+  function dismiss(){
+    cancelVoice();
+    setListening(false);
+    setVoiceMessage("");
+    setQuery("");
+    setOpen(false);
   }
   function startVoice(){
     setOpen(true);
@@ -232,7 +244,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   }
   useEffect(()=>()=>cancelVoice(),[]);
   useEffect(()=>{
-    if(!open){cancelVoice();setListening(false);setVoiceMessage("");}
+    if(!open){cancelVoice();}
   },[open]);
 
 
@@ -240,14 +252,14 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        if(open)dismiss();else setOpen(true);
       }
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") dismiss();
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -257,8 +269,6 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       dialog?.showModal();
       inputRef.current?.focus();
       document.body.style.overflow = "hidden";
-    } else {
-      setQuery("");
     }
     return () => {
       if(open){
@@ -274,12 +284,9 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   useEffect(() => {
     const phrase=query.trim();
     if(!open||phrase.length<3){
-      setAiIds([]);
-      setAiStatus("idle");
       return;
     }
     const controller=new AbortController();
-    setAiStatus("loading");
     const timer=window.setTimeout(async()=>{
       try{
         const resp=await fetch(`/erp/${encodeURIComponent(tenantCode)}/api/ai-search`,{
@@ -334,12 +341,12 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   }, [query, isOwner, canManage, canViewPerformance, aiIds]);
 
   function openModule(id: string, proOnly?: boolean) {
-    setOpen(false);
+    dismiss();
     if (proOnly && planKey !== "PRO") {
       router.push(routeFor(tenantCode, "plano"));
       return;
     }
-    router.push(routeFor(tenantCode, id)+(id==="performance" && normalize(query).includes("comparar")?"?view=comparativos":""));
+    router.push(routeFor(tenantCode, id)+(id==="performance" && query.toLowerCase().includes("comparar")?"?view=comparativos":""));
   }
 
   return (
@@ -354,8 +361,8 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       </div>
 
       {open && (
-        <dialog className="gromma-search" ref={modal} aria-label="Busca com IA" onCancel={()=>setOpen(false)}>
-        <div className="erp-command-overlay" role="presentation" onMouseDown={() => setOpen(false)}>
+        <dialog className="gromma-search" ref={modal} aria-label="Busca com IA" onCancel={()=>dismiss()}>
+        <div className="erp-command-overlay" role="presentation" onMouseDown={() => dismiss()}>
           <section
             className="erp-command-dialog"
             role="dialog"
@@ -379,7 +386,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
                 placeholder="Ex.: quero conferir minhas comissões"
               />
               <button type="button" className="erp-voice-mic" aria-pressed={listening} aria-label={listening?"Parar escuta":"Pesquisar por voz"} title={listening?"Parar escuta":"Pesquisar por voz"} onClick={startVoice}>{listening?<Square size={16}/>:<Mic size={18}/>}</button>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Fechar busca">
+              <button type="button" onClick={() => dismiss()} aria-label="Fechar busca">
                 <X size={18} />
               </button>
             </div>

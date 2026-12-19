@@ -83,20 +83,36 @@ export function splitPotByProductivity(potCents: number, counts: Record<string, 
  * clube baixadas como PAID. Abate estornos concluídos na data de devolução.
  * Até integrar o gateway, a baixa manual não constitui conciliação bancária.
  */
-export async function calculateSubscriptionPot(
-  prisma: Database, shopId: string, workspace: ErpWorkspace,
-  start: Date, endExclusive: Date, eligibleProfessionalIds: string[], unitId?: string,
-) {
-  if (!Number.isFinite(start.getTime()) || !Number.isFinite(endExclusive.getTime()) || start >= endExclusive)
-    throw new Error("Período de apuração inválido");
-  const eligible = new Set(eligibleProfessionalIds);
-  const chargeByEntry = new Map(workspace.clubCharges.map(c => [c.entryId, c]));
+export async function loadPotWindow(prisma: Database, shopId:string,workspace:ErpWorkspace,start:Date,endExclusive:Date,unitId?:string){
+  const chargeByEntry = new Map(workspace.clubCharges.map(c => [c.entryId,c]));
   const ids = [...chargeByEntry.keys()];
   const entries = ids.length ? await prisma.financialEntry.findMany({
     where: { barberShopId: shopId, id: { in: ids }, type: "RECEIVABLE",
       category: "Clube de assinaturas", status: "PAID", paidAt: { lt: endExclusive } },
     select: { id: true, amount: true, paidAt: true, unitId: true },
   }) : [];
+  const appointments = await prisma.appointment.findMany({
+    where: { barberShopId: shopId, status: "COMPLETED",
+      startsAt: { gte: start, lt: endExclusive },
+      customerId: { not: null }, barberId: { not: null },
+      ...(unitId ? { unitId } : {}) },
+    select: { customerId: true, barberId: true, startsAt: true, unitId: true },
+  });
+  return {shopId,unitId,start,endExclusive,entries,appointments};
+}
+
+export async function calculateSubscriptionPot(
+  prisma: Database, shopId: string, workspace: ErpWorkspace,
+  start: Date, endExclusive: Date, eligibleProfessionalIds: string[], unitId?: string, loaded?:Awaited<ReturnType<typeof loadPotWindow>>,
+) {
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(endExclusive.getTime()) || start >= endExclusive)
+    throw new Error("Período de apuração inválido");
+  const eligible = new Set(eligibleProfessionalIds);
+  const chargeByEntry = new Map(workspace.clubCharges.map(c => [c.entryId, c]));
+  const window = loaded ?? await loadPotWindow(prisma,shopId,workspace,start,endExclusive,unitId);
+  if(window.shopId!==shopId||window.unitId!==unitId||window.start>start||window.endExclusive<endExclusive)
+    throw Error("Janela de apuração incompatível.");
+  const entries=window.entries.filter(e=>e.paidAt&&e.paidAt<endExclusive);
   const receipts: Receipt[] = [];
   const refunds: Refund[] = [];
   const refundByEntry = new Map(workspace.clubRefunds
@@ -164,13 +180,7 @@ export async function calculateSubscriptionPot(
     paidCycles.set(charge.memberId, cycles);
   }
 
-  const appointments = await prisma.appointment.findMany({
-    where: { barberShopId: shopId, status: "COMPLETED",
-      startsAt: { gte: start, lt: endExclusive },
-      customerId: { not: null }, barberId: { not: null },
-      ...(unitId ? { unitId } : {}) },
-    select: { customerId: true, barberId: true, startsAt: true, unitId: true },
-  });
+  const appointments=window.appointments.filter(a=>a.startsAt>=start&&a.startsAt<endExclusive);
   const byCustomer = new Map<string, ClubMemberConfig[]>();
   for (const member of workspace.clubMembers) {
     const group = byCustomer.get(member.customerId) ?? [];

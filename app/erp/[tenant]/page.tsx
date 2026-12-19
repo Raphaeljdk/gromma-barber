@@ -158,7 +158,7 @@ function allowedValue<T extends readonly string[]>(value: string, allowed: T): T
 const STATUS_LABELS: Record<string, string> = {
   SCHEDULED: "Agendado",
   CONFIRMED: "Confirmado",
-  CHECKED_IN: "Check-in",
+  CHECKED_IN: "No local",
   IN_SERVICE: "Em atendimento",
   COMPLETED: "Concluído",
   CANCELED: "Cancelado",
@@ -1283,7 +1283,7 @@ export async function TenantERPView({
         )}
 
         {activeModule === "performance" && (
-          <PerformancePanel shopId={shop.id} tenantCode={tenantCode} query={qs}
+          <PerformancePanel owner={viewer.type==="TENANT"?viewer.userId:"admin"} shopId={shop.id} tenantCode={tenantCode} query={qs}
             units={shop.units.map(unit => ({ id: unit.id, name: unit.name }))}
             canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")}
             canManageGoals={canManage} workspace={workspace} features={shop.enabledFeatures} />

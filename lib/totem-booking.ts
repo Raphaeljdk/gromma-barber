@@ -48,6 +48,13 @@ async function phoneMatches(tx:Prisma.TransactionClient,c:Ctx,phone:string){
 async function cpfMatches(tx:Prisma.TransactionClient,c:Ctx,cpf:string){
  return tx.$queryRaw<{id:string;name:string;cpf:string|null;active:boolean}[]>`SELECT id,name,cpf,active FROM "Customer" WHERE "barberShopId"=${c.shop.id} AND regexp_replace(coalesce(cpf,''),'[^0-9]','','g')=${cpf} LIMIT 3`;
 }
+export async function bookingProfile(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string){
+ if(phone ? !/^\d{10,11}$/.test(phone)||!!cpf : !validCpf(cpf))throw Error("Confira o telefone ou CPF.");
+ const rows=phone?await phoneMatches(tx,c,phone):await cpfMatches(tx,c,cpf);
+ if(!rows.length)return null;
+ if(rows.length!==1||!rows[0].active)throw Error("Procure a recepção para validar seu cadastro.");
+ return rows[0].name.trim().slice(0,2)+"•••";
+}
 async function identifyCustomer(tx:Prisma.TransactionClient,c:Ctx,phone:string,cpf:string){
  const phoneOk=/^\d{10,11}$/.test(phone),cpfOk=validCpf(cpf);
  if(phoneOk===cpfOk)throw Error("Escolha telefone com DDD ou CPF válido.");

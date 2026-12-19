@@ -22,9 +22,9 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
   return <article className={styles.metric}><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</article>;
 }
 
-export async function PerformancePanel({ shopId, tenantCode, query, units, canViewFinance, canManageGoals, workspace, features }: BaseProps & { units: Unit[]; canViewFinance: boolean; canManageGoals: boolean; workspace: ErpWorkspace; features: unknown }) {
+export async function PerformancePanel({ owner, shopId, tenantCode, query, units, canViewFinance, canManageGoals, workspace, features }: BaseProps & { owner:string; units: Unit[]; canViewFinance: boolean; canManageGoals: boolean; workspace: ErpWorkspace; features: unknown }) {
   const base = "/erp/" + encodeURIComponent(tenantCode);
-  if(canViewFinance && read(query,"view")!=="agenda")return <CommercialPerformanceDashboard shopId={shopId} tenantCode={tenantCode} query={query} units={units} workspace={workspace} features={features} canManageGoals={canManageGoals}/>;
+  if(canViewFinance && read(query,"view")!=="agenda")return <CommercialPerformanceDashboard owner={owner} shopId={shopId} tenantCode={tenantCode} query={query} units={units} workspace={workspace} features={features} canManageGoals={canManageGoals}/>;
 
   const today = agendaDateKey(new Date());
   const rawFrom = read(query, "de"), rawTo = read(query, "ate"), rawUnit = read(query, "filial");

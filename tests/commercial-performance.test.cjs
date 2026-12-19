@@ -88,7 +88,7 @@ test("relatório usa recibo conciliado, atribui vendedor, verifica ciclo pago e 
     serviceLines:[],productLines:[{itemId:"i3",productId:"p"}],productCategoryAssignments:{p:"COSMETICS"},productSellerAssignments:[{itemId:"i3",userId:"b"}],
     serviceCatalogSettings:{},bookedServices:[],commandPayments:[{commandId:"c1",paidAt:closed.toISOString(),amounts:{PIX:8000}}],
   };
-  const {loadCommercialPerformance}=load("lib/commercial-performance.ts",{"@/lib/prisma":{prisma},"@/lib/subscription-commission-pool":{calculateSubscriptionPot:async(db,id,workspace,start,end,ids)=>{
+  const {loadCommercialPerformance}=load("lib/commercial-performance.ts",{"@/lib/prisma":{prisma},"@/lib/subscription-commission-pool":{loadPotWindow:async()=>({}),calculateSubscriptionPot:async(db,id,workspace,start,end,ids)=>{
     assert.equal(id,"tenant1");assert.deepEqual(ids,["a","b"]);return {percent:40,potCents:4000,assignedCents:4000,distributions:{a:{sharePercent:75,amountCents:3000},b:{sharePercent:25,amountCents:1000}}};
   }}});
   const now=new Date("2026-12-14T18:00:00Z");
