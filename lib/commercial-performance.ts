@@ -4,7 +4,7 @@ import { allocateCents } from "@/lib/customer-reports-model";
 import { validReceipt } from "@/lib/professional-reports-model";
 import { categoryName } from "@/lib/product-commission-rules";
 import { calculateSubscriptionPot,loadPotWindow } from "@/lib/subscription-commission-pool";
-import { isMonth, fourMonths, monthOf, serviceKind, summarizeSales, type Sale } from "./commercial-performance-model";
+import { reportDates, fourMonths, monthOf, serviceKind, summarizeSales, type Sale } from "./commercial-performance-model";
 
 const cents = (amount: unknown) => Math.round(Number(amount)*100);
 const limit = 20_000;
@@ -14,19 +14,13 @@ const limit = 20_000;
  * attributed to the registered seller (renewals remain shop revenue). */
 export async function loadCommercialPerformance(shopId:string, ws:ErpWorkspace, unitId?:string, ownId?:string, now=new Date(),from="",to="") {
   const months=fourMonths(monthOf(now));
-  if(isMonth(from)&&isMonth(to)&&from<=to&&to<=monthOf(now)){
-    const cursor=new Date(from+"-01T12:00:00Z");
-    months.length=0;
-    while(cursor.toISOString().slice(0,7)<=to){
-      if(months.length>=12)throw Error("Selecione até 12 meses.");
-      months.push(cursor.toISOString().slice(0,7));
-      cursor.setUTCMonth(cursor.getUTCMonth()+1);
-    }
+  const {startDay,endDay,start,end}=reportDates(from||months[0],to||months[3],now);
+  const cursor=new Date(startDay.slice(0,7)+"-01T12:00:00Z");
+  months.length=0;
+  while(cursor.toISOString().slice(0,7)<=endDay.slice(0,7)){
+    months.push(cursor.toISOString().slice(0,7));
+    cursor.setUTCMonth(cursor.getUTCMonth()+1);
   }
-  const start=new Date(months[0]+"-01T00:00:00-03:00");
-  const boundary=new Date(months[months.length-1]+"-01T03:00:00Z");
-  boundary.setUTCMonth(boundary.getUTCMonth()+1);
-  const end=new Date(Math.min(now.getTime()+1,+boundary));
   const scope={barberShopId:shopId,...(unitId?{unitId}:{})};
   const refundMap=new Map(ws.clubRefunds.filter(r=>r.status==="COMPLETED"&&r.completedAt&&new Date(r.completedAt)>=start&&new Date(r.completedAt)<end).map(r=>[r.entryId,r]));
   const assignedProducts=ownId?ws.productSellerAssignments.filter(p=>p.userId===ownId).map(p=>p.itemId):[];
@@ -119,7 +113,7 @@ export async function loadCommercialPerformance(shopId:string, ws:ErpWorkspace, 
     // Same established rateio as the commission screen, not gross revenue or seller commission.
     const window=await loadPotWindow(prisma,shopId,ws,start,end,unitId);
     const pots=await Promise.all(months.map((month,index)=>calculateSubscriptionPot(
-      prisma,shopId,ws,new Date(month+"-01T00:00:00-03:00"),
+      prisma,shopId,ws,index===0?start:new Date(month+"-01T00:00:00-03:00"),
       index===months.length-1?end:new Date(months[index+1]+"-01T00:00:00-03:00"),
       people.map(p=>p.id),unitId,window,
     )));
@@ -132,5 +126,5 @@ export async function loadCommercialPerformance(shopId:string, ws:ErpWorkspace, 
       }
     }
   }
-  return {months,error,people:ownId?people.filter(p=>p.id===ownId):people,shop,professionals,omitted,unassigned,unknownCharges};
+  return {startDay,endDay,months,error,people:ownId?people.filter(p=>p.id===ownId):people,shop,professionals,omitted,unassigned,unknownCharges};
 }

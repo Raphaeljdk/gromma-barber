@@ -100,7 +100,7 @@ export async function CommercialPerformanceDashboard({restrictedUnit,owner,shopI
     content=<GoalEditor tenantCode={tenantCode} view={view} month={month} people={people} professional={professional} book={goals} query={query}/>;
   }else{
     const report=await loadCommercialPerformance(shopId,workspace,unit||undefined,undefined,new Date(),read(query,"inicio"),read(query,"fim")).catch(()=>null);
-    if(!report)return <section className={styles.wrap}><div className={styles.heading}><h2>Desempenho da barbearia</h2><Link className="btn secondary" href={path+"?view=agenda"}>Agenda</Link></div><p role="alert" className="notice error-notice">Não foi possível consultar as vendas agora. Tente novamente.</p>{canManageGoals&&<Link className="btn secondary" href={link("meta-profissional")}>Metas</Link>}</section>;
+    if(!report)return <section className={styles.wrap}><div className={styles.heading}><h2>Desempenho da barbearia</h2><Link className="btn secondary" href={path+"?view=agenda"}>Agenda</Link></div><p role="alert" className="notice error-notice">Não foi possível consultar as vendas. Confira as datas (até 12 meses, sem datas futuras) e tente novamente.</p>{canManageGoals&&<Link className="btn secondary" href={link("meta-profissional")}>Metas</Link>}</section>;
     if(restrictedUnit)report.professionals=report.professionals.filter(person=>!person.unitId||person.unitId===restrictedUnit);
     const scope=read(query,"escopo")==="profissional"?"profissional":"barbearia";
     const professional=report.professionals.find(p=>p.id===requestedProfessional);
@@ -112,9 +112,9 @@ export async function CommercialPerformanceDashboard({restrictedUnit,owner,shopI
       <input type="hidden" name="view" value={view}/>
       <label>Filial<select className="select" name="filial" defaultValue={unit}>{!restrictedUnit&&<option value="">Todas as filiais</option>}{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
       {units.length>1&&<details><summary>Comparar com a filial selecionada</summary>{units.map(u=><label key={u.id}><input type="checkbox" name="comparar" value={u.id} defaultChecked={branches.includes(u)}/>{u.name}</label>)}</details>}
-      <label>Início<input className="input" type="month" name="inicio" max={current} defaultValue={report.months[0]}/></label>
-      <label>Fim<input className="input" type="month" name="fim" max={current} defaultValue={report.months.at(-1)}/></label>
-      <button className="btn">Filtrar</button>
+      <label>Início<input className="input" type="date" required name="inicio" max={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} defaultValue={report.startDay}/></label>
+      <label>Fim<input className="input" type="date" required name="fim" max={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} defaultValue={report.endDay}/></label>
+      <button className="btn">Filtrar</button><small>Até 12 meses · metas mensais integrais. O pote reflete o período filtrado.</small>
     </form>;
     content=report.error?<p role="alert" className="notice error-notice">{report.error}</p>:view==="comparativos"?<article className={styles.panel}><h3>Comparativos</h3><SalesPlot compare goals={unit?undefined:goals} rows={report.professionals} months={report.months}/></article>:view==="resultado"?<>
       <article className={styles.panel}><form action={path} method="get" className={styles.filters}>

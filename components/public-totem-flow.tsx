@@ -5,11 +5,11 @@ import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
 import type {TotemConfig} from "@/lib/totem-config";
 import {totemStyle} from "@/lib/totem-theme";
-import {getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
+import {getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
 type Brand=Omit<TotemConfig,"token"|"enabled">&{branch:string};
 type Catalog={services:{id:string;name:string;price:number;duration:number}[];users:{id:string;name:string}[]};
 type Slot={time:string;barberId:string;barberName:string};
-type Checkout={revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
+type Checkout={expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
 const currency=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
@@ -23,6 +23,28 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  const [moduleChoice,setModuleChoice]=useState<"booking"|"checkin"|"checkout">("booking");
  const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
  useEffect(()=>{if(screen==="home"||busy)return;let timer:ReturnType<typeof setTimeout>;const restart=()=>{clearTimeout(timer);timer=setTimeout(reset,screen==="done"||screen==="arrived"?12000:screen==="checkoutFound"?60000:180000);};restart();window.addEventListener("pointerdown",restart);window.addEventListener("keydown",restart);return()=>{clearTimeout(timer);window.removeEventListener("pointerdown",restart);window.removeEventListener("keydown",restart);};},[screen,busy,reset]);
+ useEffect(()=>{
+   if(screen!=="checkoutFound"||busy||!checkout?.pending||!checkout.signature)return;
+   const {id,expires,signature,revision}=checkout;
+   let disposed=false;
+   let timer:ReturnType<typeof setTimeout>;
+   async function poll(){
+     if(disposed||Date.now()>=expires)return;
+     if(!document.hidden){
+       const result=await refreshCheckout(access,id,expires,signature,revision).catch(()=>undefined);
+       if(disposed||lock.current)return;
+       if(result===null){reset();return;}
+       if(result){
+         setCheckout(prev=>prev&&prev===checkout?{...prev,...result}:prev);
+         setPage(0);
+         return;
+       }
+     }
+     timer=setTimeout(poll,8000);
+   }
+   timer=setTimeout(poll,8000);
+   return ()=>{disposed=true;clearTimeout(timer);};
+ },[screen,checkout,access,busy,reset]);
  function choose(id:typeof modules[number]["id"]){I(i=>({...i,mode:id==="booking"?"booking":"existing"}));E("");setModuleChoice(id);S("identify");}
  function clear(){L([]);P(null);Q(false);E("");setPage(0);}
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;U(true);E("");try{await fn();}catch{E("Não foi possível concluir. Confira com a recepção antes de tentar novamente.");}finally{lock.current=false;U(false);}}
@@ -59,7 +81,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  <button hidden={screen==="checkin"&&options?.length===0} className="kiosk-primary">{busy?"Validando…":screen==="checkout"?"Localizar comanda":options?"Confirmar check-in":"Consultar horários de hoje"}</button></fieldset></form>}
  {screen==="done"&&done&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Agendamento confirmado!</h2><p>{done.service} · {done.professional}</p><strong>{done.day.split("-").reverse().join("/")} às {done.time}</strong><small>Código para check-in: {done.code}</small><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
  {screen==="arrived"&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Check-in realizado!</h2><p>Seu atendimento está marcado como No local na agenda.</p><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
- {screen==="checkoutFound"&&checkout&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Comanda localizada</h2><div>{checkout.items.slice(page*6,page*6+6).map(item=><p key={item.id}>{item.quantity} × {item.description} ({currency(item.unitPrice)}) — {currency(item.total)}</p>)}</div>{checkout.items.length>6&&<div className="kiosk-check-method"><button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>{page+1} de {Math.ceil(checkout.items.length/6)}</span><button disabled={(page+1)*6>=checkout.items.length} onClick={()=>setPage(p=>p+1)}>Próxima</button></div>}<p>Subtotal: {currency(checkout.subtotal)} · Desconto: {currency(checkout.discount)}</p><h2>Total: {currency(checkout.total)}</h2><p>Finalize na recepção enquanto a integração estiver indisponível.</p><details><summary className="kiosk-primary">Adicionar mais itens</summary>
+ {screen==="checkoutFound"&&checkout&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Comanda localizada</h2><div>{checkout.items.slice(page*6,page*6+6).map(item=><p key={item.id}>{item.quantity} × {item.description} ({currency(item.unitPrice)}) — {currency(item.total)}</p>)}</div>{checkout.items.length>6&&<div className="kiosk-check-method"><button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>{page+1} de {Math.ceil(checkout.items.length/6)}</span><button disabled={(page+1)*6>=checkout.items.length} onClick={()=>setPage(p=>p+1)}>Próxima</button></div>}<p>Subtotal: {currency(checkout.subtotal)} · Desconto: {currency(checkout.discount)}</p><h2 aria-live="polite">Total: {currency(checkout.total)}</h2><p>Finalize na recepção enquanto a integração estiver indisponível.</p><details><summary className="kiosk-primary">Adicionar mais itens</summary>
  <form onSubmit={e=>{
  e.preventDefault();const form=new FormData(e.currentTarget);e.currentTarget.reset();
  const item=checkout.catalog.find(x=>x.code===form.get("item"));

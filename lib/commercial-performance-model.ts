@@ -106,3 +106,17 @@ export function serviceKind(mainId: string | null, mainName: string | null, serv
   if (mainName && description !== mainName) return "extra";
   return "walkIn";
 }
+
+/** Inclusive civil dates in the ERP's São Paulo calendar; legacy month links remain valid. */
+export function reportDates(from:string,to:string,now:Date){
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(now);
+  const startDay=isMonth(from)?from+"-01":from;
+  const last=isMonth(to)?new Date(Date.UTC(Number(to.slice(0,4)),Number(to.slice(5)),0)).toISOString().slice(0,10):to;
+  const endDay=isMonth(to)&&to===today.slice(0,7)?today:last;
+  for(const day of [startDay,endDay]){
+    if(!/^\d{4}-\d\d-\d\d$/.test(day)||!isMonth(day.slice(0,7))||new Date(day+"T12:00:00Z").toISOString().slice(0,10)!==day)throw Error("Data inválida");
+  }
+  const index=(day:string)=>Number(day.slice(0,4))*12+Number(day.slice(5,7));
+  if(startDay>endDay||endDay>today||index(endDay)-index(startDay)>=12)throw Error("Período inválido");
+  return {startDay,endDay,start:new Date(startDay+"T03:00:00Z"),end:new Date(Math.min(+now+1,Date.parse(endDay+"T03:00:00Z")+86400000))};
+}
