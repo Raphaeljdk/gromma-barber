@@ -29,14 +29,17 @@ export async function savePerformanceGoals(form:FormData) {
       const shop=await tx.barberShop.findUnique({where:{tenantCode},select:{id:true,status:true,accessReleased:true,enabledFeatures:true}});
       if(!shop||shop.status!=="APPROVED"||!shop.accessReleased||(viewer.type==="TENANT"&&viewer.barberShopId!==shop.id))throw new Error("Tenant inválido");
       const ws=readWorkspace(shop.enabledFeatures);
+      let restrictedUnit:string|null=null;
       if(viewer.type==="TENANT"){
-        const current=await tx.shopUser.findFirst({where:{id:viewer.userId,barberShopId:shop.id,active:true},select:{role:true}});
+        const current=await tx.shopUser.findFirst({where:{id:viewer.userId,barberShopId:shop.id,active:true},select:{role:true,unitId:true}});
+        restrictedUnit=current?.role==="MANAGER"?current.unitId:null;
+        if(restrictedUnit&&!professional)throw Error("Acesso restrito à filial");
         if(!current||!["OWNER","MANAGER"].includes(current.role)||
           !hasStaffPermission(current.role,ws.rolePermissions,"VIEW_REPORTS")||
           !hasStaffPermission(current.role,ws.rolePermissions,"VIEW_FINANCE")) throw new Error("Acesso não autorizado");
       }
       if(professional){
-        const target=await tx.shopUser.findFirst({where:{id:professional,barberShopId:shop.id,active:true,role:{in:["OWNER","MANAGER","BARBER"]}},select:{id:true}});
+        const target=await tx.shopUser.findFirst({where:{id:professional,barberShopId:shop.id,...(restrictedUnit?{unitId:restrictedUnit}:{}),active:true,role:{in:["OWNER","MANAGER","BARBER"]}},select:{id:true}});
         if(!target)throw new Error("Profissional inválido");
       }
       const root=shop.enabledFeatures&&typeof shop.enabledFeatures==="object"&&!Array.isArray(shop.enabledFeatures)?shop.enabledFeatures:{};

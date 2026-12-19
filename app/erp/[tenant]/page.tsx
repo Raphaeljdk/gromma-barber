@@ -1,3 +1,5 @@
+import {requestKey} from "@/lib/totem-items";
+import {addCommandItem} from "./checkout-actions";
 import { Suspense } from "react";
 import { InventoryNotificationProvider, InventoryPurchaseSummary } from "@/components/inventory-notification-provider";
 import { unitHours } from "@/lib/unit-hours";
@@ -158,7 +160,7 @@ function allowedValue<T extends readonly string[]>(value: string, allowed: T): T
 const STATUS_LABELS: Record<string, string> = {
   SCHEDULED: "Agendado",
   CONFIRMED: "Confirmado",
-  CHECKED_IN: "Check-in",
+  CHECKED_IN: "No local",
   IN_SERVICE: "Em atendimento",
   COMPLETED: "Concluído",
   CANCELED: "Cancelado",
@@ -314,6 +316,12 @@ function operationalBadge(value: string) {
   return <span className={`badge ${tone}`}>{STATUS_LABELS[value] ?? value}</span>;
 }
 
+const requestClock=()=>performance.now();
+const sampleRequest=()=>process.env.VERCEL_ENV === "production" && Math.random() < 0.2;
+async function WorkspaceContent({render}:{render:()=>Promise<React.ReactNode>}){
+  return render();
+}
+
 export async function TenantERPView({
   params,
   searchParams,
@@ -323,9 +331,9 @@ export async function TenantERPView({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   moduleId?: string;
 }) {
-  const requestStarted = performance.now();
+  const requestStarted = requestClock();
   // Sample only durations and public module names, never tenant identifiers or business data.
-  const measureLoading = process.env.VERCEL_ENV === "production" && Math.random() < 0.2;
+  const measureLoading = sampleRequest();
   const { tenant } = await params;
   const tenantCode = decodeURIComponent(tenant).toUpperCase();
   const viewer = await requireTenantAccess(tenantCode);
@@ -462,6 +470,7 @@ export async function TenantERPView({
   const isPro = planKey === "PRO";
   const subscription = shop.subscriptions[0];
   const features = planKey === "PRO" ? PLAN_FEATURES.PRO : PLAN_FEATURES.ESSENTIAL;
+  const reportUnit=viewer.type==="TENANT"&&viewer.role!=="OWNER"?shop.users.find(u=>u.id===viewer.userId)?.unitId:null;
   const viewerRole = viewer.type === "TENANT" ? viewer.role : "ADMIN";
   const canOperate = viewer.type === "ADMIN" || ["OWNER", "MANAGER", "RECEPTIONIST", "BARBER"].includes(viewerRole);
   const grommaAiSettings = readGrommaAiSettings(shop.enabledFeatures);
@@ -482,8 +491,8 @@ export async function TenantERPView({
   );
   const supportHref = `mailto:${supportEmail}?subject=${supportSubject}&body=${supportBody}`;
 
-  const shellReady = performance.now();
-  async function WorkspaceContent() {
+  const shellReady = requestClock();
+  async function renderWorkspace() {
   const activeAgendaUnitIds = shop.units.filter(unit => unit.active).map(unit => unit.id);
   const agendaSelectedUnitIds = parseAgendaUnits(valueOf("agendaUnits"), activeAgendaUnitIds, agendaUnit);
   const comissoesUnidadeRaw = valueOf("comissoesUnidade");
@@ -808,13 +817,16 @@ export async function TenantERPView({
     }),
   ]) : [[], []];
   const profileCommandsByAppointment = new Map(profileCommands.filter(cmd => cmd.appointmentId).map(cmd => [cmd.appointmentId, cmd]));
-  const commandHistories = await Promise.all([...new Set(commands.flatMap(c => c.customerId ? [c.customerId] : []))].map(async customerId => {
-    const [history, visits] = await Promise.all([
-      prisma.serviceCommand.findMany({ where: { barberShopId: shop.id, customerId, status: "CLOSED" }, include: { items: true }, orderBy: { closedAt: "desc" }, take: 11 }),
-      prisma.appointment.aggregate({ where: { barberShopId: shop.id, customerId, status: "COMPLETED" }, _count: true, _max: { startsAt: true } }),
-    ]);
-    return { customerId, history, visits };
-  }));
+  const pendingItems=canOperate&&commands.length?await prisma.adminAuditLog.findMany({where:{barberShopId:shop.id,action:"TOTEM_ITEM_REQUEST",id:{in:commands.filter(c=>c.status==="OPEN").map(requestKey)}},select:{id:true,details:true}}):[];
+  const historyIds=[...new Set(commands.flatMap(c=>c.customerId?[c.customerId]:[]))];
+  const [historyCustomers,visitCounts]=historyIds.length?await Promise.all([
+    prisma.customer.findMany({where:{barberShopId:shop.id,id:{in:historyIds}},select:{
+      id:true,commands:{where:{barberShopId:shop.id,status:"CLOSED"},orderBy:{closedAt:"desc"},take:11,include:{items:true}}
+    }}),
+    prisma.appointment.groupBy({by:["customerId"],where:{barberShopId:shop.id,customerId:{in:historyIds},status:"COMPLETED"},_count:true,_max:{startsAt:true}})
+  ]):[[],[]];
+  const visitById=new Map(visitCounts.map(v=>[v.customerId,v]));
+  const commandHistories=new Map(historyCustomers.map(c=>[c.id,{history:c.commands,visits:visitById.get(c.id)}]));
   const agendaCustomerIds = [...new Set(agendaBoardAppointments.flatMap((item) => item.customerId ? [item.customerId] : []))];
   const [firstVisits, lastVisits, customerHistories, agendaRecentCommands] = agendaCustomerIds.length ? await Promise.all([
     prisma.appointment.groupBy({
@@ -1253,7 +1265,7 @@ export async function TenantERPView({
 
   if (measureLoading) console.info("[erp-perf]", JSON.stringify({
     module: activeModuleTitle, shellMs: Math.round(shellReady - requestStarted),
-    dataMs: Math.round(performance.now() - shellReady),
+    dataMs: Math.round(requestClock() - shellReady),
   }));
   return <>
         {activeModule === "financeiro-gromma-nf" && (
@@ -1283,8 +1295,8 @@ export async function TenantERPView({
         )}
 
         {activeModule === "performance" && (
-          <PerformancePanel shopId={shop.id} tenantCode={tenantCode} query={qs}
-            units={shop.units.map(unit => ({ id: unit.id, name: unit.name }))}
+          <PerformancePanel restrictedUnit={reportUnit} owner={viewer.type==="TENANT"?viewer.userId:"admin"} shopId={shop.id} tenantCode={tenantCode} query={qs}
+            units={shop.units.filter(u=>!reportUnit||u.id===reportUnit).map(unit => ({ id: unit.id, name: unit.name }))}
             canViewFinance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_FINANCE")}
             canManageGoals={canManage} workspace={workspace} features={shop.enabledFeatures} />
         )}
@@ -1463,7 +1475,7 @@ export async function TenantERPView({
         </section>}
 
         {activeModule === "clientes" && <section id="clientes" className="demo-section">
-          <div className="section-head"><div><div className="eyebrow">Cadastros</div><h2>Clientes</h2></div><StatusPill tone="ready">Operacional</StatusPill></div>
+          <div className="section-head"><div><div className="eyebrow">Cadastros</div></div><StatusPill tone="ready">Operacional</StatusPill></div>
           {actionOk === "cliente" && <div className="notice erp-inline-notice success">Cliente cadastrado com sucesso.</div>}
           {actionOk === "cliente-atualizado" && <div className="notice erp-inline-notice success">Cliente e prontuário atualizados.</div>}
           {actionOk === "cliente-desativado" && <div className="notice erp-inline-notice success">Cliente desativado, com histórico preservado.</div>}
@@ -1706,12 +1718,25 @@ export async function TenantERPView({
                 <td><span className="gromma-command-customer" style={{borderLeft:`4px solid ${planColor(command.customerId?customerPlan.get(command.customerId):null,dashboardPlanNames)}`}}>
                 {command.customer?.name??"Cliente avulso"}<small>{planLabel(command.customerId?customerPlan.get(command.customerId):null)}</small></span></td><td>{command.unit.name}</td><td>{command.items.length}</td><td>{brl(Number(command.total))}</td><td>{operationalBadge(command.status)}</td>
                 <td>
+                  {pendingItems.filter(r=>r.id===requestKey(command)).map(r=>{
+                    const item=r.details as {code:string;name:string;price:number;unitId:string};
+                    if(item.unitId!==command.unitId)return null;
+                    return <form action={addCommandItem} key={r.id}>
+                      <input type="hidden" name="tenantCode" value={tenantCode}/>
+                      <input type="hidden" name="commandId" value={command.id}/>
+                      <input type="hidden" name="quantity" value="1"/>
+                      <input type="hidden" name="totemRequest" value={r.id}/>
+                      <input type="hidden" name="catalogItem" value={item.code}/>
+                      {item.code.startsWith("PRODUCT:")&&viewerRole!=="BARBER"&&<select name="sellerId" aria-label="Vendedor" required><option value="">Vendedor</option>{shop.users.filter(u=>u.active&&(!u.unitId||u.unitId===command.unitId)&&["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select>}
+                      <button className="btn secondary">Confirmar pedido do totem · {item.name} · {brl(item.price)}</button>
+                    </form>
+                  })}
                   <CommandCheckout key={`${command.id}:${command.updatedAt.toISOString()}:${valueOf("checkoutOk")}`} tenantCode={tenantCode} canOperate={canOperate} viewerRole={viewerRole} planNames={dashboardPlanNames} sellers={shop.users.filter(user => ["OWNER","MANAGER","BARBER"].includes(user.role)).map(user=>({id:user.id,name:user.name}))} allowReopen={isOwner} error={valueOf("commandId") === command.id ? valueOf("checkoutError") : ""} autoOpen={valueOf("commandId") === command.id} coupons={workspace.coupons.map(c=>({...c,usedTotal:couponPayments(c,workspace.commandPayments).length,usedByCustomer:couponPayments(c,workspace.commandPayments).filter(p=>Boolean(command.customerId)&&p.customerId===command.customerId).length}))} isClubMember={Boolean(command.customerId && workspace.clubMembers.some(member=>member.customerId===command.customerId && member.status==="ACTIVE"))}
                     command={{ id: command.id, customerId:command.customerId,customerName: command.customer?.name ?? "Cliente avulso", customerEmail: command.customer?.email || "", unitName: command.unit.name, status: command.status, total: Number(command.total), subtotal: Number(command.subtotal), discount: Number(command.discount), notes: [command.customer?.notes, command.appointment?.notes].filter(Boolean).join("\n"), plan: command.customerId ? customerPlan.get(command.customerId) || "" : "",
                       items: command.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })),
-                      history: (commandHistories.find(h => h.customerId === command.customerId)?.history || []).filter(h => h.id !== command.id).slice(0, 10).map(h => ({ id: h.id, date: (h.closedAt || h.openedAt).toISOString(), total: Number(h.total), items: h.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })) })),
-                      visits: commandHistories.find(h => h.customerId === command.customerId)?.visits._count || 0,
-                      lastVisit: commandHistories.find(h => h.customerId === command.customerId)?.visits._max.startsAt?.toISOString() || null,
+                      history: (commandHistories.get(command.customerId??"")?.history || []).filter(h => h.id !== command.id).slice(0, 10).map(h => ({ id: h.id, date: (h.closedAt || h.openedAt).toISOString(), total: Number(h.total), items: h.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })) })),
+                      visits: commandHistories.get(command.customerId??"")?.visits?._count || 0,
+                      lastVisit: commandHistories.get(command.customerId??"")?.visits?._max.startsAt?.toISOString() || null,
                     }}
                     catalog={[...shop.services.map(i => ({ id: i.id, name: i.name, price: Number(i.price), kind: "SERVICE" })), ...checkoutProducts.map(i => ({ id: i.id, name: i.name, price: Number(i.salePrice), kind: "PRODUCT" }))]}
                     session={workspace.cashSessions.find(session => session.unitId === command.unitId && !session.closedAt)}
@@ -2750,7 +2775,7 @@ export async function TenantERPView({
 
         {activeModule === "auditoria" && <section id="auditoria" className="demo-section">
           <div className="section-head">
-            <div><div className="eyebrow">Gestão · Auditoria</div><h2>Histórico de movimentações da agenda</h2></div>
+            <div><h2>Histórico de movimentações da agenda</h2></div>
             <StatusPill tone="ready">Registro persistente</StatusPill>
           </div>
           {!auditCanView ? <p className="notice error-notice">A auditoria depende de permissão de consulta.</p> : <>
@@ -3000,9 +3025,9 @@ export async function TenantERPView({
           <div className="gromma-context-plan">Plano {plan.name}</div>
         </div>
 
-        {activeModule !== "agenda" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
+        {activeModule !== "agenda" && activeModule !== "auditoria" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
           <div>
-            <div className="eyebrow">{activeModule==="dashboard"?"Painel principal":"Gestão do negócio"}</div>
+            {activeModule==="dashboard"&&<div className="eyebrow">Painel principal</div>}
             <h1>{moduleId === "dashboard" ? shop.tradeName : activeModuleTitle}</h1>
             {activeModule === "dashboard" && <p>Acompanhe a operação, os atendimentos e as pendências em um único lugar.</p>}
           </div>
@@ -3016,7 +3041,7 @@ export async function TenantERPView({
           <p className="small muted">Carregando {activeModuleTitle}…</p>
           <div className="loading-shimmer" style={{height: 18, margin: "12px 0"}}/>
           <div className="loading-shimmer" style={{height: 18, width: "70%"}}/>
-        </div>}><WorkspaceContent /></Suspense>
+        </div>}><WorkspaceContent render={renderWorkspace} /></Suspense>
       </section>
     </main>
     </ErpMobileNavigationProvider>

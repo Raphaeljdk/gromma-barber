@@ -42,8 +42,8 @@ test("notifications deny staff and a different tenant before reading notificatio
   assert.equal(blocked.calls.notices, 0);
 });
 test("shell streams module content and agenda drops two unused queries", () => {
-  assert.match(page, /async function WorkspaceContent\(\)/);
-  assert.match(page, /<Suspense key=\{activeModule\} fallback=[\s\S]*?<WorkspaceContent \/>/);
+  assert.match(page, /async function WorkspaceContent\(/);
+  assert.match(page, /<Suspense key=\{activeModule\} fallback=[\s\S]*?<WorkspaceContent render=\{renderWorkspace\} \/>/);
   assert.doesNotMatch(page, /needsAgendaList|appointmentsTotal|where: appointmentWhere/);
   assert.match(page, /activeModule === "notificacoes" && isOwner/);
   assert.match(page, /filterCharges \?\? dueChargeQuery/);

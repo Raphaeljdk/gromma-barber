@@ -10,10 +10,11 @@ const { AI_SETUP_STEPS, resolveAiSetupStep } = mod.exports;
 
 test("a configuração tem sete etapas distintas e acessíveis por URL", () => {
   assert.equal(AI_SETUP_STEPS.length, 7);
+  assert.equal(AI_SETUP_STEPS.at(-1).id,"whatsapp");
   assert.equal(new Set(AI_SETUP_STEPS.map(step => step.id)).size, 7);
   for (const step of AI_SETUP_STEPS) assert.equal(resolveAiSetupStep(step.id, "", "", true), step.id);
-  assert.equal(resolveAiSetupStep("", "", "", true), "whatsapp");
-  assert.equal(resolveAiSetupStep("invalid", "", "", true), "whatsapp");
+  assert.equal(resolveAiSetupStep("", "", "", true), "atendente");
+  assert.equal(resolveAiSetupStep("invalid", "", "", true), "atendente");
 });
 test("salvamento, falhas e links antigos retornam à etapa correta", () => {
   for (const [result, step] of Object.entries({
@@ -22,13 +23,13 @@ test("salvamento, falhas e links antigos retornam à etapa correta", () => {
     "gromma-handoff":"conversas", "gromma-usage":"consumo", "campanha":"campanhas",
   })) assert.equal(resolveAiSetupStep("", result, "", true), step);
   assert.equal(resolveAiSetupStep("", "", "campaign-id", true), "campanhas");
-  assert.equal(resolveAiSetupStep("", "toString", "", true), "whatsapp");
+  assert.equal(resolveAiSetupStep("", "toString", "", true), "atendente");
 });
 test("usuários sem permissão operacional não acessam etapas restritas", () => {
   for (const step of ["automacoes","simulador","conversas","consumo"]) {
-    assert.equal(resolveAiSetupStep(step, "", "", false), "whatsapp");
+    assert.equal(resolveAiSetupStep(step, "", "", false), "atendente");
   }
-  assert.equal(resolveAiSetupStep("", "gromma-usage", "", false), "whatsapp");
+  assert.equal(resolveAiSetupStep("", "gromma-usage", "", false), "atendente");
   assert.equal(resolveAiSetupStep("atendente", "", "", false), "atendente");
 });
 test("ERP não renderiza módulos escondidos e restringe pré-carregamento", () => {

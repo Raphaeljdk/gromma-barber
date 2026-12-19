@@ -18,7 +18,8 @@ const presets=[
 ];
 function ColorField({name,label,value,onChange}:{name:string;label:string;value:string;onChange:(v:string)=>void}){
  const [draft,D]=useState(value);
- useEffect(()=>D(value),[value]);
+ const [previous,remember]=useState(value);
+ if(previous!==value){remember(value);D(value);}
  return <div className="ta-color-field"><label htmlFor={"totem-"+name}>{label}</label><div><input type="color" aria-label={label} value={value} onChange={e=>onChange(e.target.value)}/><input className="input" id={"totem-"+name} name={name} value={draft} maxLength={7} pattern="#[0-9a-fA-F]{6}" required onChange={e=>{const v=e.target.value;D(v);if(color(v,""))onChange(v);}} onBlur={()=>D(value)}/></div></div>;
 }
 function SaveButton({pending}:{pending:boolean}){return <button type="submit" className="btn ta-save" disabled={pending}><Check size={17}/>{pending?"Salvando…":"Salvar personalização"}</button>;}
@@ -45,7 +46,8 @@ export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenant
  const [draft,D]=useState(()=>({...initial,...totemAppearance(initial),logoPosition:initial.logoPosition??"center",logoSize:initial.logoSize??100})),[newLogo,L]=useState(""),[remove,R]=useState(false),[device,V]=useState("tablet"),[pending,P]=useState(false),[message,M]=useState<{ok:boolean;text:string}|null>(null);
  const router=useRouter(),saving=useRef(false),fileInput=useRef<HTMLInputElement>(null);
  const initialVersion=JSON.stringify(initial);
- useEffect(()=>{if(!saving.current){D({...initial,...totemAppearance(initial),logoPosition:initial.logoPosition??"center",logoSize:initial.logoSize??100});}},[initialVersion]);
+ const [previousVersion,rememberVersion]=useState(initialVersion);
+ if(previousVersion!==initialVersion){rememberVersion(initialVersion);if(!saving.current){D({...initial,...totemAppearance(initial),logoPosition:initial.logoPosition??"center",logoSize:initial.logoSize??100});}}
  useEffect(()=>()=>{if(newLogo)URL.revokeObjectURL(newLogo);},[newLogo]);
  const set=(key:string,value:string|number|boolean)=>{M(null);D(old=>({...old,[key]:value}));};
  const colors=totemAppearance(draft),logo=remove?"":newLogo||draft.logo,ratio=Math.min(contrastRatio(colors.text,colors.background),contrastRatio(colors.text,colors.surface),colors.backgroundMode==="gradient"?contrastRatio(colors.text,colors.backgroundEnd):21,contrastRatio(colors.buttonText||contrastText(colors.accent),colors.accent));

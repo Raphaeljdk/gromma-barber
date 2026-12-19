@@ -1,7 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type Theme = "dark" | "light";
 
@@ -12,25 +12,24 @@ function preferredTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+function subscribeTheme(update:()=>void){
+  window.addEventListener("storage",update);
+  window.addEventListener("gromma-theme",update);
+  return ()=>{window.removeEventListener("storage",update);window.removeEventListener("gromma-theme",update)};
+}
+
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const initial = preferredTheme();
-    setTheme(initial);
-    document.documentElement.dataset.theme = initial;
-    setMounted(true);
-  }, []);
-
+  const theme=useSyncExternalStore<Theme|null>(subscribeTheme,preferredTheme,()=>null);
+  useEffect(()=>{if(theme)document.documentElement.dataset.theme=theme},[theme]);
   function toggleTheme() {
     const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
+
     document.documentElement.dataset.theme = next;
     window.localStorage.setItem("gromma-theme", next);
+    window.dispatchEvent(new Event("gromma-theme"));
   }
 
-  const isLight = mounted && theme === "light";
+  const isLight = theme === "light";
 
   return (
     <button

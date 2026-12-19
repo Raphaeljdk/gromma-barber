@@ -1,4 +1,5 @@
 "use server";
+import { requestKey } from "@/lib/totem-items";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { revalidatePath } from "next/cache";
@@ -157,6 +158,21 @@ export async function addCommandItem(form: FormData) {
     const catalog = service || product;
     if (!catalog) throw new OperationError("Selecione um serviço ou produto ativo.");
     const price = cents(service ? service.price : product!.salePrice);
+    const requestId=value(form,"totemRequest");
+    if(requestId){
+      if(requestId!==requestKey(command)||quantity!==1||(staff?.unitId&&staff.role!=="OWNER"&&staff.unitId!==command.unitId))throw new OperationError("Solicitação indisponível para esta unidade.");
+      const pending=await tx.adminAuditLog.findFirst({where:{id:requestId,barberShopId:shopId,action:"TOTEM_ITEM_REQUEST"}});
+      const details=pending?.details as {code:string;price:number;unitId:string}|undefined;
+      if(!details||details.unitId!==command.unitId||details.code!==kind+":"+id||Math.round(details.price*100)!==price)throw new OperationError("Solicitação ou preço alterado.");
+      if(product){
+        const movements=await tx.stockMovement.groupBy({by:["type"],where:{barberShopId:shopId,unitId:command.unitId,productId:id},_sum:{quantity:true}});
+        const available=movements.reduce((n,m)=>n+(m.type==="OUT"?-1:1)*Number(m._sum.quantity),0);
+        const {workspace}=await configuration(tx,shopId);
+        const lines=new Set(workspace.productLines.filter(l=>l.productId===id).map(l=>l.itemId));
+        if(available<1+command.items.reduce((n,x)=>n+(lines.has(x.id)?Number(x.quantity):0),0))throw new OperationError("Estoque insuficiente.");
+      }
+      await tx.adminAuditLog.create({data:{id:"approved:"+requestId,barberShopId:shopId,action:"TOTEM_ITEM_APPROVED",adminEmail:actor,details:{commandId:command.id}}});
+    }
     const item = await tx.commandItem.create({ data: {
       commandId: command.id, kind, description: catalog.name, quantity, unitPrice: price / 100, total: price * quantity / 100,
     } });

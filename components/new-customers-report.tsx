@@ -1,6 +1,6 @@
 import {prisma} from "@/lib/prisma";
 export async function NewCustomersReport({shopId}:{shopId:string}){
- const since=new Date(Date.now()-30*86400000);
+ const since=new Date(new Date().getTime()-30*86400000);
  const [count,customers]=await Promise.all([
   prisma.customer.count({where:{barberShopId:shopId,active:true,createdAt:{gte:since}}}),
   prisma.customer.findMany({where:{barberShopId:shopId,active:true,createdAt:{gte:since}},

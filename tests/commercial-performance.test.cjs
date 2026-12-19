@@ -88,7 +88,7 @@ test("relatório usa recibo conciliado, atribui vendedor, verifica ciclo pago e 
     serviceLines:[],productLines:[{itemId:"i3",productId:"p"}],productCategoryAssignments:{p:"COSMETICS"},productSellerAssignments:[{itemId:"i3",userId:"b"}],
     serviceCatalogSettings:{},bookedServices:[],commandPayments:[{commandId:"c1",paidAt:closed.toISOString(),amounts:{PIX:8000}}],
   };
-  const {loadCommercialPerformance}=load("lib/commercial-performance.ts",{"@/lib/prisma":{prisma},"@/lib/subscription-commission-pool":{calculateSubscriptionPot:async(db,id,workspace,start,end,ids)=>{
+  const {loadCommercialPerformance}=load("lib/commercial-performance.ts",{"@/lib/prisma":{prisma},"@/lib/subscription-commission-pool":{loadPotWindow:async()=>({}),calculateSubscriptionPot:async(db,id,workspace,start,end,ids)=>{
     assert.equal(id,"tenant1");assert.deepEqual(ids,["a","b"]);return {percent:40,potCents:4000,assignedCents:4000,distributions:{a:{sharePercent:75,amountCents:3000},b:{sharePercent:25,amountCents:1000}}};
   }}});
   const now=new Date("2026-12-14T18:00:00Z");
@@ -137,4 +137,25 @@ test("Skills utiliza chapéu de formatura e área profissional recebe apenas seu
   assert.match(read("components/erp-sidebar.tsx"),/skills: GraduationCap/);
   assert.match(read("components/erp-command-palette.tsx"),/id: "skills", label: "Skills", group: "Inteligência", icon: GraduationCap/);
   assert.match(read("app/erp/[tenant]/profissional/page.tsx"),/<PersonalPerformance shopId=\{shop.id\} professionalId=\{professional.id\}/);
+});
+
+test("recortes inclusivos em São Paulo e compatibilidade com links mensais",()=>{
+ const now=new Date("2026-12-20T01:30:00Z");
+ const r=model.reportDates("2024-02-29","2024-03-01",now);
+ assert.equal(r.start.toISOString(),"2024-02-29T03:00:00.000Z");
+ assert.equal(r.end.toISOString(),"2024-03-02T03:00:00.000Z");
+ assert.equal(model.reportDates("2026-01","2026-12",now).endDay,"2026-12-19");
+ for(const dates of [["2025-02-29","2025-03-01"],["2026-12-19","2026-12-18"],["2025-12","2026-12"],["2026-12-19","2026-12-20"]])assert.throws(()=>model.reportDates(...dates,now));
+});
+test("leitura temporária da comanda expira e não atravessa clientes, filiais ou empresas",t=>{
+ const previous=process.env.SESSION_SECRET;
+ t.after(()=>{if(previous===undefined)delete process.env.SESSION_SECRET;else process.env.SESSION_SECRET=previous});
+ process.env.SESSION_SECRET="x".repeat(32);
+ const {checkoutSignature,validCheckoutRead}=load("lib/kiosk-refresh.ts");
+ const row={id:"1",unitId:"2",customerId:"3",appointmentId:null,barberShopId:"4"};
+ const expires=Date.now()+60000,signature=checkoutSignature(row,expires);
+ assert.ok(validCheckoutRead(row,expires,signature));
+ for(const key of Object.keys(row))assert.ok(!validCheckoutRead({...row,[key]:"other"},expires,signature));
+ assert.ok(!validCheckoutRead(row,0,checkoutSignature(row,0)));
+ assert.ok(!validCheckoutRead(row,expires+1,signature));
 });

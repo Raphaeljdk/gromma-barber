@@ -111,6 +111,18 @@ test("filiais com percentuais diferentes distribuem somente o próprio pote",asy
     ];return where.unitId?items.filter(x=>x.unitId===where.unitId):items;}},
   };
   const from=new Date("2026-10-01T00:00:00Z"),until=new Date("2026-11-01T00:00:00Z");
+  let reads=0;
+  const db=Object.fromEntries(Object.entries(fake).map(([key,table])=>[key,{findMany:async args=>{reads++;return table.findMany(args)}}]));
+  const dates=[7,8,9,10,11].map(m=>new Date(Date.UTC(2026,m,1)));
+  const compute=window=>Promise.all(dates.slice(0,4).map((d,i)=>calculateSubscriptionPot(db,"shop",workspace,d,dates[i+1],["john","jane"],undefined,window)));
+  const baseline=await compute();
+  assert.equal(reads,8);
+  reads=0;
+  const window=await loaded.exports.loadPotWindow(db,"shop",workspace,dates[0],dates[4]);
+  assert.deepEqual(await compute(window),baseline);
+  assert.equal(reads,2);
+  await assert.rejects(calculateSubscriptionPot(db,"other",workspace,from,until,[],undefined,window),/incompatível/);
+  await assert.rejects(calculateSubscriptionPot(db,"shop",workspace,from,until,[],"unit-b",window),/incompatível/);
   const global=await calculateSubscriptionPot(fake,"shop",workspace,from,until,["john","jane"]);
   assert.equal(global.potCents,6000);
   assert.equal(global.distributions.john.amountCents,2000);

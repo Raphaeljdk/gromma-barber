@@ -175,12 +175,14 @@ export function ErpSidebar({
     group.items.some((item) => itemIncludesNavId(item, activeNavItemId))
   )?.id;
 
-  useEffect(() => {
+  const [lastActive,rememberActive]=useState("");
+  if(active!==lastActive){
+    rememberActive(active);
     // Keep the current section discoverable after navigating via search or links.
     if (activeGroup && !isFixedNavigationSector(activeGroup)) {
       setExpandedGroups((previous) => ({ ...previous, [activeGroup]: true }));
     }
-  }, [activeGroup, active]);
+  }
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;

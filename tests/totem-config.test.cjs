@@ -17,12 +17,13 @@ test("Totem tem apenas agendamento, check-in e checkout e chegada só no dia atu
 
 test("Check-in consulta somente o dia atual por telefone ou CPF, cria comanda ausente e localiza itens",async()=>{
  const compiled=ts.transpileModule(read("lib/totem-booking.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, exportsModule={exports:{}};
- const dependencies={"@/lib/totem-config":{phoneDigits:s=>s.replace(/\D/g,"")},"@/lib/customer-reports-model":{dayKey:()=>"2026-12-14"},"@/lib/totem-booking-model":{validCpf:s=>s==="52998224725"}};
+ const dependencies={"@/lib/customer-portal-auth":{verifyPassword:async p=>p==="ok"},"@/lib/totem-config":{phoneDigits:s=>s.replace(/\D/g,"")},"@/lib/customer-reports-model":{dayKey:()=>"2026-12-14"},"@/lib/totem-booking-model":{validCpf:s=>s==="52998224725"}};
  new Function("require","module","exports",compiled)(name=>dependencies[name]||{},exportsModule,exportsModule.exports);
  const {checkin,locateCheckout}=exportsModule.exports,ctx={shop:{id:"shop"},branch:{id:"unit"},ws:{bookedServices:[]}};
  let updates=0,audits=0,creates=0,dayMatches=true,ambiguous=false,command=null;
  const tx={
   $queryRaw:async(strings,...values)=>{assert.match(strings.join(" "),/regexp_replace/);assert.equal(values[0],"shop");return ambiguous?[{id:"c",active:true},{id:"c2",active:true}]:[{id:"c",active:true}]},
+  customerPortalAccount:{findFirst:async({where})=>{assert.equal(where.barberShopId,"shop");assert.equal(where.customerId,"c");return {passwordHash:"test"}}},
   appointment:{findMany:async({where})=>{assert.equal(where.barberShopId,"shop");assert.equal(where.unitId,"unit");assert.equal(where.startsAt.gte.toISOString(),"2026-12-14T03:00:00.000Z");assert.equal(where.startsAt.lt.toISOString(),"2026-12-15T03:00:00.000Z");return dayMatches?[{id:"a",status:"CONFIRMED",customerId:"c",barberId:"b"}]:[]},
   findFirst:async()=>({id:"a",status:"CONFIRMED",customerId:"c",service:{name:"Corte",price:50},command}),
   updateMany:async({data})=>{assert.equal(data.status,"CHECKED_IN");updates++;return {count:1}}},
@@ -30,8 +31,8 @@ test("Check-in consulta somente o dia atual por telefone ou CPF, cria comanda au
   serviceCommand:{create:async({data})=>{creates++;assert.equal(data.appointmentId,"a");command={id:"command",total:50,subtotal:50,discount:0,items:[{id:"i",description:"Corte",quantity:1,total:50}]};return command},
   findMany:async({where})=>{assert.equal(where.unitId,"unit");assert.equal(where.barberShopId,"shop");assert.equal(where.status,"OPEN");return command?[command]:[]}}
  };
- await checkin(tx,ctx,"11990004321","","");await checkin(tx,ctx,"","52998224725","");assert.equal(updates,2);assert.equal(audits,2);assert.equal(creates,1);
- dayMatches=false;await assert.rejects(checkin(tx,ctx,"11990004321","",""));assert.equal(updates,2);
- const result=await locateCheckout(tx,ctx,"","52998224725");assert.equal(result.total,50);assert.equal(result.items[0].description,"Corte");
+ await checkin(tx,ctx,"11990004321","","a");await checkin(tx,ctx,"","52998224725","a");assert.equal(updates,2);assert.equal(audits,2);assert.equal(creates,1);
+ dayMatches=false;await assert.rejects(checkin(tx,ctx,"11990004321","","a"));assert.equal(updates,2);
+ await assert.rejects(locateCheckout(tx,ctx,"","52998224725","wrong"));const result=await locateCheckout(tx,ctx,"","52998224725","ok");assert.equal(result.total,50);assert.equal(result.items[0].description,"Corte");
  ambiguous=true;await assert.rejects(locateCheckout(tx,ctx,"11990004321",""));assert.equal(creates,1);
 });

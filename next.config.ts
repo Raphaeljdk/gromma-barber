@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      { source: "/erp/:path*", headers: [{key:"Permissions-Policy",value:"camera=(), microphone=(self), geolocation=()"}] },
       // Embedded Signup uses a Meta-owned popup and verified postMessage events.
       // Keep strict COOP everywhere unless the commercial approval gate is enabled.
       ...(process.env.META_EMBEDDED_SIGNUP_APPROVED === "true" ? [{

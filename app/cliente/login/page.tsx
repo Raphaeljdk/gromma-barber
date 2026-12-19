@@ -1,3 +1,4 @@
+import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
 import { BackButton } from "@/components/back-button";
 import { loginTenant } from "../actions";
@@ -33,7 +34,7 @@ export default async function ClientLogin({
           </label>
           <label>
             <span className="label">Senha</span>
-            <input className="input" type="password" name="password" autoComplete="current-password" required />
+          <LoginPassword/>
           </label>
           <button className="btn full" type="submit">Entrar no sistema</button>
         </form>

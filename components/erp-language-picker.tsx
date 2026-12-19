@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useSyncExternalStore} from "react";
 import {Languages} from "lucide-react";
 
 type Locale="pt-BR"|"en"|"es"|"fr"|"de"|"it";
@@ -91,12 +91,8 @@ function normalizeLanguage(value:string|null):Locale{
 }
 
 export function ErpLanguagePicker(){
-  const [locale,setLocale]=useState<Locale>("pt-BR");
+  const locale=useSyncExternalStore<Locale>(subscribeLocale,()=>normalizeLanguage(localStorage.getItem("gromma-locale")),()=>"pt-BR");
   const originals=useRef(new WeakMap<Text,{source:string;last:string}>());
-  useEffect(()=>{
-    const saved=normalizeLanguage(localStorage.getItem("gromma-locale"));
-    setLocale(saved);
-  },[]);
   useEffect(()=>{
     document.documentElement.lang=locale;
     const original=originals.current;
@@ -137,9 +133,15 @@ export function ErpLanguagePicker(){
       onChange={event=>{
         const chosen=normalizeLanguage(event.target.value);
         localStorage.setItem("gromma-locale",chosen);
-        setLocale(chosen);
+        window.dispatchEvent(new Event("gromma-locale"));
       }}>
       {LOCALES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
   </label>;
+}
+
+function subscribeLocale(update:()=>void){
+ window.addEventListener("storage",update);
+ window.addEventListener("gromma-locale",update);
+ return ()=>{window.removeEventListener("storage",update);window.removeEventListener("gromma-locale",update)};
 }
