@@ -19,6 +19,96 @@ async function ensureNoHorizontalOverflow(page, location, viewport) {
     `${location} ${viewport}: overflow horizontal (${JSON.stringify(metrics)})`);
 }
 
+
+async function ensureWhiteBrandHeader(page) {
+  const result = await page.evaluate(async () => {
+    const root = document.documentElement;
+    const originalTheme = root.dataset.theme;
+    const header = document.querySelector(".public-header");
+    const logo = header.querySelector(".gromma-platform-logo--horizontal");
+    await logo.decode();
+    const styles = [];
+    try {
+      for (const theme of ["light", "dark"]) {
+        root.dataset.theme = theme;
+        const nav = header.querySelector(".desktop-nav");
+        const button = header.querySelector(".desktop-nav .login-button");
+        const mobileMenu = header.querySelector(".mobile-nav summary");
+        const link = nav.querySelector("a:not(.btn)");
+        styles.push({
+          theme,
+          header: getComputedStyle(header).backgroundColor,
+          brand: getComputedStyle(logo).backgroundColor,
+          blend: getComputedStyle(logo).mixBlendMode,
+          nav: getComputedStyle(link).color,
+          button: getComputedStyle(button).backgroundColor,
+          buttonText: getComputedStyle(button).color,
+          menu: getComputedStyle(mobileMenu).color,
+          artworkLoaded: logo.naturalWidth > 0,
+        });
+      }
+    } finally {
+      root.dataset.theme = originalTheme;
+    }
+    return styles;
+  });
+  for (const r of result) {
+    assert.equal(r.header, "rgb(255, 255, 255)", JSON.stringify(r));
+    assert.equal(r.brand, "rgba(0, 0, 0, 0)", JSON.stringify(r));
+    assert.equal(r.blend, "multiply", JSON.stringify(r));
+    assert.equal(r.nav, "rgb(11, 27, 54)", JSON.stringify(r));
+    assert.equal(r.button, "rgb(11, 27, 54)", JSON.stringify(r));
+    assert.equal(r.buttonText, "rgb(255, 255, 255)", JSON.stringify(r));
+    assert.equal(r.menu, "rgb(11, 27, 54)", JSON.stringify(r));
+    assert.equal(r.artworkLoaded, true, JSON.stringify(r));
+  }
+}
+
+async function ensureWhiteSidebarBrand(page, device) {
+  const result = await page.evaluate(() => {
+    const root = document.documentElement;
+    const originalTheme = root.dataset.theme;
+    const fixture = document.createElement("div");
+    fixture.id = "brand-sidebar-fixture";
+    fixture.className = "tenant-erp";
+    fixture.style.cssText = "position:fixed;inset:0;z-index:99999";
+    fixture.innerHTML = '<aside class="demo-sidebar erp-sidebar is-mobile-open"><div class="erp-sidebar-head"><a href="/" class="brand erp-brand gromma-platform-brand gromma-platform-brand--sidebar"><img class="gromma-platform-logo gromma-platform-logo--horizontal" src="/branding/gromma-horizontal.jpeg" alt="Gromma Barber" width="1600" height="419"><img class="gromma-platform-logo gromma-platform-logo--mark" src="/branding/gromma-mark.jpeg" alt="Gromma Barber" width="1016" height="1014"></a><button class="erp-mobile-close">X</button><button class="erp-collapse">‹</button></div></aside>';
+    document.body.appendChild(fixture);
+    const sidebar = fixture.querySelector(".erp-sidebar");
+    const header = fixture.querySelector(".erp-sidebar-head");
+    const results = [];
+    try {
+      for (const theme of ["light", "dark"]) {
+        root.dataset.theme = theme;
+        for (const collapsed of [false, true]) {
+          sidebar.classList.toggle("is-collapsed", collapsed);
+          const horizontal = fixture.querySelector(".gromma-platform-logo--horizontal");
+          const mark = fixture.querySelector(".gromma-platform-logo--mark");
+          const controls = [fixture.querySelector(".erp-collapse"), fixture.querySelector(".erp-mobile-close")];
+          results.push({
+            theme, collapsed,
+            header: getComputedStyle(header).backgroundColor,
+            horizontal: getComputedStyle(horizontal).display,
+            mark: getComputedStyle(mark).display,
+            controlColors: controls.map(control => getComputedStyle(control).color),
+          });
+        }
+      }
+    } finally {
+      fixture.remove();
+      root.dataset.theme = originalTheme;
+    }
+    return results;
+  });
+  for (const r of result) {
+    assert.equal(r.header, "rgb(255, 255, 255)", JSON.stringify(r));
+    assert.ok(r.controlColors.every(color => color === "rgb(11, 27, 54)"), JSON.stringify(r));
+    const compact = device.width >= 851 && r.collapsed;
+    assert.equal(r.horizontal === "none", compact, JSON.stringify(r));
+    assert.equal(r.mark !== "none", compact, JSON.stringify(r));
+  }
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
   const cases = [
@@ -47,6 +137,7 @@ async function run() {
         assert.equal(homeTheme.theme, "light", "Novo visitante deve ver tema claro");
         assert.equal(homeTheme.surface, "rgb(255, 255, 255)", "Vitrine deve usar painel branco empresarial");
         assert.equal(homeTheme.heading, "rgb(25, 37, 54)", "Título público deve usar a cor da identidade ERP");
+        await ensureWhiteBrandHeader(page);
         await ensureNoHorizontalOverflow(page, "Home", device.name);
         await page.screenshot({ path: path.join(snapshots, device.name + "-home.png"),
           fullPage: true });
@@ -70,6 +161,8 @@ async function run() {
         }));
         assert.equal(loginColors.panel, "rgb(255, 255, 255)", "Login deve usar os mesmos painéis do ERP");
         assert.equal(loginColors.input, "rgb(255, 255, 255)", "Formulário deve manter campos legíveis");
+        await ensureWhiteBrandHeader(page);
+        await ensureWhiteSidebarBrand(page, device);
         await ensureNoHorizontalOverflow(page, "Login", device.name);
         await page.screenshot({ path: path.join(snapshots, device.name + "-login.png"),
           fullPage: true });
