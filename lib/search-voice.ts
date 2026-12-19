@@ -13,7 +13,7 @@ export function getSpeechRecognition(scope:unknown):RecognitionConstructor|undef
  return typeof candidate==="function"?candidate:undefined;
 }
 export function speechErrorMessage(error:string){
- if(error==="not-allowed"||error==="service-not-allowed")return "Microfone não autorizado. Permita o acesso nas configurações do navegador ou digite.";
+ if(error==="not-allowed"||error==="service-not-allowed")return "Microfone não autorizado. No menu do site, abra Permissões → Microfone → Permitir. Confira também os ajustes do dispositivo ou digite.";
  if(error==="audio-capture")return "Microfone indisponível. Verifique o dispositivo.";
  if(error==="no-speech")return "Nenhuma fala detectada. Tente novamente ou digite.";
  if(error==="network")return "Reconhecimento de voz indisponível. Verifique a conexão ou digite.";

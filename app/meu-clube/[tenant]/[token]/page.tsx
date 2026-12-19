@@ -34,7 +34,7 @@ export default async function CustomerPointsPage({params,searchParams}:{
  const referralUrl=new URL(referral,baseOrigin).toString();
  const redemptions=ws.loyaltyRedemptions.filter(x=>x.customerId===customer.id).slice(-20).reverse();
  const lastCompleted=appointments[0]?.startsAt??null;
- const daysSinceLast=lastCompleted?Math.floor((Date.now()-lastCompleted.getTime())/86400000):999;
+ const daysSinceLast=lastCompleted?Math.floor((new Date().getTime()-lastCompleted.getTime())/86400000):999;
  const hasClub=ws.clubMembers.some(member=>member.customerId===customer.id&&member.status==="ACTIVE");
  const birthEligible=customerBirthdayThisWeek(customer.birthDate,marketingTodayISO());
  const targetOffers=ws.marketingOffers.filter(offer=>offer.active&&offer.expiresAt>=marketingTodayISO()&&(

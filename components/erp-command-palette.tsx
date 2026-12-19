@@ -30,7 +30,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSpeechRecognition, speechErrorMessage, type VoiceRecognition } from "@/lib/search-voice";
 import { ERP_NAVIGATION, type ErpNavigationNode } from "@/lib/erp-navigation";
@@ -182,23 +182,36 @@ function routeFor(tenantCode: string, id: string) {
 export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, canManage, canViewPerformance }: Props) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, updateQuery] = useState("");
   const [aiIds, setAiIds] = useState<string[]>([]);
   const [aiStatus, setAiStatus] = useState<"idle"|"loading"|"ai"|"local">("idle");
   const voiceRef = useRef<VoiceRecognition|null>(null);
   const [listening,setListening]=useState(false);
   const [voiceMessage,setVoiceMessage]=useState("");
   const timeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
-  function clearVoiceTimer(){
+  const clearVoiceTimer=useCallback(()=>{
     if(timeoutRef.current!==null){clearTimeout(timeoutRef.current);timeoutRef.current=null;}
-  }
-  function cancelVoice(){
+  },[]);
+  const cancelVoice=useCallback(()=>{
     clearVoiceTimer();
     const current=voiceRef.current;
     voiceRef.current=null;
     if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch{}}
-  }
+  },[clearVoiceTimer]);
+  const setQuery=useCallback((value:string)=>{
+    updateQuery(value);
+    setAiIds([]);
+    setAiStatus(value.trim().length>=3?"loading":"idle");
+  },[]);
+  const dismiss=useCallback(()=>{
+    cancelVoice();
+    setListening(false);
+    setVoiceMessage("");
+    setQuery("");
+    setOpen(false);
+  },[cancelVoice,setQuery]);
   function startVoice(){
     setOpen(true);
     if(voiceRef.current){try{voiceRef.current.stop();setVoiceMessage("Finalizando transcrição…");}catch{cancelVoice();setListening(false);}return;}
@@ -229,35 +242,40 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
     try{recognition.start();setListening(true);setVoiceMessage("Ouvindo… fale o que deseja pesquisar.");timeoutRef.current=setTimeout(()=>{if(voiceRef.current===recognition){cancelVoice();setListening(false);setVoiceMessage("Tempo de escuta encerrado. Tente novamente ou digite.");}},30000);}
     catch{cancelVoice();setListening(false);setVoiceMessage("Não foi possível iniciar o microfone. Verifique as permissões.");}
   }
-  useEffect(()=>()=>cancelVoice(),[]);
+  useEffect(()=>()=>cancelVoice(),[cancelVoice]);
   useEffect(()=>{
-    if(!open){cancelVoice();setListening(false);setVoiceMessage("");}
-  },[open]);
+    if(!open){cancelVoice();}
+  },[open,cancelVoice]);
 
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        if(open)dismiss();else setOpen(true);
       }
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") dismiss();
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open,dismiss]);
 
   useEffect(() => {
+    const previous = document.body.style.overflow;
+    const focus = document.activeElement;
+    const dialog = modal.current;
     if (open) {
-      window.setTimeout(() => inputRef.current?.focus(), 30);
+      dialog?.showModal();
+      inputRef.current?.focus();
       document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-      setQuery("");
     }
     return () => {
-      document.body.style.overflow = "";
+      if(open){
+        dialog?.close();
+        document.body.style.overflow = previous;
+        if(focus instanceof HTMLElement) focus.focus();
+      }
     };
   }, [open]);
 
@@ -266,12 +284,9 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   useEffect(() => {
     const phrase=query.trim();
     if(!open||phrase.length<3){
-      setAiIds([]);
-      setAiStatus("idle");
       return;
     }
     const controller=new AbortController();
-    setAiStatus("loading");
     const timer=window.setTimeout(async()=>{
       try{
         const resp=await fetch(`/erp/${encodeURIComponent(tenantCode)}/api/ai-search`,{
@@ -305,18 +320,18 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       "financeiro-gromma-nf":["nota fiscal","notas fiscais","nf-e","nfs-e","sefaz","fiscal"],
       "financeiro":["receita","despesa","lucro","fluxo de caixa","saldo"],
       "rel-fin-saidas":["despesas pagas","despesa paga","contas pagas","saidas pagas","gastos pagos","pagamentos realizados"],
-      "caixa":["abrir caixa","fechar caixa","sangria"],
+      "caixa":["caixa","abrir caixa","fechar caixa","sangria"],
       "clientes":["cliente","consumidor","cadastro cliente"],
       "servicos":["serviço","servico","corte","barba","preço do corte"],
       "assinaturas":["clube","assinante","assinatura","mensalidade"],
       "relatorios":["relatório","relatorio","indicador","resultado"],
-      "performance":["performance","desempenho","produtividade","taxa de comparecimento"],
+      "performance":["comparar","metas","faturamento","performance","desempenho","produtividade","taxa de comparecimento"],
       "precificacao":["precificacao","preco","custo de produto","formacao de preco"],
       "estoque":["estoque","produto","mercadoria","inventário"],
     };
     const ranked=accessible.map((item)=>{
       const normalizedText=normalize(`${item.label} ${item.group}`);
-      const direct=normalizedText.includes(normalized)?10:0;
+      const direct=item.id==="performance" && normalized.includes("comparar")?30:normalizedText.includes(normalized)?10:0;
       const synonyms=quickTerms[item.id]?.some(word=>normalized.includes(normalize(word)))?(item.id==="rel-fin-saidas"?15:5):0;
       const ai=aiIds.includes(item.id)?20-aiIds.indexOf(item.id):0;
       return {item,rank:direct+synonyms+ai};
@@ -326,12 +341,12 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
   }, [query, isOwner, canManage, canViewPerformance, aiIds]);
 
   function openModule(id: string, proOnly?: boolean) {
-    setOpen(false);
+    dismiss();
     if (proOnly && planKey !== "PRO") {
       router.push(routeFor(tenantCode, "plano"));
       return;
     }
-    router.push(routeFor(tenantCode, id));
+    router.push(routeFor(tenantCode, id)+(id==="performance" && query.toLowerCase().includes("comparar")?"?view=comparativos":""));
   }
 
   return (
@@ -346,7 +361,8 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
       </div>
 
       {open && (
-        <div className="erp-command-overlay" role="presentation" onMouseDown={() => setOpen(false)}>
+        <dialog className="gromma-search" ref={modal} aria-label="Busca com IA" onCancel={()=>dismiss()}>
+        <div className="erp-command-overlay" role="presentation" onMouseDown={() => dismiss()}>
           <section
             className="erp-command-dialog"
             role="dialog"
@@ -370,7 +386,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
                 placeholder="Ex.: quero conferir minhas comissões"
               />
               <button type="button" className="erp-voice-mic" aria-pressed={listening} aria-label={listening?"Parar escuta":"Pesquisar por voz"} title={listening?"Parar escuta":"Pesquisar por voz"} onClick={startVoice}>{listening?<Square size={16}/>:<Mic size={18}/>}</button>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Fechar busca">
+              <button type="button" onClick={() => dismiss()} aria-label="Fechar busca">
                 <X size={18} />
               </button>
             </div>
@@ -415,7 +431,7 @@ export function ErpCommandPalette({ tenantCode, planKey, supportHref, isOwner, c
               <span>Páginas isoladas por tenant</span>
             </footer>
           </section>
-        </div>
+        </div></dialog>
       )}
     </>
   );

@@ -29,7 +29,8 @@ export function ErpAccountMenu({ name, email, role, supportHref, logoutAction }:
   const roleLabel = ROLE_LABELS[role] ?? "Usuário";
   const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join("") || "U";
 
-  useEffect(() => { setOpen(false); }, [pathname]);
+  const [previousPath,rememberPath]=useState(pathname);
+  if(previousPath!==pathname){rememberPath(pathname);setOpen(false);}
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {

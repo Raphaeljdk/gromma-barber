@@ -1,3 +1,4 @@
+import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
 import { BackButton } from "@/components/back-button";
 import { loginAdmin } from "./actions";
@@ -36,7 +37,7 @@ export default async function AdminLogin({
         </label>
         <label>
           <span className="label">Senha</span>
-          <input className="input" name="password" type="password" autoComplete="current-password" required />
+          <LoginPassword/>
         </label>
 
         <button className="btn full admin-login-submit" type="submit">Entrar como administrador</button>

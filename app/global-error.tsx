@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 export default function GlobalError({
   reset,
@@ -43,7 +44,7 @@ export default function GlobalError({
           >
             Recarregar
           </button>
-          <a href="/" style={{marginLeft:12,color:"#f7f4ed"}}>Voltar ao início</a>
+          <Link href="/" style={{marginLeft:12,color:"#f7f4ed"}}>Voltar ao início</Link>
         </main>
       </body>
     </html>

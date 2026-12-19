@@ -1,3 +1,4 @@
+import {SalesPlot, PlotContext} from "./plot-context";
 import Link from "next/link";
 import {prisma} from "@/lib/prisma";
 import type {ErpWorkspace} from "@/lib/erp-workspace";
@@ -26,10 +27,12 @@ function SalesHistory({series,months,shop=false}:{series:CommercialSeries;months
     {label:"Vendas para assinantes",cells:months.map(m=>money(series.months[m].subscriberSales))},
   ];
   return <>
-    <div className="table-wrap"><table className={styles.history}><thead><tr><th>Indicador</th>{months.map((m,i)=><th key={m}>{monthLabel(m)}{i===months.length-1&&<small>Atual</small>}</th>)}</tr></thead><tbody>
+    <SalesPlot months={months} rows={[{id:"single",name:shop?"Barbearia":"Profissional",series}]}/>
+    <div className="table-wrap"><table className={styles.history}><thead><tr><th>Indicador</th>{months.map(m=><th key={m}>{monthLabel(m)}{m===monthOf(new Date())&&<small>Atual</small>}</th>)}</tr></thead><tbody>
       {rows.map((row,i)=><tr key={row.label} className={i===0?styles.totalRow:undefined}><th scope="row">{row.label}</th>{row.cells.map((v,index)=><td key={months[index]}>{v}</td>)}</tr>)}
     </tbody></table></div>
     <details className={styles.category}><summary>Detalhamento por categoria de vendas</summary>
+      <SalesPlot categories months={months} rows={[{id:"categories",name:"Categorias",series}]}/>
       <div className="table-wrap"><table className={styles.history}><thead><tr><th>Categoria</th>{months.map(m=><th key={m}>{monthLabel(m)}</th>)}</tr></thead><tbody>
       {series.categories.map(c=><tr key={c.kind+c.name}><th scope="row">{categoryLabel[c.kind]} · {c.name}</th>{months.map(m=><td key={m}>{money(c.months[m].cents)} · {quantity(c.months[m].quantity)} un.</td>)}</tr>)}
       {!series.categories.length&&<tr><td colSpan={5}>Nenhuma venda registrada no período.</td></tr>}</tbody></table></div>
@@ -41,7 +44,7 @@ function CurrentGoals({series,month,goals}:{series:CommercialSeries;month:string
   return <div className={styles.cards}>{GOAL_METRICS.map(({key,label})=>{
     const actual=series.months[month][key],target=goals[key],pct=attainment(actual,target);
     return <article className={styles.metric} key={key}><span>{label}</span><strong>{money(actual)}</strong>
-      <small>Meta: {target===undefined?"Não definida":money(target)}</small>
+      {target!==undefined&&<small>Faltam {money(Math.max(0,target-actual))}</small>}<small>Meta: {target===undefined?"Não definida":money(target)}</small>
       {pct!==null?<><progress max={100} value={Math.max(0,Math.min(100,pct))} aria-label={label+" — "+percentLabel(pct)}/><b>{percentLabel(pct)} atingido</b></>:<small>{target===0?"Meta zero — sem percentual":"Aguardando meta"}</small>}
     </article>;
   })}</div>;
@@ -64,7 +67,7 @@ function GoalEditor({tenantCode,view,month,people,professional,book,query}:{tena
     <div className={styles.heading}><div><h3>{shop?"Meta da barbearia":"Meta por profissional"}</h3><p className="muted small">Defina metas mensais da empresa ou de cada profissional em reais.</p></div><span className="badge">{monthLabel(month)}</span></div>
     <form method="get" action={href} className={styles.filters}><input type="hidden" name="view" value={view}/>
       <label>Mês de referência<input className="input" name="month" type="month" min="2000-01" max="2099-12" defaultValue={month} required/></label>
-      {!shop&&<label>Profissional<select className="select" name="profissional" defaultValue={professional?.id??""} required><option value="">Selecione</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      {!shop&&<label>Profissional<select className="select" name="profissional" defaultValue={professional?.id??""} required><option value="">Todos os profissionais</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       <button className="btn secondary" type="submit">Carregar metas</button>
     </form>
     {read(query,"ok")==="meta"&&<p role="status" className="notice">Metas salvas.</p>}
@@ -79,60 +82,68 @@ function GoalEditor({tenantCode,view,month,people,professional,book,query}:{tena
   </article>;
 }
 
-export async function CommercialPerformanceDashboard({shopId,tenantCode,query,workspace,features,units,canManageGoals}:{shopId:string;tenantCode:string;query:Query;workspace:ErpWorkspace;features:unknown;units:Unit[];canManageGoals:boolean}){
+export async function CommercialPerformanceDashboard({restrictedUnit,owner,shopId,tenantCode,query,workspace,features,units,canManageGoals}:{restrictedUnit?:string|null;owner:string;shopId:string;tenantCode:string;query:Query;workspace:ErpWorkspace;features:unknown;units:Unit[];canManageGoals:boolean}){
   const path="/erp/"+encodeURIComponent(tenantCode)+"/performance";
   const requested=read(query,"view");
-  const view=canManageGoals&&["meta-profissional","meta-barbearia","resultado"].includes(requested)?requested:"historico";
-  const tabs=[["historico","Performance"],...(canManageGoals?[["meta-profissional","Meta por profissional"],["meta-barbearia","Meta da barbearia"],["resultado","Resultado"]]:[]),["agenda","Agenda"]];
+  const view=canManageGoals&&["meta-profissional","meta-barbearia","resultado","comparativos"].includes(requested)?requested:"historico";
+  const tabs=[["historico","Performance"],...(canManageGoals?[["meta-profissional","Meta por profissional"],["meta-barbearia","Meta da barbearia"],["resultado","Resultado"],["comparativos","Comparativos"]]:[]),["agenda","Agenda"]];
   const current=monthOf(new Date()),requestedMonth=read(query,"month"),month=isMonth(requestedMonth)?requestedMonth:current;
   const goals=canManageGoals?readGoalBook(features):{};
   const requestedProfessional=read(query,"profissional");
-  const unitRaw=read(query,"filial"),unit=units.some(u=>u.id===unitRaw)?unitRaw:"";
+  const unitRaw=read(query,"filial"),unit=restrictedUnit||(units.some(u=>u.id===unitRaw)?unitRaw:"");
   const link=(tab:string)=>path+"?"+new URLSearchParams({view:tab,...(tab==="historico"&&unit?{filial:unit}:{})});
   let content:React.ReactNode;
   if(view==="meta-profissional"||view==="meta-barbearia"){
-    const people=view==="meta-profissional"?await prisma.shopUser.findMany({where:{barberShopId:shopId,active:true,role:{in:["BARBER","OWNER","MANAGER"]}},select:{id:true,name:true,active:true,unitId:true},orderBy:{name:"asc"}}):[];
+    if(restrictedUnit&&view==="meta-barbearia")return <section><Link href={path}>Performance</Link><p>A edição da meta global exige acesso a todas as filiais.</p></section>;
+    const people=view==="meta-profissional"?await prisma.shopUser.findMany({where:{barberShopId:shopId,...(restrictedUnit?{unitId:restrictedUnit}:{}),active:true,role:{in:["BARBER","OWNER","MANAGER"]}},select:{id:true,name:true,active:true,unitId:true},orderBy:{name:"asc"}}):[];
     const professional=people.find(p=>p.id===requestedProfessional)??people[0];
     content=<GoalEditor tenantCode={tenantCode} view={view} month={month} people={people} professional={professional} book={goals} query={query}/>;
   }else{
-    // Targets are defined for the entire company/professional; branch filtering
-    // is history-only to avoid measuring a global target against a partial result.
-    const report=await loadCommercialPerformance(shopId,workspace,view==="historico"&&unit?unit:undefined).catch(()=>null);
+    const report=await loadCommercialPerformance(shopId,workspace,unit||undefined,undefined,new Date(),read(query,"inicio"),read(query,"fim")).catch(()=>null);
     if(!report)return <section className={styles.wrap}><div className={styles.heading}><h2>Desempenho da barbearia</h2><Link className="btn secondary" href={path+"?view=agenda"}>Agenda</Link></div><p role="alert" className="notice error-notice">Não foi possível consultar as vendas agora. Tente novamente.</p>{canManageGoals&&<Link className="btn secondary" href={link("meta-profissional")}>Metas</Link>}</section>;
+    if(restrictedUnit)report.professionals=report.professionals.filter(person=>!person.unitId||person.unitId===restrictedUnit);
     const scope=read(query,"escopo")==="profissional"?"profissional":"barbearia";
-    const professional=report.professionals.find(p=>p.id===requestedProfessional)??report.professionals[0];
+    const professional=report.professionals.find(p=>p.id===requestedProfessional);
     const selectedSeries=scope==="profissional"?professional?.series:report.shop;
-    content=report.error?<p role="alert" className="notice error-notice">{report.error}</p>:view==="resultado"?<>
+    const branches=restrictedUnit?[]:units.filter(u=>u.id!==unit&&[query.comparar].flat().includes(u.id));
+    const extra=branches.length&&unit?await Promise.all(branches.map(async u=>({unit:u,report:await loadCommercialPerformance(shopId,workspace,u.id,undefined,new Date(),read(query,"inicio"),read(query,"fim"))}))):[];
+    const comparisons=unit&&report.shop?[{id:unit,name:units.find(u=>u.id===unit)!.name,series:report.shop},...extra.flatMap(e=>e.report.shop&&!e.report.error?[{id:e.unit.id,name:e.unit.name,series:e.report.shop}]:[])]:[];
+    const filters=<form action={path} method="get" className={styles.filters}>
+      <input type="hidden" name="view" value={view}/>
+      <label>Filial<select className="select" name="filial" defaultValue={unit}>{!restrictedUnit&&<option value="">Todas as filiais</option>}{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+      {units.length>1&&<details><summary>Comparar com a filial selecionada</summary>{units.map(u=><label key={u.id}><input type="checkbox" name="comparar" value={u.id} defaultChecked={branches.includes(u)}/>{u.name}</label>)}</details>}
+      <label>Início<input className="input" type="month" name="inicio" max={current} defaultValue={report.months[0]}/></label>
+      <label>Fim<input className="input" type="month" name="fim" max={current} defaultValue={report.months.at(-1)}/></label>
+      <button className="btn">Filtrar</button>
+    </form>;
+    content=report.error?<p role="alert" className="notice error-notice">{report.error}</p>:view==="comparativos"?<article className={styles.panel}><h3>Comparativos</h3><SalesPlot compare goals={unit?undefined:goals} rows={report.professionals} months={report.months}/></article>:view==="resultado"?<>
       <article className={styles.panel}><form action={path} method="get" className={styles.filters}>
-        <input type="hidden" name="view" value="resultado"/>
+        <input type="hidden" name="view" value="resultado"/>{["filial","inicio","fim","comparar"].flatMap(k=>[query[k]].flat().map(v=><input key={k+v} type="hidden" name={k} value={v}/>))}
         <label>Resultado de<select name="escopo" className="select" defaultValue={scope}><option value="barbearia">Barbearia</option><option value="profissional">Profissional</option></select></label>
-        <label>Profissional<select name="profissional" className="select" defaultValue={professional?.id??""}><option value="">Selecione</option>{report.professionals.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+        <label>Profissional<select name="profissional" className="select" defaultValue={professional?.id??""}><option value="">Todos os profissionais</option>{report.professionals.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
         <button className="btn" type="submit">Consultar</button>
       </form><p className="muted small">Comparação da meta mensal com a receita registrada. Passe o cursor ou toque em cada mês para ver o atingimento.</p></article>
-      {selectedSeries&&!(scope==="profissional"&&!professional)?<><h3>{scope==="profissional"?professional?.name:"Resultado geral da barbearia"}</h3>
+      {unit&&<p>As metas são globais. O realizado mostra apenas a contribuição da filial selecionada.</p>}
+      {scope==="profissional"&&!professional?report.professionals.map(p=><article key={p.id}><h3>{p.name}</h3><ResultCharts series={p.series} months={report.months} book={goals} professionalId={p.id}/></article>):selectedSeries?<><h3>{scope==="profissional"?professional?.name:"Resultado geral da barbearia"}</h3>
       <ResultCharts series={selectedSeries} months={report.months} book={goals} professionalId={scope==="profissional"?professional?.id:undefined}/></>:<p className="muted">Nenhum profissional disponível.</p>}
     </>:<>
-      <form method="get" action={path} className={styles.panel}><div className={styles.filters}>
-        <input type="hidden" name="view" value="historico"/>
-        <label>Filial<select className="select" name="filial" defaultValue={unit}><option value="">Todas as filiais</option>{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-        <label>Período<input className="input" value={monthLabel(report.months[0])+" — "+monthLabel(report.months[3])} readOnly/></label>
-        <button className="btn" type="submit">Filtrar</button>
-      </div></form>
       {report.shop&&<article className={styles.panel}><h3>Performance da barbearia</h3><SalesHistory series={report.shop} months={report.months} shop/></article>}
       <article className={styles.panel}><div className={styles.heading}><h3>Performance por profissional</h3><span className="muted small">{report.professionals.length} profissionais</span></div>
+        <SalesPlot months={report.months} rows={report.professionals}/>
         {report.professionals.map(p=><details className={styles.person} key={p.id} open={report.professionals.length===1}>
-          <summary><span>{p.name}{!p.active&&<small> · Inativo</small>}</span><strong>{money(p.series.months[report.months[3]].revenue)}</strong></summary>
+          <summary><span>{p.name}{!p.active&&<small> · Inativo</small>}</span><strong>{money(p.series.months[report.months[report.months.length-1]].revenue)}</strong></summary>
           <div className={styles.personBody}><SalesHistory series={p.series} months={report.months}/></div>
         </details>)}
         {!report.professionals.length&&<p className="muted">Nenhum profissional encontrado.</p>}
       </article>
       <p className="muted small">Faturamento comercial: comandas fechadas com recebimento confirmado, após descontos, mais assinaturas pagas deduzidos estornos. O profissional recebe a atribuição da primeira cobrança quando o vendedor está registrado; renovações ficam na barbearia. O pote é calculado separadamente pelo ERP. Vendas para assinantes são produtos e serviços recebidos de clientes com ciclo pago vigente no fechamento (sem incluir mensalidades). Serviços extras são itens distintos do serviço principal do agendamento; valores de categoria usam o cadastro atual. {report.omitted>0&&report.omitted+" comanda(s) sem recibo conciliável excluída(s). "}{report.unknownCharges>0&&report.unknownCharges+" cobrança(s) sem vínculo de assinatura excluída(s). "}{report.unassigned>0&&"Valores sem vendedor/profissional identificado e renovações integram somente o consolidado."}</p>
     </>;
+    content=<>{filters}{extra.some(e=>e.report.error)?<p role="alert">Comparação indisponível para o período.</p>:!report.error&&comparisons.length>1&&<SalesPlot compare branches rows={comparisons} months={report.months}/>}{content}</>;
   }
   return <section className={styles.wrap} aria-label="Performance comercial">
-    <div className={styles.heading}><div><h2>Desempenho da barbearia</h2><p className="muted small">Três meses anteriores e mês atual, por barbearia e profissional.</p></div>{canManageGoals&&<Link className="btn" href={link("meta-profissional")}>Metas</Link>}</div>
+    <div className={styles.heading}><div><h2>Desempenho da barbearia</h2><p className="muted small">Selecione até 12 meses para análise.</p></div>{canManageGoals&&<Link className="btn" href={link("meta-profissional")}>Metas</Link>}</div>
     <nav className={styles.tabs} aria-label="Navegação de performance">{tabs.map(([key,label])=><Link key={key} className={view===key?styles.activeTab:styles.tab} aria-current={view===key?"page":undefined} href={link(key)}>{label}</Link>)}</nav>
-    {content}
+    <PlotContext owner={shopId+"."+owner}>{content}</PlotContext>
   </section>;
 }
 

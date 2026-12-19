@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Photo = { pathname: string; uploadedAt: string };
 export function CustomerPhotos({ tenantCode, customerId }: { tenantCode: string; customerId: string }) {
@@ -7,15 +7,19 @@ export function CustomerPhotos({ tenantCode, customerId }: { tenantCode: string;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const endpoint = `/erp/${encodeURIComponent(tenantCode)}/clientes/fotos`;
-  async function refresh() {
-    try {
-      const res = await fetch(`${endpoint}?customerId=${encodeURIComponent(customerId)}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Não foi possível carregar as fotos.");
-      const data = await res.json() as { photos: Photo[] };
-      setPhotos(data.photos);
-    } catch { setError("Não foi possível carregar as fotos."); }
-  }
-  useEffect(() => { void refresh(); }, [customerId, endpoint]);
+  const load=useCallback(async (signal?:AbortSignal)=>{
+    const res=await fetch(endpoint+"?customerId="+encodeURIComponent(customerId),{signal,cache:"no-store"});
+    if(!res.ok)throw Error();
+    return (await res.json() as {photos:Photo[]}).photos;
+  },[endpoint,customerId]);
+  const failure=()=>setError("Não foi possível carregar as fotos.");
+  const refresh=()=>load().then(setPhotos,failure);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const {signal}=controller;
+    void load(signal).then(data=>{if(!signal.aborted)setPhotos(data)},()=>{if(!signal.aborted)failure()});
+    return ()=>controller.abort();
+  },[load]);
   async function upload(form: FormData) {
     setBusy(true); setError("");
     try {

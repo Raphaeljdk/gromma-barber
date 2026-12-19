@@ -21,14 +21,14 @@ export async function GrommaWhatsappConnectionPanel({shopId,tenantCode,onboardin
   return <article className="card erp-workspace-card" id="gromma-ia-whatsapp" style={{marginBottom:18}}>
     <div className="erp-card-title">
       <div><span>Gromma I.A. / Integrações</span><strong><MessageCircle size={19} style={{verticalAlign:"middle",marginRight:8}}/>WhatsApp Business</strong></div>
-      <span className={"badge "+(connected||legacy?"success":"pending")}>{legacy?"Homologação configurada":!approved?"Aprovação Meta pendente":connected?"Conectado":row?"Reconexão necessária":"Desconectado"}</span>
+      <span className={"badge "+(connected||legacy?"success":"pending")}>{legacy?"Homologação configurada":!approved?"Permissões não confirmadas":connected?"Conectado":row?"Reconexão necessária":"Desconectado"}</span>
     </div>
     <p className="small muted">Conecte o WhatsApp da sua barbearia à Gromma I.A. para atendimento e agendamento integrado ao ERP.</p>
     <div className="erp-stacked-list" style={{marginTop:12}}>
       <div><div><strong>Número conectado</strong><span>{row?.displayPhone || (legacy?"Conexão de teste administrada pela Gromma":"Nenhum número conectado")}</span></div></div>
       <div><div><strong>Segurança e privacidade</strong><span>Credenciais protegidas e acesso exclusivo desta barbearia.</span></div><ShieldCheck size={18}/></div>
     </div>
-    {!approved&&<div className="notice erp-inline-notice" role="note" style={{marginTop:12}}><strong>Integração comercial aguardando aprovação da Meta.</strong> A conexão ficará disponível após a verificação empresarial e a liberação das permissões. Os testes internos continuam independentes.</div>}
+    {!approved&&<div className="notice erp-inline-notice" role="note" style={{marginTop:12}}><strong>Conexão comercial indisponível.</strong> A liberação das permissões do aplicativo ainda não foi confirmada no ERP. Os testes internos continuam independentes.</div>}
     {approved&&!configured&&<div className="notice erp-inline-notice" role="note">Configuração técnica ainda pendente. Procure a administração da Gromma.</div>}
     <div style={{marginTop:12}}>
       {approved&&configured&&!legacy?<GrommaMetaSignupButton tenantCode={tenantCode} appId={appId} configId={configId} version={version} connected={!!connected} canEdit={canEdit} hasConnection={!!row}/>:<button className="btn" disabled type="button">Conectar com a Meta</button>}
