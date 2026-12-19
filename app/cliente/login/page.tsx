@@ -1,5 +1,6 @@
 import { LoginPassword } from "@/components/login-password";
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import { BackButton } from "@/components/back-button";
 import { loginTenant } from "../actions";
 
@@ -18,7 +19,7 @@ export default async function ClientLogin({
           <Link href="/" className="login-home-link">Início</Link>
         </div>
 
-        <Link href="/" className="brand"><span className="brand-mark">G</span> GROMMA BARBER</Link>
+        <Link href="/" className="brand gromma-platform-brand" aria-label="GROMMA BARBER - início"><GrommaLogo /></Link>
         <div className="review-lock">PORTAL DO CLIENTE</div>
         <h1>Entrar no ERP</h1>
         <p>Use seu e-mail e sua senha para acessar o ambiente isolado da sua barbearia.</p>

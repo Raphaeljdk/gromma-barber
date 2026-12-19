@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GrommaLogo } from "@/components/gromma-logo";
 import { Activity, Building2, ExternalLink, LogOut, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/back-button";
 import { requireAdmin } from "@/lib/auth";
@@ -10,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="admin-shell">
       <aside className="sidebar professional-sidebar enterprise-admin-sidebar">
-        <Link href="/" className="brand"><span className="brand-mark">G</span> GROMMA</Link>
+        <Link href="/" className="brand gromma-platform-brand" aria-label="GROMMA BARBER - início"><GrommaLogo /></Link>
 
         <div className="sidebar-context">
           <span className="eyebrow">Control Plane</span>
