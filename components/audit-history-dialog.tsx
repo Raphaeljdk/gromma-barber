@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -14,8 +14,7 @@ type Props = {
 
 export function AuditHistoryDialog({ children, closeHref, subtitle }: Props) {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
   const dialogRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLAnchorElement>(null);
 

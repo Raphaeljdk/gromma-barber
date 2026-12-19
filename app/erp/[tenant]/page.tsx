@@ -314,6 +314,12 @@ function operationalBadge(value: string) {
   return <span className={`badge ${tone}`}>{STATUS_LABELS[value] ?? value}</span>;
 }
 
+const requestClock=()=>performance.now();
+const sampleRequest=()=>process.env.VERCEL_ENV === "production" && Math.random() < 0.2;
+async function WorkspaceContent({render}:{render:()=>Promise<React.ReactNode>}){
+  return render();
+}
+
 export async function TenantERPView({
   params,
   searchParams,
@@ -323,9 +329,9 @@ export async function TenantERPView({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   moduleId?: string;
 }) {
-  const requestStarted = performance.now();
+  const requestStarted = requestClock();
   // Sample only durations and public module names, never tenant identifiers or business data.
-  const measureLoading = process.env.VERCEL_ENV === "production" && Math.random() < 0.2;
+  const measureLoading = sampleRequest();
   const { tenant } = await params;
   const tenantCode = decodeURIComponent(tenant).toUpperCase();
   const viewer = await requireTenantAccess(tenantCode);
@@ -482,8 +488,8 @@ export async function TenantERPView({
   );
   const supportHref = `mailto:${supportEmail}?subject=${supportSubject}&body=${supportBody}`;
 
-  const shellReady = performance.now();
-  async function WorkspaceContent() {
+  const shellReady = requestClock();
+  async function renderWorkspace() {
   const activeAgendaUnitIds = shop.units.filter(unit => unit.active).map(unit => unit.id);
   const agendaSelectedUnitIds = parseAgendaUnits(valueOf("agendaUnits"), activeAgendaUnitIds, agendaUnit);
   const comissoesUnidadeRaw = valueOf("comissoesUnidade");
@@ -808,13 +814,15 @@ export async function TenantERPView({
     }),
   ]) : [[], []];
   const profileCommandsByAppointment = new Map(profileCommands.filter(cmd => cmd.appointmentId).map(cmd => [cmd.appointmentId, cmd]));
-  const commandHistories = await Promise.all([...new Set(commands.flatMap(c => c.customerId ? [c.customerId] : []))].map(async customerId => {
-    const [history, visits] = await Promise.all([
-      prisma.serviceCommand.findMany({ where: { barberShopId: shop.id, customerId, status: "CLOSED" }, include: { items: true }, orderBy: { closedAt: "desc" }, take: 11 }),
-      prisma.appointment.aggregate({ where: { barberShopId: shop.id, customerId, status: "COMPLETED" }, _count: true, _max: { startsAt: true } }),
-    ]);
-    return { customerId, history, visits };
-  }));
+  const historyIds=[...new Set(commands.flatMap(c=>c.customerId?[c.customerId]:[]))];
+  const [historyCustomers,visitCounts]=historyIds.length?await Promise.all([
+    prisma.customer.findMany({where:{barberShopId:shop.id,id:{in:historyIds}},select:{
+      id:true,commands:{where:{barberShopId:shop.id,status:"CLOSED"},orderBy:{closedAt:"desc"},take:11,include:{items:true}}
+    }}),
+    prisma.appointment.groupBy({by:["customerId"],where:{barberShopId:shop.id,customerId:{in:historyIds},status:"COMPLETED"},_count:true,_max:{startsAt:true}})
+  ]):[[],[]];
+  const visitById=new Map(visitCounts.map(v=>[v.customerId,v]));
+  const commandHistories=new Map(historyCustomers.map(c=>[c.id,{history:c.commands,visits:visitById.get(c.id)}]));
   const agendaCustomerIds = [...new Set(agendaBoardAppointments.flatMap((item) => item.customerId ? [item.customerId] : []))];
   const [firstVisits, lastVisits, customerHistories, agendaRecentCommands] = agendaCustomerIds.length ? await Promise.all([
     prisma.appointment.groupBy({
@@ -1253,7 +1261,7 @@ export async function TenantERPView({
 
   if (measureLoading) console.info("[erp-perf]", JSON.stringify({
     module: activeModuleTitle, shellMs: Math.round(shellReady - requestStarted),
-    dataMs: Math.round(performance.now() - shellReady),
+    dataMs: Math.round(requestClock() - shellReady),
   }));
   return <>
         {activeModule === "financeiro-gromma-nf" && (
@@ -1709,9 +1717,9 @@ export async function TenantERPView({
                   <CommandCheckout key={`${command.id}:${command.updatedAt.toISOString()}:${valueOf("checkoutOk")}`} tenantCode={tenantCode} canOperate={canOperate} viewerRole={viewerRole} planNames={dashboardPlanNames} sellers={shop.users.filter(user => ["OWNER","MANAGER","BARBER"].includes(user.role)).map(user=>({id:user.id,name:user.name}))} allowReopen={isOwner} error={valueOf("commandId") === command.id ? valueOf("checkoutError") : ""} autoOpen={valueOf("commandId") === command.id} coupons={workspace.coupons.map(c=>({...c,usedTotal:couponPayments(c,workspace.commandPayments).length,usedByCustomer:couponPayments(c,workspace.commandPayments).filter(p=>Boolean(command.customerId)&&p.customerId===command.customerId).length}))} isClubMember={Boolean(command.customerId && workspace.clubMembers.some(member=>member.customerId===command.customerId && member.status==="ACTIVE"))}
                     command={{ id: command.id, customerId:command.customerId,customerName: command.customer?.name ?? "Cliente avulso", customerEmail: command.customer?.email || "", unitName: command.unit.name, status: command.status, total: Number(command.total), subtotal: Number(command.subtotal), discount: Number(command.discount), notes: [command.customer?.notes, command.appointment?.notes].filter(Boolean).join("\n"), plan: command.customerId ? customerPlan.get(command.customerId) || "" : "",
                       items: command.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })),
-                      history: (commandHistories.find(h => h.customerId === command.customerId)?.history || []).filter(h => h.id !== command.id).slice(0, 10).map(h => ({ id: h.id, date: (h.closedAt || h.openedAt).toISOString(), total: Number(h.total), items: h.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })) })),
-                      visits: commandHistories.find(h => h.customerId === command.customerId)?.visits._count || 0,
-                      lastVisit: commandHistories.find(h => h.customerId === command.customerId)?.visits._max.startsAt?.toISOString() || null,
+                      history: (commandHistories.get(command.customerId??"")?.history || []).filter(h => h.id !== command.id).slice(0, 10).map(h => ({ id: h.id, date: (h.closedAt || h.openedAt).toISOString(), total: Number(h.total), items: h.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })) })),
+                      visits: commandHistories.get(command.customerId??"")?.visits?._count || 0,
+                      lastVisit: commandHistories.get(command.customerId??"")?.visits?._max.startsAt?.toISOString() || null,
                     }}
                     catalog={[...shop.services.map(i => ({ id: i.id, name: i.name, price: Number(i.price), kind: "SERVICE" })), ...checkoutProducts.map(i => ({ id: i.id, name: i.name, price: Number(i.salePrice), kind: "PRODUCT" }))]}
                     session={workspace.cashSessions.find(session => session.unitId === command.unitId && !session.closedAt)}
@@ -3016,7 +3024,7 @@ export async function TenantERPView({
           <p className="small muted">Carregando {activeModuleTitle}…</p>
           <div className="loading-shimmer" style={{height: 18, margin: "12px 0"}}/>
           <div className="loading-shimmer" style={{height: 18, width: "70%"}}/>
-        </div>}><WorkspaceContent /></Suspense>
+        </div>}><WorkspaceContent render={renderWorkspace} /></Suspense>
       </section>
     </main>
     </ErpMobileNavigationProvider>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 type Message = { role: string; content: string };
 type Conversation = { id: string; status: string; messages: Message[] };
 export function GrommaAiSimulator({ tenantCode }: { tenantCode: string }) {
@@ -11,10 +11,18 @@ export function GrommaAiSimulator({ tenantCode }: { tenantCode: string }) {
   const [handoff, setHandoff] = useState(false);
   const [history, setHistory] = useState<Conversation[]>([]);
   const endpoint = "/api/erp/" + encodeURIComponent(tenantCode) + "/gromma-ai";
-  const refresh = async () => {
-    try { const r = await fetch(endpoint + "/history", { cache: "no-store" }); if (r.ok) setHistory((await r.json()).conversations); } catch {}
-  };
-  useEffect(() => { void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load=useCallback(async (signal?:AbortSignal)=>{
+    const res=await fetch(endpoint+"/history",{signal,cache:"no-store"});
+    if(!res.ok)throw Error();
+    return (await res.json()).conversations;
+  },[endpoint]);
+  const refresh=()=>load().then(setHistory).catch(()=>{});
+  useEffect(()=>{
+    const controller=new AbortController();
+    const {signal}=controller;
+    void load(signal).then(data=>{if(!signal.aborted)setHistory(data)}).catch(()=>{});
+    return ()=>controller.abort();
+  },[load]);
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const message = draft.trim();

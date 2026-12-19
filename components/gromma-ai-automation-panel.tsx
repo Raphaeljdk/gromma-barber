@@ -69,7 +69,7 @@ export async function GrommaAiAutomationPanel({step,shopId,tenantCode,features,c
   <details><summary>Atendimento humano ({human.length})</summary>
    {human.map(c=><details key={c.id}><summary>{c.customerPhone||"Simulador"} · {c.updatedAt.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</summary>
     {c.messages.slice().reverse().map((m,i)=><p key={i}><strong>{m.role}:</strong> {m.content}</p>)}
-    {c.whatsappKey&&c.lastInboundAt&&Date.now()-c.lastInboundAt.getTime()<23*3600000&&<form className="erp-compact-form" action={sendGrommaHumanReply}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="conversationId" value={c.id}/><input type="hidden" name="messageKey" value={"human:"+randomUUID()}/><textarea className="textarea" name="message" maxLength={1200} required placeholder="Responder pelo WhatsApp"/><button className="btn" type="submit">Enviar resposta</button></form>}
+    {c.whatsappKey&&c.lastInboundAt&&new Date().getTime()-c.lastInboundAt.getTime()<23*3600000&&<form className="erp-compact-form" action={sendGrommaHumanReply}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="conversationId" value={c.id}/><input type="hidden" name="messageKey" value={"human:"+randomUUID()}/><textarea className="textarea" name="message" maxLength={1200} required placeholder="Responder pelo WhatsApp"/><button className="btn" type="submit">Enviar resposta</button></form>}
     <form action={resumeGrommaConversation}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="conversationId" value={c.id}/><button className="btn" type="submit">Devolver à IA</button></form>
    </details>)}
   </details>

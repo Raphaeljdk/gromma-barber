@@ -152,7 +152,7 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const invalid=totemForm();invalid.set("logoFile",new Blob(["not an image"],{type:"image/png"}),"bad.png");assert.equal((await saveTotemEditor(invalid)).ok,false);
     viewer={...viewer,role:"BARBER"};assert.equal((await saveTotemEditor(totemForm())).ok,false);viewer={...viewer,role:"OWNER"};
     current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});assert.deepEqual(readTotems(current.enabledFeatures)[unit.id],second);
-    const {confirmCheckin}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
+    const {confirmCheckin,listArrivals,findCheckout}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
     const access={tenant,unit:unit.id,token:second.token};
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const part=k=>parts.find(p=>p.type===k).value;
@@ -162,14 +162,18 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const c2=await prisma.customer.create({data:{barberShopId:shop.id,unitId:unit.id,name:"Cliente QA CPF",cpf:"529.982.247-25"}});
     const makeAppointment=customerId=>prisma.appointment.create({data:{barberShopId:shop.id,unitId:unit.id,customerId,barberId:barber.id,serviceId:service.id,startsAt:start,endsAt:new Date(now.getTime()+1800000),status:"CONFIRMED"}});
     const a1=await makeAppointment(c1.id),a2=await makeAppointment(c2.id);
-    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:""})).ok,true);
-    assert.equal((await confirmCheckin(access,{phone:"",cpf:"529.982.247-25",code:""})).ok,true);
+    const listed=await listArrivals(access,{phone:"11990004321",cpf:""});assert.deepEqual(listed.data?.map(r=>r.id),[a1.id]);
+    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a2.id})).ok,false);
+    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a1.id})).ok,true);
+    assert.equal((await confirmCheckin(access,{phone:"",cpf:"529.982.247-25",code:a2.id})).ok,true);
+    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a1.id})).ok,false);
+    assert.equal((await findCheckout(access,{phone:"11990004321",cpf:"",password:""})).ok,false);
     for(const id of [a1.id,a2.id])assert.equal((await prisma.appointment.findUniqueOrThrow({where:{id}})).status,"CHECKED_IN");
     const duplicate=await prisma.customer.create({data:{barberShopId:shop.id,unitId:unit.id,name:"Cadastro duplicado",phone:"11990004321"}});
     const a3=await makeAppointment(duplicate.id);
     assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:""})).ok,false);
     assert.equal((await prisma.appointment.findUniqueOrThrow({where:{id:a3.id}})).status,"CONFIRMED");
-    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a3.id})).ok,true);
+    assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a3.id})).ok,false,"Cadastro ambíguo exige recepção");
     console.log("OK totem real: logo, gradiente, persistência, edição, permissões e check-in alternativo");
   }finally{
     await prisma.commissionPayment.deleteMany({where:{barberShopId:shop.id}});
