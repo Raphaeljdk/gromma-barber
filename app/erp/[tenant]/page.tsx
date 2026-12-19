@@ -1,3 +1,5 @@
+import {requestKey} from "@/lib/totem-items";
+import {addCommandItem} from "./checkout-actions";
 import { Suspense } from "react";
 import { InventoryNotificationProvider, InventoryPurchaseSummary } from "@/components/inventory-notification-provider";
 import { unitHours } from "@/lib/unit-hours";
@@ -814,6 +816,7 @@ export async function TenantERPView({
     }),
   ]) : [[], []];
   const profileCommandsByAppointment = new Map(profileCommands.filter(cmd => cmd.appointmentId).map(cmd => [cmd.appointmentId, cmd]));
+  const pendingItems=canOperate&&commands.length?await prisma.adminAuditLog.findMany({where:{barberShopId:shop.id,action:"TOTEM_ITEM_REQUEST",id:{in:commands.filter(c=>c.status==="OPEN").map(requestKey)}},select:{id:true,details:true}}):[];
   const historyIds=[...new Set(commands.flatMap(c=>c.customerId?[c.customerId]:[]))];
   const [historyCustomers,visitCounts]=historyIds.length?await Promise.all([
     prisma.customer.findMany({where:{barberShopId:shop.id,id:{in:historyIds}},select:{
@@ -1714,6 +1717,19 @@ export async function TenantERPView({
                 <td><span className="gromma-command-customer" style={{borderLeft:`4px solid ${planColor(command.customerId?customerPlan.get(command.customerId):null,dashboardPlanNames)}`}}>
                 {command.customer?.name??"Cliente avulso"}<small>{planLabel(command.customerId?customerPlan.get(command.customerId):null)}</small></span></td><td>{command.unit.name}</td><td>{command.items.length}</td><td>{brl(Number(command.total))}</td><td>{operationalBadge(command.status)}</td>
                 <td>
+                  {pendingItems.filter(r=>r.id===requestKey(command)).map(r=>{
+                    const item=r.details as {code:string;name:string;price:number;unitId:string};
+                    if(item.unitId!==command.unitId)return null;
+                    return <form action={addCommandItem} key={r.id}>
+                      <input type="hidden" name="tenantCode" value={tenantCode}/>
+                      <input type="hidden" name="commandId" value={command.id}/>
+                      <input type="hidden" name="quantity" value="1"/>
+                      <input type="hidden" name="totemRequest" value={r.id}/>
+                      <input type="hidden" name="catalogItem" value={item.code}/>
+                      {item.code.startsWith("PRODUCT:")&&viewerRole!=="BARBER"&&<select name="sellerId" aria-label="Vendedor" required><option value="">Vendedor</option>{shop.users.filter(u=>u.active&&(!u.unitId||u.unitId===command.unitId)&&["OWNER","MANAGER","BARBER"].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select>}
+                      <button className="btn secondary">Confirmar pedido do totem · {item.name} · {brl(item.price)}</button>
+                    </form>
+                  })}
                   <CommandCheckout key={`${command.id}:${command.updatedAt.toISOString()}:${valueOf("checkoutOk")}`} tenantCode={tenantCode} canOperate={canOperate} viewerRole={viewerRole} planNames={dashboardPlanNames} sellers={shop.users.filter(user => ["OWNER","MANAGER","BARBER"].includes(user.role)).map(user=>({id:user.id,name:user.name}))} allowReopen={isOwner} error={valueOf("commandId") === command.id ? valueOf("checkoutError") : ""} autoOpen={valueOf("commandId") === command.id} coupons={workspace.coupons.map(c=>({...c,usedTotal:couponPayments(c,workspace.commandPayments).length,usedByCustomer:couponPayments(c,workspace.commandPayments).filter(p=>Boolean(command.customerId)&&p.customerId===command.customerId).length}))} isClubMember={Boolean(command.customerId && workspace.clubMembers.some(member=>member.customerId===command.customerId && member.status==="ACTIVE"))}
                     command={{ id: command.id, customerId:command.customerId,customerName: command.customer?.name ?? "Cliente avulso", customerEmail: command.customer?.email || "", unitName: command.unit.name, status: command.status, total: Number(command.total), subtotal: Number(command.subtotal), discount: Number(command.discount), notes: [command.customer?.notes, command.appointment?.notes].filter(Boolean).join("\n"), plan: command.customerId ? customerPlan.get(command.customerId) || "" : "",
                       items: command.items.map(i => ({ id: i.id, description: i.description, kind: i.kind, quantity: Number(i.quantity), total: Number(i.total) })),

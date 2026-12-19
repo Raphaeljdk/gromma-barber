@@ -1,4 +1,5 @@
 "use server";
+import {kioskCatalog,requestKey} from "@/lib/totem-items";
 import {prisma} from "@/lib/prisma";
 import {revalidatePath} from "next/cache";
 import {accessTotem,slots,book,checkin,bookingProfile,arrivals,locateCheckout,type Access,type Identity} from "@/lib/totem-booking";
@@ -12,6 +13,24 @@ export async function confirmCheckin(a:Access,i:{phone:string;cpf:string;code:st
 
 export async function listArrivals(a:Access,i:{phone:string;cpf:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>arrivals(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20))),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
 
-export async function findCheckout(a:Access,i:{phone:string;cpf:string;password:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>locateCheckout(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20)),i.password),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
-
+export async function findCheckout(a:Access,i:{phone:string;cpf:string;password:string;request?:{revision:string;code:string;price:number}}){
+ try{
+  await limit(a);
+  const data=await prisma.$transaction(async tx=>{
+   const c=await accessTotem(tx,a);
+   const command=await locateCheckout(tx,c,phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20)),i.password);
+   const current=await tx.serviceCommand.findFirstOrThrow({where:{id:command.id,unitId:c.branch.id,barberShopId:c.shop.id,status:"OPEN"},select:{id:true,updatedAt:true}});
+   const revision=requestKey(current),catalog=await kioskCatalog(tx,c.shop.id,c.branch.id);
+   if(i.request){
+    const item=catalog.find(x=>x.code===i.request?.code);
+    if(!item||revision!==i.request.revision||item.price!==i.request.price)throw Error("Comanda ou catálogo alterado. Consulte novamente.");
+    await tx.adminAuditLog.upsert({where:{id:revision},update:{},create:{id:revision,action:"TOTEM_ITEM_REQUEST",adminEmail:"Totem",barberShopId:c.shop.id,details:{...item,unitId:c.branch.id}}});
+   }
+   const request=await tx.adminAuditLog.findFirst({where:{id:revision,action:"TOTEM_ITEM_REQUEST",barberShopId:c.shop.id},select:{details:true}});
+   return {...command,catalog,revision,pending:request?String((request.details as {name:string}).name):null};
+  },{isolationLevel:"Serializable"});
+  if(i.request)revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/comandas");
+  return {ok:true as const,data};
+ }catch{return {ok:false as const,error:"Confira o acesso ao portal e a comanda ou procure a recepção."};}
+}
 export async function lookupBooking(a:Access,i:{phone:string;cpf:string}){try{await limit(a);const data=await prisma.$transaction(async tx=>bookingProfile(tx,await accessTotem(tx,a),phoneDigits(clean(i.phone,40)),digits(clean(i.cpf,20))),{isolationLevel:"Serializable"});return {ok:true as const,data};}catch(e){return {ok:false as const,error:message(e)};}}
