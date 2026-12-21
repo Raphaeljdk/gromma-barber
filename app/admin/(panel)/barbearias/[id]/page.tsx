@@ -101,6 +101,7 @@ export default async function BarberShopDetail({
         {shop.accessReleased && shop.tenantCode && <Link className="btn" href={`/erp/${shop.tenantCode}`}>Abrir ERP do cliente</Link>}
       </div>
 
+      {qs.criada === "1" && shop.status==="PENDING" && <p className="notice" role="status">Barbearia criada. Confira o plano, defina a senha inicial e escolha a modalidade de liberação para ativar a matriz e o acesso do proprietário.</p>}
       {qs.erro === "banco" && <div className="notice error-notice" style={{ marginBottom: 18 }}>Não foi possível salvar a ação no banco. Nenhuma alteração parcial foi aplicada.</div>}
       {qs.erro === "demo" && <div className="notice" style={{ marginBottom: 18 }}>Este cadastro é protegido porque faz parte da demonstração comercial.</div>}
 
@@ -202,8 +203,8 @@ export default async function BarberShopDetail({
                 <div className="feature-list">{PLAN_FEATURES.PRO.filter((item) => !essentialSet.has(item)).map((feature) => <span className="feature" key={feature}>{feature}</span>)}</div>
               </div>
 
-              <label><span className="label">Senha inicial do proprietário (opcional)</span><input className="input" name="ownerPassword" type="password" autoComplete="new-password" minLength={10} maxLength={128} placeholder="Mínimo de 10 caracteres" /><small className="muted">Preencha para definir o acesso ao ERP; deixe em branco para manter a senha existente.</small></label>
-              {qs.erro === "senha" && <p role="alert">A senha precisa ter entre 10 e 128 caracteres.</p>}
+              <label><span className="label">Senha do proprietário</span><input className="input" name="ownerPassword" type="password" autoComplete="new-password" minLength={10} maxLength={128} placeholder="Mínimo de 10 caracteres" /><small className="muted">Obrigatória na primeira liberação. Deixe em branco apenas para manter uma senha existente.</small></label>
+              {qs.erro === "senha" && <p role="alert">Defina uma senha de 10 a 128 caracteres para liberar o primeiro acesso.</p>}
               <label><span className="label">Observação interna</span><textarea className="textarea" name="adminNotes" defaultValue={shop.adminNotes ?? ""} /></label>
               <button className="btn" name="action" value="approve_owner_pilot" type="submit">Liberar piloto do proprietário · Pro grátis</button>
               <p className="muted small">Piloto: todos os recursos do Pro, sem mensalidade, implantação ou data de cobrança. A administração deverá decidir quando iniciar a comercialização.</p>
