@@ -162,6 +162,21 @@ html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sec
   border-radius: var(--radius-nav);
   box-shadow: none;
 }
+/* The two fixed sectors use their existing labels as watermarks.
+   Scale only the painted text so the menu rows stay in place. */
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector > .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+  display: block;
+  width: fit-content;
+  letter-spacing: .18em !important;
+  opacity: .55;
+  transform: scale(1.45);
+  transform-origin: left center;
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector > .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+    opacity: 1;
+  }
+}
 html[data-theme] .tenant-erp .card h2 { line-height: 1.15; }
 html[data-theme] .tenant-erp :is(.erp-kpi-row,td,.agenda-kpi-value) {
   font-variant-numeric: tabular-nums;
