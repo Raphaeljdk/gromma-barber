@@ -170,12 +170,7 @@ html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sec
   font-family: var(--studio-type);
   font-weight: 400 !important;
   text-transform: uppercase;
-  border-radius: var(--radius-nav);
-  box-shadow: none;
-}
-/* The two fixed sectors use their existing labels as watermarks.
-   Scale only the painted text so the menu rows stay in place. */
-html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector > .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+  /* Scale the label without moving the navigation rows. */
   display: block;
   width: fit-content;
   letter-spacing: .18em !important;
@@ -278,6 +273,23 @@ html[data-theme] .tenant-erp .agenda-now-line > span {
 html[data-theme] .tenant-erp .agenda-dialog { border-radius: var(--radius-cards); }
 html[data-theme] .tenant-erp .agenda-dialog:has(> .agenda-dialog-content > .studio-decision) {
   width: min(420px,94vw);
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+}
+html[data-theme] .tenant-erp .agenda-dialog-content:has(> .studio-decision) {
+  min-height: 0;
+}
+.studio-decision .btn { min-height: 44px; }
+.enterprise-loading-shell {
+  background: var(--gromma-page);
+}
+.enterprise-loading-shell .enterprise-loading-sidebar {
+  background: var(--gromma-paper);
+  border-color: var(--gromma-stroke);
+}
+.enterprise-loading-shell .loading-shimmer {
+  background: var(--gromma-stroke);
 }
 .studio-decision p { margin: 0; line-height: 1.5; }
 .studio-decision .actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -301,7 +313,7 @@ html[data-theme] .tenant-erp .agenda-dialog:has(> .agenda-dialog-content > .stud
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .enterprise-loading-shell .loading-shimmer,.tenant-erp .erp-nav * { animation: none !important; transition: none !important; }
+  .enterprise-loading-shell .loading-shimmer::after,.tenant-erp .erp-nav * { animation: none !important; transition: none !important; }
 }
 @media (max-width: 600px) {
   .tenant-erp :is(input.input,select.select,textarea.textarea) { font-size: 16px; }
