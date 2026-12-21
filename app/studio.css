@@ -262,7 +262,6 @@ html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card {
   font-variant-numeric: tabular-nums;
 }
 html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=medium],[data-card-size=tall]):not([data-card-mode=compact]) > strong {
-  font-size: 13px !important;
   font-weight: 600 !important;
 }
 html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card time {
