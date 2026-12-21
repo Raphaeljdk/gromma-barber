@@ -6,7 +6,7 @@ import {saveTotemEditor} from "@/app/erp/[tenant]/totem-settings-actions";
 import {totemAppearance,color,type TotemConfig} from "@/lib/totem-config";
 import {totemStyle,contrastRatio} from "@/lib/totem-theme";
 import {contrastText} from "@/lib/totem-booking-model";
-import {modules} from "./totem-modules";
+import {KioskMenu, KioskWelcome} from "./kiosk-menu";
 type Initial=Omit<TotemConfig,"token">;
 const defaults=totemAppearance({});
 const presets=[
@@ -88,6 +88,6 @@ export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenant
  <section className="card ta-section"><label className="ta-check"><input type="checkbox" name="enabled" checked={draft.enabled} onChange={e=>set("enabled",e.target.checked)}/> Ativar link de agendamento coletivo</label><SaveButton pending={pending}/>{message&&<p role={message.ok?"status":"alert"} className={message.ok?"ta-saved":"ta-warning"}>{message.text}</p>}</section>
  </fieldset>
  <aside className="card ta-preview-panel"><div className="ta-section-title"><Monitor size={20}/><div><h3>Prévia em tempo real</h3><p>As mudanças abaixo são salvas ao confirmar.</p></div></div><div className="ta-segments"><button type="button" aria-pressed={device==="tablet"} onClick={()=>V("tablet")}><TabletSmartphone size={16}/> Tablet</button><button type="button" aria-pressed={device==="desktop"} onClick={()=>V("desktop")}><Monitor size={16}/> Computador</button></div>
- <div className={"ta-preview-frame "+device}><div data-totem-brand className="gromma-kiosk ta-live-preview" style={totemStyle(draft)}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:draft.logoPosition==="left"?"flex-start":draft.logoPosition==="right"?"flex-end":"center"}}>{logo?<img src={logo} alt="Logotipo" style={{width:draft.logoSize,height:draft.logoSize}}/>:<Scissors size={42}/>}</div><p>{branch}</p><h1>{draft.name||"Sua barbearia"}</h1><p>{draft.welcome}</p></header><h2>Como podemos ajudar?</h2><div className="kiosk-modules">{modules.map(m=><button type="button" key={m.id} tabIndex={-1} aria-disabled="true"><m.icon size={28}/><strong>{m.title}</strong><span>{m.description}</span></button>)}</div><footer>Autoatendimento · Gromma Barber</footer></div></div></div>
+ <div className={"ta-preview-frame "+device}><div data-totem-brand className="gromma-kiosk ta-live-preview" style={totemStyle(draft)}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:draft.logoPosition==="left"?"flex-start":draft.logoPosition==="right"?"flex-end":"center"}}>{logo?<img src={logo} alt="Logotipo" style={{width:draft.logoSize,height:draft.logoSize}}/>:<Scissors size={42}/>}</div><KioskWelcome branch={branch} name={draft.name||"Sua barbearia"} welcome={draft.welcome}/></header><h2>Como podemos ajudar?</h2><KioskMenu/><footer>Autoatendimento · Gromma Barber</footer></div></div></div>
  <small className="muted">Prévia visual, sem realizar agendamentos. O link mantém a última configuração salva.</small></aside></form>;
 }
