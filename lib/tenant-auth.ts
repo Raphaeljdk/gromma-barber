@@ -1,5 +1,6 @@
 import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import {randomUUID} from "node:crypto";
+import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
@@ -8,6 +9,7 @@ const COOKIE_NAME = "gromma_tenant_session";
 const MAX_AGE = 60 * 60 * 10;
 
 type TenantSession = {
+  device?: string;
   userId: string;
   barberShopId: string;
   tenantCode: string;
@@ -112,11 +114,31 @@ export async function authenticateTenant(email: string, password: string) {
   };
 }
 
-export async function createTenantSession(data: Omit<TenantSession, "exp">) {
+export async function createTenantSession(data: Omit<TenantSession, "exp">, code = "") {
+  const device=randomUUID(), agent=((await headers()).get("user-agent") || "Dispositivo").slice(0,160);
+  const {userId,barberShopId:shop}=data;
+  const allowed=await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM "ShopUser" WHERE id=${userId} FOR UPDATE`;
+    const factor=await tx.centralItem.findUnique({where:{shop_kind_subject:{shop,kind:"factor",subject:userId}}});
+    if(factor){
+      const digest=createHash("sha256").update(code.trim()).digest("hex");
+      const codes:string[]=JSON.parse(factor.data);
+      if(!codes.includes(digest)){
+        await tx.adminAuditLog.create({data:{barberShopId:shop,action:"SECOND_FACTOR_DENIED",adminEmail:data.email,details:{userId}}});
+        return false;
+      }
+      await tx.centralItem.update({where:{id:factor.id},data:{data:JSON.stringify(codes.filter(c=>c!==digest))}});
+    }
+    const expires=new Date(Date.now()+MAX_AGE*1000);
+    await tx.tenantDevice.deleteMany({where:{userId,expires:{lt:new Date()}}});
+    await tx.tenantDevice.create({data:{id:device,userId,agent,expires}});
+    return true;
+  });
+  if(!allowed)return false;
   const jar = await cookies();
   jar.set(
     COOKIE_NAME,
-    encode({ ...data, exp: Date.now() + MAX_AGE * 1000 }),
+    encode({ ...data, device, exp: Date.now() + MAX_AGE * 1000 }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -125,16 +147,22 @@ export async function createTenantSession(data: Omit<TenantSession, "exp">) {
       maxAge: MAX_AGE,
     },
   );
+  return true;
 }
 
 export async function clearTenantSession() {
   const jar = await cookies();
+  const session=decode(jar.get(COOKIE_NAME)?.value);
+  if(session?.device)await prisma.tenantDevice.updateMany({where:{userId:session.userId,id:session.device},data:{revoked:true}});
   jar.delete(COOKIE_NAME);
 }
 
 export async function getTenantSession() {
   const jar = await cookies();
-  return decode(jar.get(COOKIE_NAME)?.value);
+  const session=decode(jar.get(COOKIE_NAME)?.value);
+  if(!session?.device)return null;
+  const device=await prisma.tenantDevice.findFirst({where:{id:session.device,userId:session.userId,revoked:false,expires:{gt:new Date()}},select:{id:true}});
+  return device?session:null;
 }
 
 export async function requireTenantAccess(tenantCode: string) {

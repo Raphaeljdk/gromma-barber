@@ -513,3 +513,25 @@ model ClubPlanContract {
   barberShop BarberShop @relation(fields:[barberShopId], references:[id], onDelete:Cascade)
   @@unique([barberShopId, planId])
 }
+
+model CentralItem {
+  id String @id @default(cuid())
+  shop String
+  kind String
+  subject String
+  actor String
+  data String
+  created DateTime @default(now())
+  @@unique([shop,kind,subject])
+  @@index([shop,kind,created])
+}
+
+model TenantDevice {
+  id String @id
+  userId String
+  agent String
+  created DateTime @default(now())
+  expires DateTime
+  revoked Boolean @default(false)
+  @@index([userId,expires])
+}

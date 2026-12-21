@@ -19,7 +19,7 @@ export async function loginTenant(formData: FormData) {
   }
 
   await clearAdminSession();
-  await createTenantSession(access);
+  if(!await createTenantSession(access,String(formData.get("code")??""))) redirect("/cliente/login?erro=codigo");
   redirect(`/erp/${access.tenantCode}`);
 }
 
