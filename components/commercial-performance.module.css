@@ -60,3 +60,6 @@
 .chartTable { min-width:280px;font-size:.76rem; }
 .chartTable th,.chartTable td { padding:8px 6px; }
 @media(max-width:560px){.panel{padding:12px;}.filters{grid-template-columns:1fr;}.personBody{padding:8px;}.charts{grid-template-columns:1fr;}.chart{height:125px;}.tab,.activeTab{font-size:.76rem;padding:7px 8px;}}
+
+/* A linha de realizado acompanha a cor do texto no tema escuro. */
+:global(html[data-theme="dark"]) .wrap { --performance-actual: var(--gx-ink, var(--text)); }
