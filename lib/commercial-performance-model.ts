@@ -120,3 +120,9 @@ export function reportDates(from:string,to:string,now:Date){
   if(startDay>endDay||endDay>today||index(endDay)-index(startDay)>=12)throw Error("Período inválido");
   return {startDay,endDay,start:new Date(startDay+"T03:00:00Z"),end:new Date(Math.min(+now+1,Date.parse(endDay+"T03:00:00Z")+86400000))};
 }
+
+/** Compare the actual totals in the selected window. No extrapolation. */
+export function monthlyChange(current: number, previous: number) {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null;
+  return (current - previous) / previous * 100;
+}

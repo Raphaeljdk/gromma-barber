@@ -14,8 +14,7 @@ export default function LoginPage() {
         <div className="eyebrow">Acesso ao GROMMA</div>
         <h1>Entre no seu ambiente.</h1>
         <p>
-          O login agora fica concentrado nesta página para evitar redirecionamentos confusos
-          e garantir que os campos estejam sempre visíveis.
+          Escolha o acesso da sua barbearia ou da administração da Gromma.
         </p>
       </section>
 
@@ -25,7 +24,7 @@ export default function LoginPage() {
           <div>
             <div className="eyebrow">Área do cliente</div>
             <h2>Minha barbearia</h2>
-            <p>Use seu e-mail e senha para acessar o ERP exclusivo da sua operação.</p>
+            <p>Acesse a agenda, os clientes e o caixa da sua unidade.</p>
           </div>
 
           <form action={loginTenant} className="grid embedded-login-form">
@@ -41,7 +40,7 @@ export default function LoginPage() {
           </form>
 
           <Link className="login-secondary-link" href="/cliente/login">
-            Abrir login do cliente em página separada
+            Abrir só o acesso da barbearia
           </Link>
         </article>
 
@@ -50,7 +49,7 @@ export default function LoginPage() {
           <div>
             <div className="eyebrow">Gestão da plataforma</div>
             <h2>Administração GROMMA</h2>
-            <p>Administrador principal e sócio entram aqui com as mesmas permissões.</p>
+            <p>Acesso reservado à equipe que administra a plataforma.</p>
           </div>
 
           <form action={loginAdmin} className="grid embedded-login-form">
@@ -68,7 +67,7 @@ export default function LoginPage() {
           </form>
 
           <Link className="login-secondary-link" href="/admin/login">
-            Abrir login administrativo em página separada
+            Abrir só o acesso administrativo
           </Link>
         </article>
       </section>

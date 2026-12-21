@@ -24,6 +24,7 @@ import "./gromma-account-header.css";
 import "./customer-portal.css";
 import "./gromma-operations-refinement.css";
 import "./gromma-platform-brand.css";
+import "./studio.css";
 
 export const metadata = {
   title: "GROMMA BARBER",

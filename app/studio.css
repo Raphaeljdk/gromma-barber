@@ -1,0 +1,320 @@
+@font-face {
+  font-family: "Gromma Condensed";
+  src: url("/fonts/barlow.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Typography and geometry only. Both palettes stay in the existing theme sheets. */
+:root {
+  /* Typography — Font Families */
+  --font-pragmatica-cond: 'Pragmatica Cond', 'Gromma Condensed', 'Arial Narrow', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-pragmatica: 'Pragmatica', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-roboto-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Typography — Scale */
+  --text-caption: 11px;
+  --leading-caption: 1.1;
+  --tracking-caption: -0.22px;
+  --text-body-sm: 14px;
+  --leading-body-sm: 1.43;
+  --tracking-body-sm: -0.28px;
+  --text-heading-sm: 20px;
+  --leading-heading-sm: 1;
+  --tracking-heading-sm: -0.4px;
+  --text-heading: 24px;
+  --leading-heading: 1.2;
+  --tracking-heading: -0.48px;
+  --text-heading-lg: 32px;
+  --leading-heading-lg: 1.05;
+  --tracking-heading-lg: -0.64px;
+
+  /* Typography — Weights */
+  --font-weight-regular: 400;
+
+  /* Spacing */
+  --spacing-5: 5px;
+  --spacing-7: 7px;
+  --spacing-8: 8px;
+  --spacing-10: 10px;
+  --spacing-11: 11px;
+  --spacing-16: 16px;
+  --spacing-18: 18px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-30: 30px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-65: 65px;
+  --spacing-80: 80px;
+  --spacing-100: 100px;
+  --spacing-122: 122px;
+
+  /* Layout */
+  --page-max-width: 1400px;
+  --section-gap: 80px;
+  --card-padding: 32px;
+  --element-gap: clamp(16px, 1.5vw, 20px);
+
+  /* Border Radius */
+  --radius-sm: 1px;
+  --radius-md: 4px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --radius-full-2: 1440px;
+
+  /* Named Radii */
+  --radius-nav: 1440px;
+  --radius-cards: 10px;
+  --radius-badges: 1440px;
+  --radius-buttons: 1440px;
+  --radius-news-bar-button: 0px;
+
+  --studio-type: var(--font-pragmatica-cond);
+}
+
+/* Limit presentation changes to the platform, outside customized booking pages. */
+html[data-theme] :is(.enterprise-home,.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form),.tenant-erp)
+:is(h1,h2,h3,.eyebrow,.home-kicker,.label,.btn,.theme-toggle,.desktop-nav a,.mobile-nav summary,.mobile-nav-panel a,th,.erp-module-card-head strong) {
+  font-family: var(--studio-type) !important;
+  font-weight: var(--font-weight-regular) !important;
+  text-transform: uppercase;
+  letter-spacing: -.02em;
+  text-shadow: none;
+}
+html[data-theme] :is(.enterprise-home,.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form),.tenant-erp)
+:is(.btn,.theme-toggle,.mobile-nav summary) {
+  border-radius: var(--radius-buttons) !important;
+  box-shadow: none !important;
+  font-size: var(--text-body-sm);
+  transform: none;
+}
+html[data-theme] :is(.enterprise-home,.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form),.tenant-erp)
+:is(.card,.erp-module-card,.erp-workspace-card,.erp-kpi-row > *,.erp-profile-panel,.mobile-nav-panel) {
+  border-radius: var(--radius-cards);
+  box-shadow: none;
+}
+html[data-theme] .enterprise-home .home-presentation-wrap { filter: none; }
+html[data-theme] :is(.enterprise-home,.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form)) :is(.btn,.mobile-nav summary) {
+  min-height: 44px;
+  padding: var(--spacing-10) var(--spacing-20);
+}
+html[data-theme] :is(.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form)) .input {
+  font: 400 16px/1.25 var(--font-pragmatica);
+  text-transform: none;
+  min-height: 44px;
+}
+html[data-theme] :is(.enterprise-home,.login-hub-page,.review-login,.admin-login-page,.container:has(> .signup-form)) :is(.eyebrow,.home-kicker,.label,.desktop-nav a) {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body-sm);
+}
+html[data-theme] .enterprise-home .enterprise-hero .hero-copy h1 {
+  letter-spacing: -.02em;
+  line-height: var(--leading-heading-lg);
+  max-width: 16ch;
+  text-wrap: balance;
+  font-size: clamp(42px,5.5vw,80px);
+}
+html[data-theme] .enterprise-home .enterprise-hero .hero-copy .home-lead {
+  font: 400 clamp(16px,1.35vw,20px)/1.43 var(--font-pragmatica) !important;
+  max-width: 45ch !important;
+}
+html[data-theme] .enterprise-home .home-presentation-card {
+  padding: clamp(18px,3vw,var(--card-padding));
+  gap: var(--spacing-8);
+}
+.studio-steps { list-style: none; padding: 0; margin: 0; }
+.studio-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--element-gap);
+  padding: var(--spacing-20) 0;
+}
+.studio-steps li + li { border-top: 1px solid var(--gromma-stroke); }
+.studio-steps li:last-child { padding-bottom: 0; }
+.studio-steps li > span {
+  padding: var(--spacing-5) var(--spacing-11);
+  border: 1px solid var(--gromma-stroke);
+  border-radius: var(--radius-badges);
+  font: 400 14px/1 var(--studio-type);
+}
+html[data-theme] .enterprise-home .home-presentation-card .studio-steps h2 {
+  font-size: var(--text-heading);
+  margin: 0 0 var(--spacing-5);
+  letter-spacing: -.02em;
+}
+html[data-theme] .enterprise-home .home-presentation-card .studio-steps p {
+  font: 400 15px/1.4 var(--font-pragmatica);
+  margin: 0;
+}
+
+/* Navigation keeps the existing row heights and collapse breakpoints. */
+html[data-theme] .tenant-erp .erp-sidebar {
+  --nav-font: var(--font-pragmatica);
+  box-shadow: none;
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item {
+  font-family: var(--nav-font);
+  font-weight: 500 !important;
+  border-radius: var(--radius-nav);
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item.active {
+  font-weight: 600 !important;
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+  font-family: var(--studio-type);
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  /* Scale the label without moving the navigation rows. */
+  display: block;
+  width: fit-content;
+  letter-spacing: .18em !important;
+  opacity: .55;
+  transform: scale(1.45);
+  transform-origin: left center;
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector > .erp-nav-sector-watermark .erp-nav-sector-copy strong {
+    opacity: 1;
+  }
+}
+html[data-theme] .tenant-erp .card h2 { line-height: 1.15; }
+html[data-theme] .tenant-erp :is(.erp-kpi-row,td,.agenda-kpi-value) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  html[data-theme] .enterprise-home .hero.enterprise-hero { padding-block: 40px; }
+  html[data-theme] .enterprise-home .home-actions .btn { width: 100%; }
+  html[data-theme] .enterprise-home .home-presentation-wrap { min-width: 0; }
+}
+
+/* ERP components inherit the tenant palette in both themes. */
+html[data-theme] .tenant-erp {
+  --ui-speed: 160ms;
+  --ui-field-radius: var(--radius-lg);
+  --ui-number: var(--font-pragmatica);
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) {
+  box-shadow: none;
+  border-radius: var(--radius-cards);
+  min-width: 0;
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) > strong {
+  font: 600 clamp(18px,1.65vw,26px)/1.18 var(--ui-number);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) > span {
+  font: 400 15px/1.25 var(--studio-type);
+  text-transform: uppercase;
+}
+html[data-theme] .tenant-erp :is(.input,.select,.textarea) {
+  border-radius: var(--ui-field-radius);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+html[data-theme] .tenant-erp :is(.input,.select,.textarea,.btn,.erp-nav-item,.agenda-appointment):focus-visible {
+  outline: 2px solid var(--gx-purple);
+  outline-offset: 2px;
+}
+html[data-theme] .tenant-erp .table-wrap {
+  max-height: min(68vh,760px);
+  overflow: auto;
+  isolation: isolate;
+  border-radius: var(--radius-cards);
+}
+html[data-theme] .tenant-erp .table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--gx-paper-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+html[data-theme] .tenant-erp .table-wrap tbody tr:is(:hover,:focus-within) {
+  background-color: var(--gx-paper-soft);
+}
+html[data-theme] .tenant-erp :is(.erp-customer-directory-empty,.table-wrap td[colspan].muted) {
+  text-align: center;
+  padding-block: var(--spacing-24);
+  white-space: normal;
+}
+html[data-theme] .tenant-erp .erp-inline-notice {
+  border-radius: var(--radius-cards);
+  box-shadow: none;
+  padding: 10px 14px;
+  line-height: 1.4;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card {
+  border-radius: var(--radius-cards) !important;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=medium],[data-card-size=tall]):not([data-card-mode=compact]) > strong {
+  font-weight: 600 !important;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card time {
+  font-weight: 500;
+  letter-spacing: .025em;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-slot { border-bottom-color: var(--gx-stroke); }
+html[data-theme] .tenant-erp .agenda-now-line > span {
+  border-radius: var(--radius-badges);
+  padding: 4px 8px;
+  font: 600 12px/1.2 var(--ui-number);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .tenant-erp .agenda-dialog { border-radius: var(--radius-cards); }
+html[data-theme] .tenant-erp .agenda-dialog:has(> .agenda-dialog-content > .studio-decision) {
+  width: min(420px,94vw);
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+}
+html[data-theme] .tenant-erp .agenda-dialog-content:has(> .studio-decision) {
+  min-height: 0;
+}
+.studio-decision .btn { min-height: 44px; }
+.enterprise-loading-shell {
+  background: var(--gromma-page);
+}
+.enterprise-loading-shell .enterprise-loading-sidebar {
+  background: var(--gromma-paper);
+  border-color: var(--gromma-stroke);
+}
+.enterprise-loading-shell .loading-shimmer {
+  background: var(--gromma-stroke);
+}
+.studio-decision p { margin: 0; line-height: 1.5; }
+.studio-decision .actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.studio-loading-rows { display: grid; gap: 10px; }
+.studio-loading-rows > div { height: 38px; border-radius: var(--radius-cards); }
+.studio-chart-loading {
+  min-height: 185px;
+  display: grid;
+  place-items: center;
+  background: var(--gx-paper-soft);
+  border-radius: var(--radius-cards);
+  color: var(--gx-secondary);
+}
+@keyframes studio-enter { from { opacity: .35; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tenant-erp :is(.erp-nav-item,.btn,.select,.input,.table-wrap tbody tr) {
+    transition: background-color var(--ui-speed), border-color var(--ui-speed);
+  }
+  .tenant-erp :is(.erp-nav-tree-children,.erp-nav-sector-items,.erp-inline-notice,.agenda-dialog[open]) {
+    animation: studio-enter var(--ui-speed) ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enterprise-loading-shell .loading-shimmer::after,.tenant-erp .erp-nav * { animation: none !important; transition: none !important; }
+}
+@media (max-width: 600px) {
+  .tenant-erp :is(input.input,select.select,textarea.textarea) { font-size: 16px; }
+}

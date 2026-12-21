@@ -326,6 +326,7 @@ export function ErpAgendaBoard({
   );
   // Use refreshed server data after status changes and command item mutations.
   const detail = selectedDetail ? appointments.find(item => item.id === selectedDetail.id) ?? null : null;
+  const [decision, setDecision] = useState<{ id: string; action: "cancel" | "no_show" } | null>(null);
   const [detailOptionsOpen, setDetailOptionsOpen] = useState(false);
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
@@ -992,7 +993,7 @@ export function ErpAgendaBoard({
                   } as CSSProperties
                 }
               >
-                {selectedDate === nowDate && <div id="agenda-now" className="agenda-now-line" style={{ top: 64 + nowTop }}><span>{agendaTime(new Date(now))}</span></div>}
+                {selectedDate === nowDate && nowMinutes >= openMinutes && nowTop < calendarHeight && <div id="agenda-now" className="agenda-now-line" style={{ top: 64 + nowTop }}><span>{agendaTime(new Date(now))}</span></div>}
                 <div className="agenda-time-header">Horário</div>
                 {columns.map((person) => {
                   const booked = dayAppointments.filter(item => (item.barberId ?? "unassigned") === person.id && item.status !== "NO_SHOW");
@@ -1528,7 +1529,7 @@ export function ErpAgendaBoard({
           variant="checkout"
           title={detail.command ? "Comanda do atendimento" : "Detalhes do agendamento"}
           subtitle={`${dateLabel(agendaDateKey(detail.startsAt), { dateStyle: "long" })} · ${agendaTime(detail.startsAt)}${detail.endsAt ? ` às ${agendaTime(detail.endsAt)}` : ""}`}
-          onClose={() => setDetail(null)}
+          onClose={() => { setDecision(null); setDetail(null); }}
         >
           <div className="agenda-detail">
             <div className="agenda-detail-customer">
@@ -1654,22 +1655,16 @@ export function ErpAgendaBoard({
                   onToggle={event => setDetailOptionsOpen(event.currentTarget.matches(":popover-open"))}
                   className="agenda-detail-settings agenda-action-menu">
               <strong>Ações do agendamento</strong>
-              {canOperate && ["SCHEDULED", "CONFIRMED", "CHECKED_IN"].includes(detail.status) && (!detail.command || detail.command.status === "OPEN") && <form
-                action={updateAppointmentStatus} onSubmit={event => {
-                  if (!window.confirm("Cancelar agendamento e, se existir, cancelar também a comanda aberta? O histórico será preservado e nenhum pagamento será registrado.")) event.preventDefault();
-                }}>
-                <AgendaContextFields context={context} />
-                <input type="hidden" name="appointmentId" value={detail.id} />
-                <AgendaSubmit secondary name="action" value="cancel">Cancelar e retirar da agenda</AgendaSubmit>
-              </form>}
-              {canOperate && ["SCHEDULED", "CONFIRMED"].includes(detail.status) && (!detail.command || detail.command.status === "OPEN") && <form
-                action={updateAppointmentStatus} onSubmit={event => {
-                  if (!window.confirm("Marcar cliente como faltante e cancelar eventual comanda aberta, sem registrar pagamento?")) event.preventDefault();
-                }}>
-                <AgendaContextFields context={context} />
-                <input type="hidden" name="appointmentId" value={detail.id} />
-                <AgendaSubmit secondary name="action" value="no_show">Cliente faltou</AgendaSubmit>
-              </form>}
+              {canOperate && ["SCHEDULED", "CONFIRMED", "CHECKED_IN"].includes(detail.status) && (!detail.command || detail.command.status === "OPEN") && <button className="btn secondary" type="button" onClick={() => {
+                optionsMenuRef.current?.hidePopover();
+                optionsButtonRef.current?.focus();
+                setDecision({ id: detail.id, action: "cancel" });
+              }}>Cancelar e retirar da agenda</button>}
+              {canOperate && ["SCHEDULED", "CONFIRMED"].includes(detail.status) && (!detail.command || detail.command.status === "OPEN") && <button className="btn secondary" type="button" onClick={() => {
+                optionsMenuRef.current?.hidePopover();
+                optionsButtonRef.current?.focus();
+                setDecision({ id: detail.id, action: "no_show" });
+              }}>Cliente faltou</button>}
               {whatsappAppointmentConfirmation(detail.customerPhone || "", detail.customerName, detail.serviceName, detail.startsAt) && ["SCHEDULED", "CONFIRMED"].includes(detail.status) && <a className="btn secondary agenda-whatsapp-confirm" target="_blank" rel="noopener noreferrer"
                 href={whatsappAppointmentConfirmation(detail.customerPhone || "", detail.customerName, detail.serviceName, detail.startsAt)!}>
                 <MessageCircle size={16} /> Enviar confirmação pelo WhatsApp
@@ -1693,6 +1688,24 @@ export function ErpAgendaBoard({
               {canOperate && <button type="submit" form={`agenda-save-${detail.id}`} className="btn secondary" title="Salva as observações alteradas">Salvar agendamento</button>}
             </div>
           </div>
+          {decision && decision.id === detail.id && canOperate &&
+            (!detail.command || detail.command.status === "OPEN") &&
+            (["SCHEDULED", "CONFIRMED"].includes(detail.status) ||
+              (decision.action === "cancel" && detail.status === "CHECKED_IN")) && (
+            <AgendaDialog title={decision.action === "cancel" ? "Cancelar agendamento?" : "Registrar falta?"}
+              subtitle={detail.customerName + " · " + agendaTime(detail.startsAt)}
+              onClose={() => setDecision(null)}>
+              <form action={updateAppointmentStatus} className="agenda-modal-form studio-decision">
+                <AgendaContextFields context={context} />
+                <input type="hidden" name="appointmentId" value={detail.id} />
+                <p>{decision.action === "cancel" ? "O agendamento será cancelado." : "O cliente será marcado como faltante."} Se houver uma comanda aberta, ela será cancelada. O histórico será mantido e nenhum pagamento será registrado.</p>
+                <div className="actions">
+                  <button type="button" className="btn secondary" onClick={() => setDecision(null)}>Voltar</button>
+                  <AgendaSubmit name="action" value={decision.action}>{decision.action === "cancel" ? "Confirmar cancelamento" : "Confirmar falta"}</AgendaSubmit>
+                </div>
+              </form>
+            </AgendaDialog>
+          )}
         </AgendaDialog>
       )}
     </div>

@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 import type { SalesPlot as Plot } from "./sales-plot";
 const LazyPlot = dynamic(
   () => import("./sales-plot").then((m) => m.SalesPlot),
-  { loading: () => <p>Carregando gráfico…</p> },
+  { loading: ChartPlaceholder },
 );
 const Owner = createContext("");
 export function PlotContext({
@@ -23,12 +23,16 @@ export function PlotContext({
 }) {
   return <Owner.Provider value={owner}>{children}</Owner.Provider>;
 }
-export function SalesPlot(props: Parameters<typeof Plot>[0]) {
+function useVisibleChart() {
   const ref = useRef<HTMLDivElement>(null);
-  const owner = useContext(Owner);
+
   const [visible, set] = useState(false);
   useEffect(() => {
     if (!ref.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      const timer = window.setTimeout(() => set(true), 0);
+      return () => window.clearTimeout(timer);
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -41,6 +45,22 @@ export function SalesPlot(props: Parameters<typeof Plot>[0]) {
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
+  return { ref, visible };
+}
+
+function ChartPlaceholder() {
+  return <div role="status" className="studio-chart-loading">Carregando gráfico…</div>;
+}
+
+const LazyGoal = dynamic(() => import("./performance-goal-chart").then(m => m.PerformanceGoalChart), { loading: ChartPlaceholder });
+export function DeferredGoal(props: Parameters<typeof import("./performance-goal-chart").PerformanceGoalChart>[0]) {
+  const { ref, visible } = useVisibleChart();
+  return <div ref={ref} style={{ minWidth: 0 }}>{visible ? <LazyGoal {...props}/> : <ChartPlaceholder/>}</div>;
+}
+
+export function SalesPlot(props: Parameters<typeof Plot>[0]) {
+  const { ref, visible } = useVisibleChart();
+  const owner = useContext(Owner);
   const pref = owner
     ? "gromma.plot." +
       owner +
@@ -58,7 +78,7 @@ export function SalesPlot(props: Parameters<typeof Plot>[0]) {
       {visible ? (
         <LazyPlot key={pref + props.months.join()} {...props} pref={pref} />
       ) : (
-        <p>Carregando gráfico…</p>
+        <ChartPlaceholder/>
       )}
     </div>
   );
