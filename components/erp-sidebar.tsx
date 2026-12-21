@@ -391,6 +391,7 @@ export function ErpSidebar({
               </div>}
             </div>;
           })}
+          <Link className="erp-nav-link" href={`/erp/${encodeURIComponent(tenantCode)}/central`} prefetch={false}><LayoutDashboard size={17}/> Central Gromma</Link>
         </nav>
 
         <div className="erp-sidebar-bottom">
