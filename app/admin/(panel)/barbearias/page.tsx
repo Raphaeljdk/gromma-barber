@@ -211,6 +211,7 @@ export default async function BarberiasPage({
           </p>
         </div>
         <div className="executive-head-actions">
+          <Link className="btn" href="/admin/barbearias/nova"><Building2 size={16}/> Criar barbearia</Link>
           <span className="executive-live-status"><span /> Operação online</span>
           <Link className="btn secondary" href="/admin/barbearias?status=PENDING">
             <Clock3 size={15} /> Ver pendentes

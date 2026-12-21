@@ -47,6 +47,10 @@ export async function reviewBarberShop(formData: FormData) {
   if ((action === "approve" || action === "approve_owner_pilot") && ownerPassword && (ownerPassword.length < 10 || ownerPassword.length > 128)) {
     redirect(`/admin/barbearias/${id}?erro=senha`);
   }
+  if ((action === "approve" || action === "approve_owner_pilot") && !ownerPassword && !current.isDemo) {
+    const owner = await prisma.shopUser.findFirst({where:{barberShopId:id, email:current.email, role:"OWNER", passwordHash:{not:null}},select:{id:true}});
+    if(!owner) redirect(`/admin/barbearias/${id}?erro=senha`);
+  }
   if (current.isDemo) {
     redirect(`/admin/barbearias/${id}?erro=demo`);
   }
