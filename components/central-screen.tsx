@@ -35,3 +35,8 @@ export function Screen({display,idle=false,call=""}:{display:Display;idle?:boole
  const content=<>{src&&(/\.(mp4|webm)(\?|$)/i.test(src)?<video muted autoPlay playsInline loop src={src} style={{width:"100%",maxHeight:"45vh",objectFit:"contain"}}/>:<img src={src} alt="" referrerPolicy="no-referrer" style={{width:"100%",maxHeight:"45vh",objectFit:"contain"}}/>)}<h2>{display.headline}</h2></>;
  return idle?<button style={{position:"fixed",inset:0,zIndex:100,width:"100%",height:"100%",background:"inherit",backgroundColor:"Canvas",color:"CanvasText",fontFamily:display.font}} onClick={()=>set(false)}>{content}Toque para começar</button>:<div>{content}<button className="btn secondary" onClick={()=>toggle(!sound)}>{sound?"Silenciar":"Ativar chamadas por voz"}</button></div>;
 }
+export function CheckinQR(){
+ const [url,set]=useState("");
+ useEffect(()=>{set(location.origin+location.pathname.replace(/\/tv\/?$/,"")+"?inicio=checkin")},[]);
+ return url?<QR label="Check-in pelo celular" value={url}/>:null;
+}

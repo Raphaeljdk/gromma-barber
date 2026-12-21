@@ -9,11 +9,11 @@ import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
 import type {TotemConfig} from "@/lib/totem-config";
 import {totemStyle} from "@/lib/totem-theme";
-import {getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
+import {rateVisit,getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
 type Brand=Omit<TotemConfig,"token"|"enabled">&{branch:string};
 type Catalog={services:{id:string;name:string;price:number;duration:number}[];users:{id:string;name:string}[]};
 type Slot={time:string;barberId:string;barberName:string};
-type Checkout={expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
+type Checkout={feedback?:string;expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
 const currency=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
@@ -149,6 +149,10 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  {checkout.pending?<p>Aguardando aprovação da equipe · {checkout.pending}</p>:<label>Solicitar uma unidade<select name="item"><option value="">Apenas atualizar comanda</option>{checkout.catalog.map(x=><option key={x.code} value={x.code}>{x.name} · {currency(x.price)}</option>)}</select></label>}
  <label>Confirme a senha do portal<input type="password" autoComplete="off" name="secret" required maxLength={128}/></label>
  <button disabled={busy} className="kiosk-primary">{checkout.pending?"Atualizar comanda":"Enviar à equipe ou atualizar"}</button></form></details>
+ {checkout.feedback&&<details><summary className="kiosk-primary">Avaliar após pagamento</summary><form onSubmit={async e=>{
+ e.preventDefault();const score=Number(new FormData(e.currentTarget).get("score"));U(true);
+ try{const ok=await rateVisit(access,checkout.id,checkout.expires,checkout.feedback||"",score);if(ok){reset();return}E("Verifique se o pagamento foi confirmado e se a avaliação ainda está disponível.")}catch{E("Não foi possível enviar a avaliação.")}finally{U(false)}
+ }}><label>Nota do atendimento<select name="score" required defaultValue=""><option value="">Escolha uma nota</option>{[5,4,3,2,1].map(n=><option key={n}>{n}</option>)}</select></label><button className="kiosk-primary" disabled={busy}>Enviar e sair</button></form></details>}
  <details><summary className="kiosk-primary">Pagamento e nota fiscal</summary><div className="kiosk-check-method"><button disabled>Débito</button><button disabled>Crédito</button><button disabled>PIX</button></div><small>Pagamento na maquininha: integração pendente. A comanda permanece aberta até a confirmação do pagamento.</small><p>Cupom fiscal: impressão após autorização fiscal.</p><button disabled>Enviar nota fiscal por e-mail</button></details><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
  <footer>{screen==="home"?"Autoatendimento · Gromma Barber":<><ShieldCheck size={16}/>{finished?"Retorno automático ao início":"Toque em Início para encerrar a sessão."}</>}</footer></div></main>;
 }

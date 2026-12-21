@@ -1,4 +1,6 @@
 "use server";
+import {writeWorkspace} from "@/lib/erp-workspace";
+
 import {randomBytes,createHash,randomUUID} from "node:crypto";
 import {context} from "@/lib/central";
 import {prisma} from "@/lib/prisma";
@@ -68,6 +70,18 @@ export async function save(tenant:string,form:FormData){
     const a=await tx.appointment.findFirstOrThrow({where:{id,barberShopId:shop,status:"CHECKED_IN"}});
     if(dayKey(a.startsAt)!==dayKey(new Date()))throw Error();
     await record("call",a.unitId,{id});
+   }else if(op==="fill"&&pro&&field("approved")==="on"){
+    area="agenda";
+    const a=await tx.appointment.findFirstOrThrow({where:{id,barberShopId:shop,status:"CANCELED",startsAt:{gt:new Date()}}});
+    const cfg=readTotems(features)[a.unitId];
+    if(!cfg||!a.serviceId||!a.barberId)throw Error();
+    const c=await accessTotem(tx,{tenant,unit:a.unitId,token:cfg.token});
+    const w=c.ws.waitlist.find(r=>r.id===field("waiting")&&r.unitId===a.unitId&&r.requestedDate===dayKey(a.startsAt)&&(!r.serviceId||r.serviceId===a.serviceId)&&(!r.barberId||r.barberId===a.barberId));
+    if(!w)throw Error();
+    const result=await book(tx,c,{day:w.requestedDate,time:new Date(+a.startsAt-10800000).toISOString().slice(11,16),serviceId:a.serviceId,barberId:a.barberId,identity:{name:w.customerName,phone:w.phone,cpf:"",email:"",birthDate:"",mode:"existing"}});
+    await tx.appointment.update({where:{id:result.code},data:{source:"ERP",notes:"Encaixe confirmado da lista de espera"}});
+    c.ws.waitlist=c.ws.waitlist.filter(r=>r.id!==w.id);
+    await tx.barberShop.update({where:{id:shop},data:{enabledFeatures:writeWorkspace(c.shop.enabledFeatures,c.ws)}});
    }else if(op==="repeat"&&pro){
     area="agenda";
     const a=await tx.appointment.findFirstOrThrow({where:{id,barberShopId:shop,status:{in:["CONFIRMED","SCHEDULED","COMPLETED"]}},include:{customer:true}});

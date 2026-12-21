@@ -4,7 +4,7 @@ import {accessTotem,catalog,type Access} from "@/lib/totem-booking";
 import {display} from "@/lib/central";
 import {day,ticket} from "@/lib/central-model";
 import {dayKey} from "@/lib/customer-reports-model";
-import {Screen,QR} from "@/components/central-screen";
+import {Screen,QR,CheckinQR} from "@/components/central-screen";
 export const dynamic="force-dynamic";
 export const metadata={title:"Gromma TV",robots:{index:false,follow:false},referrer:"no-referrer"};
 
@@ -30,7 +30,7 @@ export default async function TV({params}:{params:Promise<Access>}){
     return <p key={a.id}>{ticket(a.id)} · ~{Math.ceil((delay+ahead)/60000)} min</p>
    })}
    <p>Sem atendimento em curso ou fila · {free.map(u=>u.name.split(" ")[0]).join(", ")||"—"}</p>
-   <div style={{display:"flex",flexWrap:"wrap",gap:24}}>{config.booking&&<QR value={config.booking} label="Agendamento"/>}{config.club&&<QR value={config.club} label="Assinatura"/>}</div></section>
+   <div style={{display:"flex",flexWrap:"wrap",gap:24}}><CheckinQR/>{config.booking&&<QR value={config.booking} label="Agendamento"/>}{config.club&&<QR value={config.club} label="Assinatura"/>}</div></section>
    <Screen display={config} call={current?ticket(current.id):""}/>
   </div>
  </main>;
