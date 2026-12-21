@@ -123,7 +123,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  </div>}
  <button hidden={screen==="checkin"&&options?.length===0} className="kiosk-primary">{busy?"Validando…":screen==="checkout"?"Localizar comanda":options?"Confirmar check-in":"Consultar horários de hoje"}</button></fieldset></form>}
  {screen==="done"&&done&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Agendamento confirmado!</h2><p>{done.service} · {done.professional}</p><strong>{done.day.split("-").reverse().join("/")} às {done.time}</strong><small>Código para check-in: {done.code}</small><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
- {screen==="arrived"&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Check-in realizado!</h2><p>Sua chegada foi registrada. Aguarde a chamada da equipe.</p><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
+ {screen==="arrived"&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Check-in realizado!</h2><p>Seu agendamento está marcado como “No local”. Aguarde a chamada da equipe.</p><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
  {screen==="checkoutFound"&&checkout&&<section className="kiosk-panel kiosk-bill">
  <h2>Comanda localizada</h2>
  <dl className="kiosk-receipt">
