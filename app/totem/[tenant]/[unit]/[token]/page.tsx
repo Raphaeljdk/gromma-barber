@@ -1,3 +1,4 @@
+import {display} from "@/lib/central";
 import {notFound} from "next/navigation";
 import {prisma} from "@/lib/prisma";
 import {accessTotem,catalog} from "@/lib/totem-booking";
@@ -9,5 +10,5 @@ export default async function PublicTotem({params}:{params:Promise<{tenant:strin
  const {tenant,unit,token}=await params,access={tenant:tenant.toUpperCase(),unit,token};
  const c=await accessTotem(prisma,access).catch(()=>null);if(!c)notFound();
  const {name,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText}=c.cfg;
- return <PublicTotemFlow access={access} brand={{layout:c.cfg.layout,name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
+ return <PublicTotemFlow display={await display(c.shop.id,unit)} access={access} brand={{layout:c.cfg.layout,name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
 }

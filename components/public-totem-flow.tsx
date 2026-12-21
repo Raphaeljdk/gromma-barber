@@ -1,4 +1,6 @@
 "use client";
+import {Screen} from "./central-screen";
+import {ticket,type Display} from "@/lib/central-model";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CheckCircle2,Scissors} from "lucide-react";
 import {Delete, Home, ArrowRight, ShieldCheck} from "lucide-react";
@@ -16,7 +18,8 @@ const currency=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
 
-export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;brand:Brand;catalog:Catalog;today:string}){
+export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:Display;access:Access;brand:Brand;catalog:Catalog;today:string}){
+ const [number,numberFor]=useState("");
  const [masked,mask]=useState<string|null>(null);
  const [options,setOptions]=useState<{id:string;label:string}[]|null>(null);
  const [screen,S]=useState<"profile"|"identify"|"home"|"schedule"|"times"|"confirm"|"checkin"|"checkout"|"done"|"arrived"|"checkoutFound">("home"),[identity,I]=useState(blank("booking")),[service,V]=useState(""),[barber,B]=useState(""),[day,D]=useState(today),[slots,L]=useState<Slot[]>([]),[selected,P]=useState<Slot|null>(null),[done,F]=useState<Done|null>(null),[checkMethod,CM]=useState<"phone"|"cpf">("phone"),[busy,U]=useState(false),[error,E]=useState(""),[searched,Q]=useState(false);
@@ -52,7 +55,8 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;U(true);E("");try{await fn();}catch{E("Não foi possível concluir. Confira com a recepção antes de tentar novamente.");}finally{lock.current=false;U(false);}}
  const field=(k:keyof Identity,v:string)=>I(i=>({...i,[k]:v}));
  const fields=<><label>Nome completo<input autoComplete="off" required minLength={3} maxLength={120} value={identity.name} onChange={e=>field("name",e.target.value)}/></label><label>Telefone com DDD<input autoComplete="off" type="tel" maxLength={40} value={identity.phone} onChange={e=>field("phone",e.target.value)}/></label><label>CPF (alternativa ao telefone para clientes cadastrados)<input autoComplete="off" inputMode="numeric" maxLength={20} value={identity.cpf} onChange={e=>field("cpf",e.target.value)}/></label>{identity.mode==="new"&&<><label>E-mail (opcional)<input autoComplete="off" type="email" value={identity.email} onChange={e=>field("email",e.target.value)}/></label><label>Nascimento (opcional)<input autoComplete="off" type="date" max={today} value={identity.birthDate} onChange={e=>field("birthDate",e.target.value)}/></label></>}</>;
- const style=totemStyle(brand);
+ useEffect(()=>{if(new URLSearchParams(location.search).get("inicio")==="checkin"){choose("checkin");history.replaceState(null,"",location.pathname)}},[]);
+ const style={...totemStyle(brand),fontFamily:display?.font};
  const shell=useRef<HTMLDivElement>(null);
  const finished=screen==="arrived"||screen==="done";
  const steps=moduleChoice==="booking"
@@ -96,7 +100,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  {screen==="schedule"&&<button type="button" disabled={busy} onClick={()=>S("profile")}>Voltar</button>}
  {screen==="times"&&<button type="button" onClick={()=>S("schedule")}>Voltar para datas</button>}
  {screen==="confirm"&&<button type="button" onClick={()=>S("times")}>Voltar para horários</button>}
- {screen==="home"&&<><h2>Como podemos ajudar?</h2><KioskMenu onChoose={choose}/></>}
+ {screen==="home"&&<>{display&&(display.media.length>0||display.headline)&&<Screen idle display={display}/>}<h2>Como podemos ajudar?</h2><KioskMenu onChoose={choose}/></>}
  {screen==="schedule"&&<><form onSubmit={e=>{e.preventDefault();void run(async()=>{clear();const r=await getSlots(access,service,barber,day);if(r.ok){L(r.data);Q(true);S("times");}else E(r.error);});}}><h2>Escolha seu atendimento</h2><fieldset disabled={busy}><label>Serviço<select required value={service} onChange={e=>{V(e.target.value);clear();}}><option value="">Selecione</option>{catalog.services.map(s=><option key={s.id} value={s.id}>{s.name} · {s.duration} min · {s.price.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</option>)}</select></label>{serviceInfo&&<small className="kiosk-service-info">{serviceInfo.name} · {serviceInfo.duration} min · {currency(serviceInfo.price)}</small>}<label>Profissional<select value={barber} onChange={e=>{B(e.target.value);clear();}}><option value="">Sem preferência</option>{catalog.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Escolha o dia</label><div className="kiosk-slots kiosk-days">{Array.from({length:7},(_,i)=>{const d=new Date(today+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+week*7+i);const key=d.toISOString().slice(0,10);return <button type="button" key={key} disabled={week*7+i>90} aria-pressed={day===key} onClick={()=>{D(key);clear();}}><strong>{d.getUTCDate()}</strong><span>{d.toLocaleDateString("pt-BR",{weekday:"short",month:"short",timeZone:"UTC"})}</span></button>})}</div><div className="kiosk-check-method"><button type="button" disabled={week===0} onClick={()=>{setWeek(w=>w-1);D("");clear();}}>Semana anterior</button><button type="button" disabled={week>=12} onClick={()=>{setWeek(w=>w+1);D("");clear();}}>Próxima semana</button></div><button className="kiosk-primary" disabled={!service||!day||busy}>{busy?"Consultando…":"Ver horários disponíveis"}</button></fieldset></form>
  </>}
  {screen==="times"&&searched&&<section className="kiosk-panel"><h2>Horários disponíveis</h2>
@@ -113,7 +117,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  const identification={phone:checkMethod==="cpf"?"":identity.phone,cpf:checkMethod==="cpf"?identity.cpf:""};
  if(screen==="checkout"){const r=await findCheckout(access,{...identification,password:String(form.get("password")||"")});if(!r.ok){E(r.error);return;}setCheckout(r.data);setPage(0);S("checkoutFound");}
  else{if(!options){const r=await listArrivals(access,identification);if(!r.ok){E(r.error);return;}setPage(0);setOptions(r.data);return;}
- const r=await confirmCheckin(access,{...identification,code:String(form.get("slot")||"")});if(!r.ok){E(r.error);return;}I(blank("booking"));S("arrived");}
+ const r=await confirmCheckin(access,{...identification,code:String(form.get("slot")||"")});if(!r.ok){E(r.error);return;}numberFor(ticket(String(form.get("slot"))));I(blank("booking"));S("arrived");}
  });}}><h2>{screen==="checkout"?"Localizar comanda":"Realizar check-in"}</h2><p>{screen==="checkin"?"Confirme sua chegada para o agendamento de hoje.":"Consulte a comanda vinculada ao seu cadastro."}</p><fieldset disabled={busy}><button type="button" className="kiosk-back" onClick={()=>{setOptions(null);setPage(0);E("");S("identify");}}>Alterar identificação</button>
  {screen==="checkout"?<label>Senha do portal do cliente<input required type="password" autoComplete="off" name="password" maxLength={128}/></label>:options?.length===0?<p>Sem horários aguardando check-in hoje nesta filial. <button type="button" onClick={()=>{reset();setModuleChoice("booking");S("identify")}}>Novo agendamento</button></p>:options?.slice(page*5,page*5+5).map(o=><label className="kiosk-visit" key={o.id}><input type="radio" name="slot" value={o.id} required/>{o.label}</label>)}
  {screen==="checkin"&&options&&options.length>5&&<div className="kiosk-pager">
@@ -123,7 +127,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  </div>}
  <button hidden={screen==="checkin"&&options?.length===0} className="kiosk-primary">{busy?"Validando…":screen==="checkout"?"Localizar comanda":options?"Confirmar check-in":"Consultar horários de hoje"}</button></fieldset></form>}
  {screen==="done"&&done&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Agendamento confirmado!</h2><p>{done.service} · {done.professional}</p><strong>{done.day.split("-").reverse().join("/")} às {done.time}</strong><small>Código para check-in: {done.code}</small><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
- {screen==="arrived"&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Check-in realizado!</h2><p>Seu agendamento está marcado como “No local”. Aguarde a chamada da equipe.</p><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
+ {screen==="arrived"&&<section className="kiosk-panel kiosk-success"><CheckCircle2 size={48}/><h2>Check-in realizado!</h2><p>Senha {number}. Aguarde a chamada da equipe.</p><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
  {screen==="checkoutFound"&&checkout&&<section className="kiosk-panel kiosk-bill">
  <h2>Comanda localizada</h2>
  <dl className="kiosk-receipt">
