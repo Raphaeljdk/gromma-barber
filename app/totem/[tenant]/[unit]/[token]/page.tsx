@@ -9,5 +9,5 @@ export default async function PublicTotem({params}:{params:Promise<{tenant:strin
  const {tenant,unit,token}=await params,access={tenant:tenant.toUpperCase(),unit,token};
  const c=await accessTotem(prisma,access).catch(()=>null);if(!c)notFound();
  const {name,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText}=c.cfg;
- return <PublicTotemFlow access={access} brand={{name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
+ return <PublicTotemFlow access={access} brand={{layout:c.cfg.layout,name:name||c.shop.tradeName,welcome,logo,accent,background,text,logoPosition,logoSize,backgroundMode,backgroundEnd,gradientAngle,surface,buttonText,branch:c.branch.name}} catalog={await catalog(prisma,c)} today={dayKey(new Date())}/>;
 }

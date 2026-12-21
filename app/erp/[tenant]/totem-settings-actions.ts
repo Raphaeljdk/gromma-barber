@@ -5,7 +5,7 @@ import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {prisma} from "@/lib/prisma";
 import {requireTenantAccess} from "@/lib/tenant-auth";
-import {readTotems,totemRoot,clean,color,backgroundMode,gradientAngle,totemPath} from "@/lib/totem-config";
+import {readTotems,totemRoot,totemLayout,clean,color,backgroundMode,gradientAngle,totemPath} from "@/lib/totem-config";
 async function persistTotem(form:FormData){
  const tenant=clean(form.get("tenantCode"),80).toUpperCase(),unit=clean(form.get("unitId"),80),mode=clean(form.get("mode"),20),path="/erp/"+encodeURIComponent(tenant)+"/totem-personalizacao";
  const viewer=await requireTenantAccess(tenant);
@@ -30,7 +30,7 @@ async function persistTotem(form:FormData){
    if(fresh.status!=="APPROVED"||!fresh.accessReleased||(fresh.activePlan??fresh.requestedPlan)!=="PRO")throw Error("Acesso indisponível.");
    const before=readTotems(fresh.enabledFeatures)[unit];
    const cfg:import("@/lib/totem-config").TotemConfig=before??{token:randomBytes(32).toString("hex"),enabled:false,name:fresh.tradeName,welcome:"Bem-vindo! Escolha seu atendimento.",logo:"",accent:"#174858",background:"#f2f5f7",text:"#182330"};
-   if(mode==="save"){cfg.name=clean(form.get("name"),100)||fresh.tradeName;cfg.welcome=clean(form.get("welcome"),400);cfg.accent=color(form.get("accent"),cfg.accent);cfg.background=color(form.get("background"),cfg.background);cfg.text=color(form.get("text"),cfg.text);cfg.backgroundMode=backgroundMode(form.get("backgroundMode"));cfg.backgroundEnd=color(form.get("backgroundEnd"),cfg.background);cfg.gradientAngle=gradientAngle(Number(form.get("gradientAngle")??135));cfg.surface=color(form.get("surface"),cfg.background);cfg.buttonText=form.get("buttonTextMode")==="custom"?color(form.get("buttonText"),""):"";cfg.enabled=form.get("enabled")==="on";cfg.logoPosition=form.get("logoPosition")==="left"?"left":form.get("logoPosition")==="right"?"right":"center";cfg.logoSize=Math.max(48,Math.min(200,Number(form.get("logoSize"))||100));cfg.logo=form.get("removeLogo")==="on"?"":uploaded||cfg.logo;}
+   if(mode==="save"){if(form.has("layout"))cfg.layout=totemLayout(form.get("layout"));cfg.name=clean(form.get("name"),100)||fresh.tradeName;cfg.welcome=clean(form.get("welcome"),400);cfg.accent=color(form.get("accent"),cfg.accent);cfg.background=color(form.get("background"),cfg.background);cfg.text=color(form.get("text"),cfg.text);cfg.backgroundMode=backgroundMode(form.get("backgroundMode"));cfg.backgroundEnd=color(form.get("backgroundEnd"),cfg.background);cfg.gradientAngle=gradientAngle(Number(form.get("gradientAngle")??135));cfg.surface=color(form.get("surface"),cfg.background);cfg.buttonText=form.get("buttonTextMode")==="custom"?color(form.get("buttonText"),""):"";cfg.enabled=form.get("enabled")==="on";cfg.logoPosition=form.get("logoPosition")==="left"?"left":form.get("logoPosition")==="right"?"right":"center";cfg.logoSize=Math.max(48,Math.min(200,Number(form.get("logoSize"))||100));cfg.logo=form.get("removeLogo")==="on"?"":uploaded||cfg.logo;}
    else if(mode==="rotate"){cfg.token=randomBytes(32).toString("hex");}
    else if(mode==="disable"){cfg.enabled=false;}
    else throw Error("Operação inválida.");

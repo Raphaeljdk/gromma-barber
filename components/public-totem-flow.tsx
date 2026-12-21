@@ -69,7 +69,7 @@ export function PublicTotemFlow({access,brand,catalog,today}:{access:Access;bran
  
  const moduleTitle=modules.find(m=>m.id===moduleChoice)?.title;
  const enterDigits=(value:string)=>{const n=value.replace(/\D/g,"");if(n.length<=11){field(checkMethod,n);E("");}else E("Use até 11 dígitos, sem o código do país.");};
- return <main className="gromma-kiosk" data-totem-brand data-stage={screen} style={style}>
+ return <main className="gromma-kiosk" data-totem-brand data-stage={screen} data-layout={brand.layout??"gallery"} style={style}>
  <div className="kiosk-shell" ref={shell} tabIndex={-1} aria-busy={busy}>
  <header><div className="kiosk-logo" style={{justifyContent:brand.logoPosition==="left"?"flex-start":brand.logoPosition==="right"?"flex-end":"center"}}>{brand.logo?<img src={brand.logo} alt="Logotipo" referrerPolicy="no-referrer" style={{width:brand.logoSize??100,height:brand.logoSize??100}}/>:<Scissors size={42}/>}</div><KioskWelcome branch={brand.branch} name={brand.name} welcome={brand.welcome}/></header>
  {screen!=="home"&&!finished&&<nav className="kiosk-route" aria-label="Atendimento">
