@@ -602,6 +602,13 @@ export async function TenantERPView({
       : {}),
   };
 
+  // Reuse a single request-scoped count when the list covers all active rows.
+  const activeCustomers = needsCustomerCount
+    ? prisma.customer.count({ where: { barberShopId: shop.id, active: true } }).then(n => n)
+    : Promise.resolve(0);
+  const activeProducts = needsProductCount
+    ? prisma.product.count({ where: { barberShopId: shop.id, active: true } }).then(n => n)
+    : Promise.resolve(0);
   const [
     dueChargeEntries,
     customers,
@@ -637,8 +644,9 @@ export async function TenantERPView({
           take: pageSize,
         })
       : Promise.resolve([]),
-    needsCustomerList ? prisma.customer.count({ where: customerWhere }) : Promise.resolve(0),
-    needsCustomerCount ? prisma.customer.count({ where: { barberShopId: shop.id, active: true } }) : Promise.resolve(0),
+    !needsCustomerList ? Promise.resolve(0) : clientesQ || clientesPlano
+      ? prisma.customer.count({ where: customerWhere }) : activeCustomers,
+    activeCustomers,
     needsCustomerDirectory
       ? prisma.customer.findMany({
           where: { barberShopId: shop.id, active: true },
@@ -667,8 +675,9 @@ export async function TenantERPView({
           take: pageSize,
         })
       : Promise.resolve([]),
-    needsProductList ? prisma.product.count({ where: productWhere }) : Promise.resolve(0),
-    needsProductCount ? prisma.product.count({ where: { barberShopId: shop.id, active: true } }) : Promise.resolve(0),
+    !needsProductList ? Promise.resolve(0) : estoqueQ || estoqueCategoria || estoqueFormato
+      ? prisma.product.count({ where: productWhere }) : activeProducts,
+    activeProducts,
     needsFinanceList
       ? prisma.financialEntry.findMany({
           where: financialWhere,
@@ -1361,10 +1370,10 @@ export async function TenantERPView({
           </div>
 
           <div className="demo-metrics">
-            <article className="card demo-metric"><span className="small muted">Clientes</span><strong>{customersAllTotal}</strong><small>base ativa carregada</small></article>
+            <article className="card demo-metric"><span className="small muted">Clientes</span><strong>{customersAllTotal}</strong><small>clientes ativos</small></article>
             <article className="card demo-metric"><span className="small muted">Equipe ativa</span><strong>{shop.users.length}</strong><small>usuários e profissionais</small></article>
             <article className="card demo-metric"><span className="small muted">Comandas abertas</span><strong>{openCommands}</strong><small>atendimentos em andamento</small></article>
-            <article className="card demo-metric"><span className="small muted">Saldo operacional</span><strong>{brl(cashBalance)}</strong><small>recebíveis menos pagáveis</small></article>
+            <article className="card demo-metric"><span className="small muted">Saldo operacional</span><strong>{brl(cashBalance)}</strong><small>a receber menos a pagar</small></article>
           </div>
 
           <div className="gromma-dashboard-plan-legend" aria-label="Legenda de cores dos planos">
@@ -1390,7 +1399,7 @@ export async function TenantERPView({
             <article className="card">
               <span className="small muted">Agenda</span>
               <strong>{appointmentsAllTotal}</strong>
-              <small>agendamentos carregados</small>
+              <small>agendamentos registrados</small>
             </article>
           </div>
         </section>}
@@ -1455,31 +1464,31 @@ export async function TenantERPView({
             waitlist={waitlist}
           />
 
-          {actionOk === "agenda-informacoes" && <div className="notice erp-inline-notice success">Informações do agendamento atualizadas.</div>}
-          {actionOk === "agenda-operacao" && <div className="notice erp-inline-notice success">Agenda atualizada com sucesso.</div>}
-          {actionError === "agenda-operacao" && <div className="notice erp-inline-notice error-notice">Não foi possível alterar a agenda. Confira conflitos, bloqueios, horário de funcionamento e se o atendimento ainda pode ser remarcado. Atualize a página antes de tentar novamente.</div>}
-          {actionError === "agenda-informacoes" && <div className="notice erp-inline-notice error-notice">Não foi possível atualizar as informações do agendamento.</div>}
-          {actionError === "banco" && <div className="notice erp-inline-notice error-notice">Não foi possível salvar a fila de espera. Tente novamente.</div>}
-          {actionOk === "agenda" && <div className="notice erp-inline-notice success">Agendamento criado com sucesso.</div>}
-          {actionOk === "fila-resolvida" && <div className="notice erp-inline-notice success">Cliente removido da fila de espera.</div>}
-          {actionOk === "fila" && <div className="notice erp-inline-notice success">Cliente adicionado à lista de espera.</div>}
-          {actionError === "agenda" && <div className="notice erp-inline-notice error-notice">Não foi possível criar o agendamento. Revise os dados informados.</div>}
+          {actionOk === "agenda-informacoes" && <div role="status" className="notice erp-inline-notice success">Informações do agendamento atualizadas.</div>}
+          {actionOk === "agenda-operacao" && <div role="status" className="notice erp-inline-notice success">Agenda atualizada com sucesso.</div>}
+          {actionError === "agenda-operacao" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível alterar a agenda. Confira conflitos, bloqueios, horário de funcionamento e se o atendimento ainda pode ser remarcado. Atualize a página antes de tentar novamente.</div>}
+          {actionError === "agenda-informacoes" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível atualizar as informações do agendamento.</div>}
+          {actionError === "banco" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível salvar a fila de espera. Tente novamente.</div>}
+          {actionOk === "agenda" && <div role="status" className="notice erp-inline-notice success">Agendamento criado com sucesso.</div>}
+          {actionOk === "fila-resolvida" && <div role="status" className="notice erp-inline-notice success">Cliente removido da fila de espera.</div>}
+          {actionOk === "fila" && <div role="status" className="notice erp-inline-notice success">Cliente adicionado à lista de espera.</div>}
+          {actionError === "agenda" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível criar o agendamento. Revise os dados informados.</div>}
           {actionError === "agenda-penalidade" && <div role="alert" className="notice erp-inline-notice error-notice">Este cliente está temporariamente bloqueado para novos agendamentos nesta unidade após não comparecimento. Consulte as regras da filial.</div>}
-          {actionError === "agenda-conflito" && <div className="notice erp-inline-notice error-notice">O profissional já possui um atendimento nesse intervalo.</div>}
-          {actionError === "fila" && <div className="notice erp-inline-notice error-notice">Revise os dados da lista de espera.</div>}
-          {actionOk === "agenda-status" && <div className="notice erp-inline-notice success">Status do atendimento atualizado.</div>}
-          {actionError === "agenda-status" && <div className="notice erp-inline-notice error-notice">A transição solicitada não é válida para este atendimento.</div>}
-          {actionError === "comanda-pendente" && <div className="notice erp-inline-notice error-notice">Este atendimento possui uma comanda aberta. Receba e feche a comanda antes de concluir o atendimento.</div>}
+          {actionError === "agenda-conflito" && <div role="alert" className="notice erp-inline-notice error-notice">O profissional já possui um atendimento nesse intervalo.</div>}
+          {actionError === "fila" && <div role="alert" className="notice erp-inline-notice error-notice">Revise os dados da lista de espera.</div>}
+          {actionOk === "agenda-status" && <div role="status" className="notice erp-inline-notice success">Status do atendimento atualizado.</div>}
+          {actionError === "agenda-status" && <div role="alert" className="notice erp-inline-notice error-notice">A transição solicitada não é válida para este atendimento.</div>}
+          {actionError === "comanda-pendente" && <div role="alert" className="notice erp-inline-notice error-notice">Este atendimento possui uma comanda aberta. Receba e feche a comanda antes de concluir o atendimento.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
 
         </section>}
 
         {activeModule === "clientes" && <section id="clientes" className="demo-section">
           <div className="section-head"><div><div className="eyebrow">Cadastros</div></div><StatusPill tone="ready">Operacional</StatusPill></div>
-          {actionOk === "cliente" && <div className="notice erp-inline-notice success">Cliente cadastrado com sucesso.</div>}
-          {actionOk === "cliente-atualizado" && <div className="notice erp-inline-notice success">Cliente e prontuário atualizados.</div>}
-          {actionOk === "cliente-desativado" && <div className="notice erp-inline-notice success">Cliente desativado, com histórico preservado.</div>}
-          {actionError === "cliente" && <div className="notice erp-inline-notice error-notice">Revise os dados do cliente e tente novamente.</div>}
+          {actionOk === "cliente" && <div role="status" className="notice erp-inline-notice success">Cliente cadastrado com sucesso.</div>}
+          {actionOk === "cliente-atualizado" && <div role="status" className="notice erp-inline-notice success">Cliente e prontuário atualizados.</div>}
+          {actionOk === "cliente-desativado" && <div role="status" className="notice erp-inline-notice success">Cliente desativado, com histórico preservado.</div>}
+          {actionError === "cliente" && <div role="alert" className="notice erp-inline-notice error-notice">Revise os dados do cliente e tente novamente.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {canOperate && (
           <details className="erp-quick-create">
@@ -1611,18 +1620,18 @@ export async function TenantERPView({
                   </form>}
                 </div>
               </details>
-            )) : <p className="muted erp-customer-directory-empty">Nenhum cliente cadastrado.</p>}
+            )) : <p className="muted erp-customer-directory-empty">{clientesQ || clientesPlano ? "Nenhum cliente corresponde aos filtros. Revise a busca ou o plano." : "Cadastre o primeiro cliente para iniciar o histórico de atendimentos."}</p>}
           </div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/clientes`} searchParams={qs} param="clientesPage" page={clientesPage} total={customersTotal} pageSize={pageSize} hash="clientes" label="clientes" />
         </section>}
 
         {activeModule === "servicos" && <section id="servicos" className="demo-section gromma-services-registration">
           <div className="section-head"><div><div className="eyebrow">Cadastros</div><h2>Serviços</h2></div><StatusPill tone="ready">Operacional</StatusPill></div>
-          {actionOk === "servico" && <div className="notice erp-inline-notice success">Serviço cadastrado com sucesso.</div>}
-          {actionOk === "servico-editado" && <div className="notice erp-inline-notice success">Serviço atualizado. Agendamentos já registrados foram preservados.</div>}
-          {actionOk === "servico-excluido" && <div className="notice erp-inline-notice success">Serviço excluído do catálogo. Dados históricos preservados.</div>}
-          {actionError === "servico-agendado" && <div className="notice erp-inline-notice error-notice">Não foi possível excluir. Confira se há agendamentos futuros vinculados ao serviço.</div>}
-          {actionError === "servico" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o serviço. Revise nome, duração e valor.</div>}
+          {actionOk === "servico" && <div role="status" className="notice erp-inline-notice success">Serviço cadastrado com sucesso.</div>}
+          {actionOk === "servico-editado" && <div role="status" className="notice erp-inline-notice success">Serviço atualizado. Agendamentos já registrados foram preservados.</div>}
+          {actionOk === "servico-excluido" && <div role="status" className="notice erp-inline-notice success">Serviço excluído do catálogo. Dados históricos preservados.</div>}
+          {actionError === "servico-agendado" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível excluir. Confira se há agendamentos futuros vinculados ao serviço.</div>}
+          {actionError === "servico" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível cadastrar o serviço. Revise nome, duração e valor.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {isOwner && (
           <details className="erp-quick-create">
@@ -1698,8 +1707,8 @@ export async function TenantERPView({
           {valueOf("checkoutError") && <div role="alert" className="notice error-notice">{valueOf("checkoutError")}</div>}
           {valueOf("checkoutOk") && <div role="status" className="notice success">Operação salva com sucesso.</div>}
           <div className="section-head"><div><div className="eyebrow">Caixa / Comandas</div><h2>Comandas e pagamentos</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/caixa`}>Voltar ao caixa</Link></div>
-          {actionOk === "comanda" && <div className="notice erp-inline-notice success">Comanda fechada e financeiro atualizado.</div>}
-          {actionError === "comanda" && <div className="notice erp-inline-notice error-notice">Não foi possível fechar a comanda.</div>}
+          {actionOk === "comanda" && <div role="status" className="notice erp-inline-notice success">Comanda fechada e financeiro atualizado.</div>}
+          {actionError === "comanda" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível fechar a comanda.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {invalidCommandPeriod && <div className="notice error-notice" role="alert">A data inicial não pode ser posterior à data final.</div>}
           <ErpListToolbar
@@ -1795,15 +1804,15 @@ export async function TenantERPView({
             <article><span>MRR do clube</span><strong>{brl(clubMemberRows.filter((item) => item.status === "ACTIVE").reduce((sum, item) => sum + (item.plan?.monthlyAmount ?? 0), 0))}</strong><small>recorrência configurada</small></article>
           </div>
 
-          {actionOk === "plano-editado" && <div className="notice erp-inline-notice success">Plano atualizado. Cobranças anteriores preservadas.</div>}
-          {actionOk === "plano-alterado" && <div className="notice erp-inline-notice success">Plano do assinante atualizado para as próximas cobranças.</div>}
-          {actionOk === "plano" && <div className="notice erp-inline-notice success">Plano do clube criado.</div>}
+          {actionOk === "plano-editado" && <div role="status" className="notice erp-inline-notice success">Plano atualizado. Cobranças anteriores preservadas.</div>}
+          {actionOk === "plano-alterado" && <div role="status" className="notice erp-inline-notice success">Plano do assinante atualizado para as próximas cobranças.</div>}
+          {actionOk === "plano" && <div role="status" className="notice erp-inline-notice success">Plano do clube criado.</div>}
           {actionError === "regularizacao" && <div role="alert" className="notice error-notice">Recontratação após inadimplência exige autorização do administrador e referência de regularização.</div>}
-          {actionOk === "assinante" && <div className="notice erp-inline-notice success">Assinante incluído no clube.</div>}
-          {actionOk === "cobranca" && <div className="notice erp-inline-notice success">Cobrança gerada no Financeiro.</div>}
-          {actionOk === "recorrencia" && <div className="notice erp-inline-notice success">Recorrência vencida processada e enviada ao Financeiro.</div>}
-          {actionOk === "assinante-status" && <div className="notice erp-inline-notice success">Situação do assinante atualizada.</div>}
-          {["plano","assinante","assinante-status","cobranca","recorrencia","banco"].includes(actionError) && <div className="notice erp-inline-notice error-notice">Não foi possível concluir a operação do clube.</div>}
+          {actionOk === "assinante" && <div role="status" className="notice erp-inline-notice success">Assinante incluído no clube.</div>}
+          {actionOk === "cobranca" && <div role="status" className="notice erp-inline-notice success">Cobrança gerada no Financeiro.</div>}
+          {actionOk === "recorrencia" && <div role="status" className="notice erp-inline-notice success">Recorrência vencida processada e enviada ao Financeiro.</div>}
+          {actionOk === "assinante-status" && <div role="status" className="notice erp-inline-notice success">Situação do assinante atualizada.</div>}
+          {["plano","assinante","assinante-status","cobranca","recorrencia","banco"].includes(actionError) && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível concluir a operação do clube.</div>}
 
           <div className="erp-two-column-workspace">
             <article className="card erp-workspace-card">
@@ -1969,8 +1978,8 @@ export async function TenantERPView({
             <article><span>Aniversariantes</span><strong>{birthdayCustomers.length}</strong><small>no mês atual</small></article>
           </div>
 
-          {actionOk === "campanha" && <div className="notice erp-inline-notice success">Mensagem salva na central de relacionamento.</div>}
-          {actionError === "campanha" && <div className="notice erp-inline-notice error-notice">Revise o título e a mensagem.</div>}
+          {actionOk === "campanha" && <div role="status" className="notice erp-inline-notice success">Mensagem salva na central de relacionamento.</div>}
+          {actionError === "campanha" && <div role="alert" className="notice erp-inline-notice error-notice">Revise o título e a mensagem.</div>}
 
           <div className="erp-two-column-workspace">
             <article className="card erp-workspace-card">
@@ -2030,10 +2039,10 @@ export async function TenantERPView({
             <summary style={{cursor:"pointer",padding:"13px 16px",fontWeight:750,border:"1px solid var(--gx-stroke)",borderRadius:9}}>Lançamentos financeiros e baixas manuais</summary>
             <div style={{paddingTop:15}}>
               <p className="small muted">Consulta operacional dos lançamentos. Os filtros deste histórico são independentes dos indicadores acima.</p>
-          {actionOk === "financeiro" && <div className="notice erp-inline-notice success">Lançamento financeiro criado com sucesso.</div>}
-          {actionError === "financeiro" && <div className="notice erp-inline-notice error-notice">Não foi possível criar o lançamento. Revise descrição e valor.</div>}
-          {actionOk === "financeiro-pago" && <div className="notice erp-inline-notice success">Lançamento marcado como pago.</div>}
-          {actionError === "financeiro-status" && <div className="notice erp-inline-notice error-notice">Não foi possível atualizar o lançamento financeiro.</div>}
+          {actionOk === "financeiro" && <div role="status" className="notice erp-inline-notice success">Lançamento financeiro criado com sucesso.</div>}
+          {actionError === "financeiro" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível criar o lançamento. Revise descrição e valor.</div>}
+          {actionOk === "financeiro-pago" && <div role="status" className="notice erp-inline-notice success">Lançamento marcado como pago.</div>}
+          {actionError === "financeiro-status" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível atualizar o lançamento financeiro.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {isOwner && (
           <details className="erp-quick-create gromma-finance-new">
@@ -2167,14 +2176,14 @@ export async function TenantERPView({
         {/* Ranking por itens de produto em comandas fechadas; somente dados reais deste tenant. */}
         {activeModule === "estoque" && <section id="estoque" className="demo-section">
           <div className="section-head stock-entry-head"><div><div className="eyebrow">Estoque / Entrada e saída</div><h2>Produtos</h2></div><div className="stock-entry-actions">{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-notas`}>Notas fiscais de entrada →</Link>}<Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-balanco`}>Balanço físico →</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-compras`}>Solicitar compra →</Link>{canManage && <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste`}>Ajuste de estoque →</Link>}</div></div>
-          {actionOk === "produto" && <div className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
-          {actionOk === "movimento" && <div className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
-          {actionError === "produto" && <div className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
+          {actionOk === "produto" && <div role="status" className="notice erp-inline-notice success">Produto cadastrado com sucesso.</div>}
+          {actionOk === "movimento" && <div role="status" className="notice erp-inline-notice success">Movimentação de estoque registrada.</div>}
+          {actionError === "produto" && <div role="alert" className="notice erp-inline-notice error-notice">Não foi possível cadastrar o produto. Revise os valores informados.</div>}
           {actionOk==="categoria"&&<p className="notice">Categoria salva.</p>}
           {actionOk==="formato"&&<p className="notice">Formato de entrada salvo.</p>}
           {actionError==="formato"&&<p role="alert" className="notice error-notice">Confira o formato de entrada selecionado.</p>}
           {actionError==="categoria"&&<p role="alert" className="notice error-notice">Confira a categoria selecionada.</p>}
-          {actionError === "movimento" && <div className="notice erp-inline-notice error-notice">Revise produto, unidade e quantidade da movimentação.</div>}
+          {actionError === "movimento" && <div role="alert" className="notice erp-inline-notice error-notice">Revise produto, unidade e quantidade da movimentação.</div>}
           {actionError === "permissao" && <div className="notice erp-inline-notice">Seu perfil não possui permissão para concluir esta ação.</div>}
           {isOwner && (
           <details className="erp-quick-create">
@@ -2224,7 +2233,7 @@ export async function TenantERPView({
                   <td>{lastAdjustment.get(product.id)?<><strong>Ajustado</strong><div className="small muted">{lastAdjustment.get(product.id)?.toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</div>{canManage&&<Link href={`/erp/${encodeURIComponent(tenantCode)}/estoque-ajuste?product=${encodeURIComponent(product.id)}`}>Ver histórico</Link>}</>:"—"}</td>
                 </tr>
               );
-            }) : <tr><td colSpan={10} className="muted">Nenhum produto encontrado.</td></tr>}</tbody>
+            }) : <tr><td colSpan={10} className="muted">{estoqueQ || estoqueCategoria || estoqueFormato ? "Nenhum produto corresponde aos filtros. Revise a busca ou a categoria." : "Cadastre o primeiro produto para acompanhar o estoque."}</td></tr>}</tbody>
           </table></div>
           <SectionPagination basePath={`/erp/${encodeURIComponent(tenantCode)}/estoque`} searchParams={qs} param="estoquePage" page={estoquePage} total={productsTotal} pageSize={pageSize} hash="estoque" label="produtos" />
         </section>}
@@ -2262,12 +2271,12 @@ export async function TenantERPView({
           {valueOf("comissaoPagamentoOk") && <div role="status" className="notice erp-inline-notice success">Baixa de comissão registrada com histórico e lançamento financeiro. Consulte o demonstrativo abaixo.</div>}
           {valueOf("comissaoPagamentoErro") && <div role="alert" className="notice erp-inline-notice error-notice">{valueOf("comissaoPagamentoErro").slice(0,220)}</div>}
           {comissoesUnidade && <p className="small muted">Para registrar quitação, selecione “Todas as unidades” e confira a apuração integral. O filtro por filial serve apenas para consulta.</p>}
-          {actionOk === "pagamento" && <div className="notice erp-inline-notice success">Pagamento registrado e período bloqueado contra duplicidade.</div>}
-          {actionError === "pagamento" && <div className="notice erp-inline-notice error-notice">Pagamento não registrado. Confira o período, os valores e possíveis pagamentos anteriores.</div>}
-          {actionError === "pote-pagamento" && <div className="notice erp-inline-notice error-notice">As comissões do pote estão em prévia. A quitação real fica bloqueada até existir um fechamento imutável dos valores e integração de pagamento validada.</div>}
-          {actionOk === "comissao" && <div className="notice erp-inline-notice success">Regra de comissão atualizada.</div>}
-          {actionOk === "deducao" && <div className="notice erp-inline-notice success">Dedução registrada.</div>}
-          {["comissao","deducao"].includes(actionError) && <div className="notice erp-inline-notice error-notice">Revise os dados de remuneração.</div>}
+          {actionOk === "pagamento" && <div role="status" className="notice erp-inline-notice success">Pagamento registrado e período bloqueado contra duplicidade.</div>}
+          {actionError === "pagamento" && <div role="alert" className="notice erp-inline-notice error-notice">Pagamento não registrado. Confira o período, os valores e possíveis pagamentos anteriores.</div>}
+          {actionError === "pote-pagamento" && <div role="alert" className="notice erp-inline-notice error-notice">As comissões do pote estão em prévia. A quitação real fica bloqueada até existir um fechamento imutável dos valores e integração de pagamento validada.</div>}
+          {actionOk === "comissao" && <div role="status" className="notice erp-inline-notice success">Regra de comissão atualizada.</div>}
+          {actionOk === "deducao" && <div role="status" className="notice erp-inline-notice success">Dedução registrada.</div>}
+          {["comissao","deducao"].includes(actionError) && <div role="alert" className="notice erp-inline-notice error-notice">Revise os dados de remuneração.</div>}
 
           <div className="card" style={{padding:"10px 14px",margin:"10px 0 12px",display:"flex",flexWrap:"wrap",gap:"8px 20px",alignItems:"center",justifyContent:"space-between"}}>
             <span className="small muted">Assinaturas recebidas: <strong>{subscriptionPot ? brl(subscriptionPot.netCents/100) : "—"}</strong></span>
@@ -2646,8 +2655,8 @@ export async function TenantERPView({
             <StatusPill tone="ready">Catálogo ativo</StatusPill>
           </div>
 
-          {actionOk === "documento" && <div className="notice erp-inline-notice success">Documento adicionado à central.</div>}
-          {actionError === "documento" && <div className="notice erp-inline-notice error-notice">Informe um título e um link válido.</div>}
+          {actionOk === "documento" && <div role="status" className="notice erp-inline-notice success">Documento adicionado à central.</div>}
+          {actionError === "documento" && <div role="alert" className="notice erp-inline-notice error-notice">Informe um título e um link válido.</div>}
 
           <div className="erp-two-column-workspace gromma-documents-layout">
             <article className="card erp-workspace-card">

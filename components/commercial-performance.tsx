@@ -5,7 +5,9 @@ import type {ErpWorkspace} from "@/lib/erp-workspace";
 import {loadCommercialPerformance} from "@/lib/commercial-performance";
 import {GOAL_METRICS,attainment,isMonth,money,monthLabel,monthOf,percentLabel,quantity,readGoalBook,type CommercialSeries,type Goals,type GoalBook,type SaleKind} from "@/lib/commercial-performance-model";
 import {savePerformanceGoals} from "@/app/erp/[tenant]/performance-actions";
-import {PerformanceGoalChart} from "./performance-goal-chart";
+import {DeferredGoal as PerformanceGoalChart} from "./plot-context";
+import Form from "next/form";
+import {monthlyChange} from "@/lib/commercial-performance-model";
 import styles from "./commercial-performance.module.css";
 
 type Query=Record<string,string|string[]|undefined>;
@@ -14,9 +16,19 @@ type Unit={id:string;name:string};
 const read=(query:Query,key:string)=>{const v=query[key];return (Array.isArray(v)?v[0]:v)?.trim()??""};
 const categoryLabel:Record<SaleKind,string>={walkIn:"Serviços avulsos",extra:"Serviços extras",product:"Produtos",subscription:"Assinaturas"};
 
-function SalesHistory({series,months,shop=false}:{series:CommercialSeries;months:string[];shop?:boolean}){
+function SalesHistory({series,months,shop=false,startDay,endDay}:{series:CommercialSeries;months:string[];shop?:boolean;startDay:string;endDay:string}){
+  const comparison = months.map((month, i) => {
+    if (!i) return "—";
+    const previous = months[i-1];
+    const change = monthlyChange(series.months[month].revenue, series.months[previous].revenue);
+    if (change === null) return "Sem base";
+    const last = new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5)), 0)).toISOString().slice(0,10);
+    const partial = startDay > previous + "-01" || endDay < last || month === monthOf(new Date());
+    return (change > 0 ? "+" : "") + percentLabel(change) + (partial ? " · parcial" : "");
+  });
   const rows:{label:string;cells:string[]}[]=[
     {label:"Faturamento total",cells:months.map(m=>money(series.months[m].revenue))},
+    {label:"Variação mensal do faturamento",cells:comparison},
     {label:"Venda de serviços (total)",cells:months.map(m=>money(series.months[m].services)+" · "+quantity(series.months[m].serviceCount)+" un.")},
     {label:"Serviços avulsos",cells:months.map(m=>money(series.months[m].walkIn)+" · "+quantity(series.months[m].walkInCount)+" un.")},
     {label:"Serviços extras",cells:months.map(m=>money(series.months[m].extras)+" · "+quantity(series.months[m].extraCount)+" un.")},
@@ -35,7 +47,7 @@ function SalesHistory({series,months,shop=false}:{series:CommercialSeries;months
       <SalesPlot categories months={months} rows={[{id:"categories",name:"Categorias",series}]}/>
       <div className="table-wrap"><table className={styles.history}><thead><tr><th>Categoria</th>{months.map(m=><th key={m}>{monthLabel(m)}</th>)}</tr></thead><tbody>
       {series.categories.map(c=><tr key={c.kind+c.name}><th scope="row">{categoryLabel[c.kind]} · {c.name}</th>{months.map(m=><td key={m}>{money(c.months[m].cents)} · {quantity(c.months[m].quantity)} un.</td>)}</tr>)}
-      {!series.categories.length&&<tr><td colSpan={5}>Nenhuma venda registrada no período.</td></tr>}</tbody></table></div>
+      {!series.categories.length&&<tr><td colSpan={months.length+1}>Nenhuma venda registrada. Confira o período e a filial.</td></tr>}</tbody></table></div>
     </details>
   </>;
 }
@@ -54,7 +66,7 @@ function ResultCharts({series,months,book,professionalId}:{series:CommercialSeri
   const current=months[months.length-1];
   return <>
     <CurrentGoals series={series} month={current} goals={goal(current)}/>
-    <div className={styles.charts}>{GOAL_METRICS.map(({key,label})=><PerformanceGoalChart key={key} label={label}
+    <div className={styles.charts}>{GOAL_METRICS.map(({key,label})=><PerformanceGoalChart key={key+months.join()} label={label}
       points={months.map(month=>({month,actual:series.months[month][key],target:goal(month)[key]}))}/>)}</div>
   </>;
 }
@@ -65,11 +77,11 @@ function GoalEditor({tenantCode,view,month,people,professional,book,query}:{tena
   const saved=shop?book[month]?.shop:professional?book[month]?.professionals?.[professional.id]:undefined;
   return <article className={styles.panel}>
     <div className={styles.heading}><div><h3>{shop?"Meta da barbearia":"Meta por profissional"}</h3><p className="muted small">Defina metas mensais da empresa ou de cada profissional em reais.</p></div><span className="badge">{monthLabel(month)}</span></div>
-    <form method="get" action={href} className={styles.filters}><input type="hidden" name="view" value={view}/>
+    <Form action={href} scroll={false} className={styles.filters}><input type="hidden" name="view" value={view}/>
       <label>Mês de referência<input className="input" name="month" type="month" min="2000-01" max="2099-12" defaultValue={month} required/></label>
       {!shop&&<label>Profissional<select className="select" name="profissional" defaultValue={professional?.id??""} required><option value="">Todos os profissionais</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       <button className="btn secondary" type="submit">Carregar metas</button>
-    </form>
+    </Form>
     {read(query,"ok")==="meta"&&<p role="status" className="notice">Metas salvas.</p>}
     {read(query,"erro")==="meta"&&<p role="alert" className="notice error-notice">Não foi possível salvar as metas. Confira os valores e as permissões, e tente novamente.</p>}
     {!shop&&!professional?<p className="muted">Selecione um profissional ativo para configurar a meta.</p>:<form action={savePerformanceGoals} className={styles.editor}>
@@ -108,33 +120,33 @@ export async function CommercialPerformanceDashboard({restrictedUnit,owner,shopI
     const branches=restrictedUnit?[]:units.filter(u=>u.id!==unit&&[query.comparar].flat().includes(u.id));
     const extra=branches.length&&unit?await Promise.all(branches.map(async u=>({unit:u,report:await loadCommercialPerformance(shopId,workspace,u.id,undefined,new Date(),read(query,"inicio"),read(query,"fim"))}))):[];
     const comparisons=unit&&report.shop?[{id:unit,name:units.find(u=>u.id===unit)!.name,series:report.shop},...extra.flatMap(e=>e.report.shop&&!e.report.error?[{id:e.unit.id,name:e.unit.name,series:e.report.shop}]:[])]:[];
-    const filters=<form action={path} method="get" className={styles.filters}>
+    const filters=<Form action={path} scroll={false} className={styles.filters}>
       <input type="hidden" name="view" value={view}/>
       <label>Filial<select className="select" name="filial" defaultValue={unit}>{!restrictedUnit&&<option value="">Todas as filiais</option>}{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
       {units.length>1&&<details><summary>Comparar com a filial selecionada</summary>{units.map(u=><label key={u.id}><input type="checkbox" name="comparar" value={u.id} defaultChecked={branches.includes(u)}/>{u.name}</label>)}</details>}
       <label>Início<input className="input" type="date" required name="inicio" max={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} defaultValue={report.startDay}/></label>
       <label>Fim<input className="input" type="date" required name="fim" max={new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date())} defaultValue={report.endDay}/></label>
       <button className="btn">Filtrar</button><small>Até 12 meses · metas mensais integrais. O pote reflete o período filtrado.</small>
-    </form>;
+    </Form>;
     content=report.error?<p role="alert" className="notice error-notice">{report.error}</p>:view==="comparativos"?<article className={styles.panel}><h3>Comparativos</h3><SalesPlot compare goals={unit?undefined:goals} rows={report.professionals} months={report.months}/></article>:view==="resultado"?<>
-      <article className={styles.panel}><form action={path} method="get" className={styles.filters}>
+      <article className={styles.panel}><Form action={path} scroll={false} className={styles.filters}>
         <input type="hidden" name="view" value="resultado"/>{["filial","inicio","fim","comparar"].flatMap(k=>[query[k]].flat().map(v=><input key={k+v} type="hidden" name={k} value={v}/>))}
         <label>Resultado de<select name="escopo" className="select" defaultValue={scope}><option value="barbearia">Barbearia</option><option value="profissional">Profissional</option></select></label>
         <label>Profissional<select name="profissional" className="select" defaultValue={professional?.id??""}><option value="">Todos os profissionais</option>{report.professionals.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
         <button className="btn" type="submit">Consultar</button>
-      </form><p className="muted small">Comparação da meta mensal com a receita registrada. Passe o cursor ou toque em cada mês para ver o atingimento.</p></article>
+      </Form><p className="muted small">Comparação da meta mensal com a receita registrada. Passe o cursor ou toque em cada mês para ver o atingimento.</p></article>
       {unit&&<p>As metas são globais. O realizado mostra apenas a contribuição da filial selecionada.</p>}
       {scope==="profissional"&&!professional?report.professionals.map(p=><article key={p.id}><h3>{p.name}</h3><ResultCharts series={p.series} months={report.months} book={goals} professionalId={p.id}/></article>):selectedSeries?<><h3>{scope==="profissional"?professional?.name:"Resultado geral da barbearia"}</h3>
       <ResultCharts series={selectedSeries} months={report.months} book={goals} professionalId={scope==="profissional"?professional?.id:undefined}/></>:<p className="muted">Nenhum profissional disponível.</p>}
     </>:<>
-      {report.shop&&<article className={styles.panel}><h3>Performance da barbearia</h3><SalesHistory series={report.shop} months={report.months} shop/></article>}
+      {report.shop&&<article className={styles.panel}><h3>Performance da barbearia</h3><SalesHistory startDay={report.startDay} endDay={report.endDay} series={report.shop} months={report.months} shop/></article>}
       <article className={styles.panel}><div className={styles.heading}><h3>Performance por profissional</h3><span className="muted small">{report.professionals.length} profissionais</span></div>
-        <SalesPlot months={report.months} rows={report.professionals}/>
+        {report.professionals.length>0&&<SalesPlot months={report.months} rows={report.professionals}/>}
         {report.professionals.map(p=><details className={styles.person} key={p.id} open={report.professionals.length===1}>
           <summary><span>{p.name}{!p.active&&<small> · Inativo</small>}</span><strong>{money(p.series.months[report.months[report.months.length-1]].revenue)}</strong></summary>
-          <div className={styles.personBody}><SalesHistory series={p.series} months={report.months}/></div>
+          <div className={styles.personBody}><SalesHistory startDay={report.startDay} endDay={report.endDay} series={p.series} months={report.months}/></div>
         </details>)}
-        {!report.professionals.length&&<p className="muted">Nenhum profissional encontrado.</p>}
+        {!report.professionals.length&&<p className="muted">Nenhum profissional encontrado. Confira a filial selecionada.</p>}
       </article>
       <p className="muted small">Faturamento comercial: comandas fechadas com recebimento confirmado, após descontos, mais assinaturas pagas deduzidos estornos. O profissional recebe a atribuição da primeira cobrança quando o vendedor está registrado; renovações ficam na barbearia. O pote é calculado separadamente pelo ERP. Vendas para assinantes são produtos e serviços recebidos de clientes com ciclo pago vigente no fechamento (sem incluir mensalidades). Serviços extras são itens distintos do serviço principal do agendamento; valores de categoria usam o cadastro atual. {report.omitted>0&&report.omitted+" comanda(s) sem recibo conciliável excluída(s). "}{report.unknownCharges>0&&report.unknownCharges+" cobrança(s) sem vínculo de assinatura excluída(s). "}{report.unassigned>0&&"Valores sem vendedor/profissional identificado e renovações integram somente o consolidado."}</p>
     </>;
@@ -157,7 +169,7 @@ export async function PersonalPerformance({shopId,professionalId,workspace,featu
   const ownBook:GoalBook=Object.fromEntries(report.months.map(month=>[month,{professionals:{[professionalId]:all[month]?.professionals?.[professionalId]??{}}}]));
   return <section className={styles.wrap} id="minhas-metas" aria-label="Minha performance e metas">
     <div className={styles.heading}><div><h2>Minha performance e metas</h2><p className="muted small">Seus valores, metas mensais e participação no pote.</p></div></div>
-    <article className={styles.panel}><SalesHistory series={own.series} months={report.months}/></article>
+    <article className={styles.panel}><SalesHistory startDay={report.startDay} endDay={report.endDay} series={own.series} months={report.months}/></article>
     <ResultCharts series={own.series} months={report.months} book={ownBook} professionalId={professionalId}/>
   </section>;
 }

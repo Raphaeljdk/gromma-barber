@@ -2,9 +2,9 @@
 .wrap h2,.wrap h3,.wrap p { margin:0; }
 .heading { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
 .heading p { margin-top:5px; }
-.panel,.metric,.goalInput { display:grid;gap:12px;min-width:0;background:var(--gx-paper,var(--erp-panel,var(--surface)));border:1px solid var(--gx-stroke,var(--erp-border,var(--line)));border-radius:12px;padding:15px; }
+.panel,.metric,.goalInput { display:grid;gap:12px;min-width:0;background:var(--gx-paper,var(--erp-panel,var(--surface)));border:1px solid var(--gx-stroke,var(--erp-border,var(--line)));border-radius:var(--radius-cards,10px);padding:15px; }
 .tabs { display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--gx-stroke,var(--erp-border,var(--line)));padding-bottom:8px; }
-.tab,.activeTab { display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;border-radius:7px;font-size:.84rem;font-weight:700; }
+.tab,.activeTab { display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;border-radius:var(--radius-buttons,1440px);font-size:.9rem;font-family:var(--studio-type);text-transform:uppercase;font-weight:400; }
 .tab { color:var(--erp-muted,var(--muted)); }
 .activeTab { background:var(--gx-button,#172733);color:var(--gx-on-button,#fff); }
 .tab:hover { background:var(--erp-panel-2,var(--surface-2));color:var(--erp-text,var(--text)); }
@@ -19,9 +19,9 @@
 .history th small { display:block;font-weight:500;font-size:.69rem; }
 .history td,.chartTable td { white-space:nowrap; }
 .history tbody th { font-weight:550;min-width:190px; }
-.history tr td:last-child,.history thead th:last-child { background:color-mix(in srgb,var(--performance-actual) 7%,transparent); }
-.history tr.totalRow { font-weight:750; }
-.history tr.totalRow th,.history tr.totalRow td { font-weight:800; }
+.history tr td:last-child { background:color-mix(in srgb,var(--performance-actual) 7%,transparent); }
+.history tr.totalRow { font-weight:600; }
+.history tr.totalRow th,.history tr.totalRow td { font-weight:600; }
 .category,.person { min-width:0;border:1px solid var(--gx-stroke,var(--erp-border,var(--line)));border-radius:9px; }
 .category summary,.person summary { cursor:pointer;padding:11px;font-weight:650;font-size:.84rem; }
 .category[open] summary,.person[open] summary { border-bottom:1px solid var(--gx-stroke,var(--erp-border,var(--line))); }
@@ -44,15 +44,17 @@
 .charts { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px; }
 .legend { display:flex;flex-wrap:wrap;gap:14px;color:var(--erp-muted,var(--muted));font-size:.76rem; }
 .legend>span { display:flex;align-items:center;gap:5px; }
+.legend .targetDot { width:18px;height:0;border-radius:0;border-top:2px dashed var(--performance-target);background:none; }
 .legend i { width:9px;height:9px;display:inline-block;border-radius:50%; }
 .actualDot,.pointActual { background:var(--performance-actual); }.targetDot,.pointTarget { background:var(--performance-target); }
 .chart { height:150px;position:relative;color:var(--erp-muted,var(--muted));background:var(--erp-panel-2,var(--surface-2));border-radius:8px; }
 .chart svg { display:block;width:100%;height:100%;overflow:visible; }
 .pointActual,.pointTarget { position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;border:1px solid var(--gx-paper,var(--surface)); }
-.chartHit { position:absolute;top:0;height:100%;width:24%;transform:translateX(-50%);border:0;background:transparent;padding:0; }
+.chartHit { position:absolute;top:0;height:100%;border:0;background:transparent;padding:0; }
 .chartHit[aria-pressed=true] { background:color-mix(in srgb,var(--performance-actual) 6%,transparent); }
 .chartHit:focus-visible { outline:2px solid var(--performance-actual);outline-offset:-2px; }
-.monthLabels { display:flex;justify-content:space-between;color:var(--erp-muted,var(--muted));font-size:.73rem;padding:0 2%; }
+.monthLabels span { position:absolute;transform:translateX(-50%);white-space:nowrap; }
+.monthLabels { position:relative;height:1.3em;color:var(--erp-muted,var(--muted));font-size:.73rem;padding:0 2%; }
 .chartTooltip { display:flex;gap:6px 12px;flex-wrap:wrap;padding:10px;background:var(--erp-panel-2,var(--surface-2));border-radius:8px;font-size:.77rem; }
 .chartTooltip>strong { width:100%; }
 .chartTable { min-width:280px;font-size:.76rem; }

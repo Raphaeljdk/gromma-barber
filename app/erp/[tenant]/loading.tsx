@@ -1,6 +1,6 @@
 export default function LoadingERP() {
   return (
-    <main className="enterprise-loading-shell">
+    <main className="enterprise-loading-shell" aria-busy="true" aria-label="Carregando o painel">
       <aside className="enterprise-loading-sidebar">
         <div className="loading-shimmer loading-brand" />
         <div className="loading-shimmer loading-company" />
@@ -16,7 +16,7 @@ export default function LoadingERP() {
             <div className="loading-shimmer loading-card" key={index} />
           ))}
         </div>
-        <div className="loading-shimmer loading-table" />
+        <div className="studio-loading-rows" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="loading-shimmer" />)}</div>
       </section>
     </main>
   );

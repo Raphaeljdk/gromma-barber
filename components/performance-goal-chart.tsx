@@ -8,6 +8,8 @@ export function PerformanceGoalChart({label,points}:{label:string;points:Point[]
   const [active,setActive]=useState(points.length-1);
   const min=Math.min(0,...points.map(p=>p.actual)),max=Math.max(1,...points.flatMap(p=>[p.actual,p.target??0]));
   const x=(i:number)=>8+84*i/Math.max(1,points.length-1),y=(v:number)=>90-80*(v-min)/(max-min);
+  // Hit areas end at the midpoint between neighbours even over a full year.
+  const edge = (i:number) => i === 0 ? 0 : i === points.length ? 100 : (x(i-1)+x(i))/2;
   const line=points.map((p,i)=>x(i)+","+y(p.actual)).join(" ");
   const selected=points[active]??points[points.length-1];
   const pct=attainment(selected.actual,selected.target);
@@ -25,11 +27,11 @@ export function PerformanceGoalChart({label,points}:{label:string;points:Point[]
       {points.map((p,i)=><div key={p.month}>
         <span aria-hidden="true" className={styles.pointActual} style={{left:x(i)+"%",top:y(p.actual)+"%"}}/>
         {p.target!==undefined&&<span aria-hidden="true" className={styles.pointTarget} style={{left:x(i)+"%",top:y(p.target)+"%"}}/>}
-        <button type="button" className={styles.chartHit} style={{left:x(i)+"%"}} aria-label={monthLabel(p.month)+": realizado "+money(p.actual)+", meta "+(p.target===undefined?"não definida":money(p.target))+", atingimento "+percentLabel(attainment(p.actual,p.target))} aria-pressed={active===i}
+        <button type="button" className={styles.chartHit} style={{left:edge(i)+"%",width:(edge(i+1)-edge(i))+"%"}} aria-label={monthLabel(p.month)+": realizado "+money(p.actual)+", meta "+(p.target===undefined?"não definida":money(p.target))+", atingimento "+percentLabel(attainment(p.actual,p.target))} aria-pressed={active===i}
           onMouseEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onClick={()=>setActive(i)}/>
       </div>)}
     </div>
-    <div className={styles.monthLabels}>{points.map(p=><span key={p.month}>{monthLabel(p.month)}</span>)}</div>
+    <div className={styles.monthLabels}>{points.map((p,i)=><span key={p.month} style={{left:x(i)+"%"}}>{points.length>5?Number(p.month.slice(5)):monthLabel(p.month)}</span>)}</div>
     <div className={styles.chartTooltip} role="status">
       <strong>{monthLabel(selected.month)}</strong><span>Realizado: <b>{money(selected.actual)}</b></span>
       <span>Meta: <b>{selected.target===undefined?"Não definida":money(selected.target)}</b></span>

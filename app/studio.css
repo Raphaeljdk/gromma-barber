@@ -148,13 +148,24 @@ html[data-theme] .enterprise-home .home-presentation-card .studio-steps p {
   margin: 0;
 }
 
-/* No grid, sizing or ordering changes inside the ERP. */
+/* Navigation keeps the existing row heights and collapse breakpoints. */
 html[data-theme] .tenant-erp .erp-sidebar {
-  --nav-font: var(--studio-type);
+  --nav-font: var(--font-pragmatica);
   box-shadow: none;
 }
-html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item,
-html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item.active,
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item {
+  font-family: var(--nav-font);
+  font-weight: 500 !important;
+  border-radius: var(--radius-nav);
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-tree-row > .erp-nav-item.active {
+  font-weight: 600 !important;
+}
+html[data-theme] .tenant-erp .erp-sidebar .erp-nav .erp-nav-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
 html[data-theme] .tenant-erp .erp-sidebar .erp-nav-sector-watermark .erp-nav-sector-copy strong {
   font-family: var(--studio-type);
   font-weight: 400 !important;
@@ -185,4 +196,114 @@ html[data-theme] .tenant-erp :is(.erp-kpi-row,td,.agenda-kpi-value) {
   html[data-theme] .enterprise-home .hero.enterprise-hero { padding-block: 40px; }
   html[data-theme] .enterprise-home .home-actions .btn { width: 100%; }
   html[data-theme] .enterprise-home .home-presentation-wrap { min-width: 0; }
+}
+
+/* ERP components inherit the tenant palette in both themes. */
+html[data-theme] .tenant-erp {
+  --ui-speed: 160ms;
+  --ui-field-radius: var(--radius-lg);
+  --ui-number: var(--font-pragmatica);
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) {
+  box-shadow: none;
+  border-radius: var(--radius-cards);
+  min-width: 0;
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) > strong {
+  font: 600 clamp(18px,1.65vw,26px)/1.18 var(--ui-number);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .tenant-erp :is(.demo-metric,.erp-kpi-row > article,.erp-dashboard-strip article) > span {
+  font: 400 15px/1.25 var(--studio-type);
+  text-transform: uppercase;
+}
+html[data-theme] .tenant-erp :is(.input,.select,.textarea) {
+  border-radius: var(--ui-field-radius);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+html[data-theme] .tenant-erp :is(.input,.select,.textarea,.btn,.erp-nav-item,.agenda-appointment):focus-visible {
+  outline: 2px solid var(--gx-purple);
+  outline-offset: 2px;
+}
+html[data-theme] .tenant-erp .table-wrap {
+  max-height: min(68vh,760px);
+  overflow: auto;
+  isolation: isolate;
+  border-radius: var(--radius-cards);
+}
+html[data-theme] .tenant-erp .table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--gx-paper-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+html[data-theme] .tenant-erp .table-wrap tbody tr:is(:hover,:focus-within) {
+  background-color: var(--gx-paper-soft);
+}
+html[data-theme] .tenant-erp :is(.erp-customer-directory-empty,.table-wrap td[colspan].muted) {
+  text-align: center;
+  padding-block: var(--spacing-24);
+  white-space: normal;
+}
+html[data-theme] .tenant-erp .erp-inline-notice {
+  border-radius: var(--radius-cards);
+  box-shadow: none;
+  padding: 10px 14px;
+  line-height: 1.4;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card {
+  border-radius: var(--radius-cards) !important;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card:is([data-card-size=medium],[data-card-size=tall]):not([data-card-mode=compact]) > strong {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card time {
+  font-weight: 500;
+  letter-spacing: .025em;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-slot { border-bottom-color: var(--gx-stroke); }
+html[data-theme] .tenant-erp .agenda-now-line > span {
+  border-radius: var(--radius-badges);
+  padding: 4px 8px;
+  font: 600 12px/1.2 var(--ui-number);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .tenant-erp .agenda-dialog { border-radius: var(--radius-cards); }
+html[data-theme] .tenant-erp .agenda-dialog:has(> .agenda-dialog-content > .studio-decision) {
+  width: min(420px,94vw);
+}
+.studio-decision p { margin: 0; line-height: 1.5; }
+.studio-decision .actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.studio-loading-rows { display: grid; gap: 10px; }
+.studio-loading-rows > div { height: 38px; border-radius: var(--radius-cards); }
+.studio-chart-loading {
+  min-height: 185px;
+  display: grid;
+  place-items: center;
+  background: var(--gx-paper-soft);
+  border-radius: var(--radius-cards);
+  color: var(--gx-secondary);
+}
+@keyframes studio-enter { from { opacity: .35; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tenant-erp :is(.erp-nav-item,.btn,.select,.input,.table-wrap tbody tr) {
+    transition: background-color var(--ui-speed), border-color var(--ui-speed);
+  }
+  .tenant-erp :is(.erp-nav-tree-children,.erp-nav-sector-items,.erp-inline-notice,.agenda-dialog[open]) {
+    animation: studio-enter var(--ui-speed) ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enterprise-loading-shell .loading-shimmer,.tenant-erp .erp-nav * { animation: none !important; transition: none !important; }
+}
+@media (max-width: 600px) {
+  .tenant-erp :is(input.input,select.select,textarea.textarea) { font-size: 16px; }
 }
