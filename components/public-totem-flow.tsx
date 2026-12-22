@@ -9,16 +9,19 @@ import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
 import type {TotemConfig} from "@/lib/totem-config";
 import {totemStyle} from "@/lib/totem-theme";
-import {suggestTip,rateVisit,getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
+import {confirmCounterPayment} from "@/app/erp/[tenant]/checkout-actions";
+import {QR} from "./central-screen";
+import {payAtKiosk,suggestTip,rateVisit,getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
 type Brand=Omit<TotemConfig,"token"|"enabled">&{branch:string};
 type Catalog={services:{id:string;name:string;price:number;duration:number}[];users:{id:string;name:string}[]};
 type Slot={time:string;barberId:string;barberName:string};
-type Checkout={tipProof?:string;feedback?:string;expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
+type Checkout={charge?:string;advance?:number;tipProof?:string;feedback?:string;expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
 const currency=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
 
 export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:Display;access:Access;brand:Brand;catalog:Catalog;today:string}){
+ const [payment,pay]=useState<{url:string;amount:number}|null>(null),[paid,settled]=useState(false);
  const [tipNotice,setTipNotice]=useState("");
  const [number,numberFor]=useState("");
  const [masked,mask]=useState<string|null>(null);
@@ -27,7 +30,7 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  const [checkout,setCheckout]=useState<Checkout|null>(null),[page,setPage]=useState(0),[week,setWeek]=useState(0);
  const lock=useRef(false);
  const [moduleChoice,setModuleChoice]=useState<"booking"|"checkin"|"checkout">("booking");
- const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);setTipNotice("");S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
+ const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);pay(null);settled(false);setTipNotice("");S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
  useEffect(()=>{if(screen==="home"||busy)return;let timer:ReturnType<typeof setTimeout>;const restart=()=>{clearTimeout(timer);timer=setTimeout(reset,screen==="done"||screen==="arrived"?12000:screen==="checkoutFound"?60000:180000);};restart();window.addEventListener("pointerdown",restart);window.addEventListener("keydown",restart);return()=>{clearTimeout(timer);window.removeEventListener("pointerdown",restart);window.removeEventListener("keydown",restart);};},[screen,busy,reset]);
  useEffect(()=>{
    if(screen!=="checkoutFound"||busy||!checkout?.pending||!checkout.signature)return;
@@ -59,6 +62,19 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  useEffect(()=>{if(new URLSearchParams(location.search).get("inicio")==="checkin"){choose("checkin");history.replaceState(null,"",location.pathname)}},[]);
  const style={...totemStyle(brand),fontFamily:display?.font};
  const shell=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+ if(!checkout?.charge||!payment||paid||screen!=="checkoutFound")return;
+ let stopped=false;
+ const timer=setTimeout(async function check(){
+ if(stopped||Date.now()>=checkout!.expires)return;
+ const status=await confirmCounterPayment(access,checkout!.id,checkout!.expires,checkout!.charge!).catch(()=>"unavailable");
+ if(stopped)return;
+ if(status==="paid"){settled(true);E("");return}
+ if(status==="expired"){pay(null);E("Cobrança expirada. Inicie outra tentativa.");return}
+ if(!stopped)setTimeout(check,6500);
+ },4500);
+ return ()=>{stopped=true;clearTimeout(timer)};
+ },[payment,checkout,paid,screen,access]);
  const finished=screen==="arrived"||screen==="done";
  const steps=moduleChoice==="booking"
    ? ["identify","profile","schedule","times","confirm"]
@@ -137,7 +153,7 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  <div><dt>Subtotal</dt><dd>{currency(checkout.subtotal)}</dd></div>
  <div><dt>Desconto</dt><dd>{currency(checkout.discount)}</dd></div>
  <div className="kiosk-total" aria-live="polite"><dt>Total</dt><dd>{currency(checkout.total)}</dd></div>
- </dl><p>Para pagar, apresente a comanda na recepção.</p>
+ </dl>{!checkout.charge&&<p>Para pagar, apresente a comanda na recepção.</p>}{!payment&&<>
  <details><summary className="kiosk-primary">Adicionar mais itens</summary>
  <form onSubmit={e=>{
  e.preventDefault();const form=new FormData(e.currentTarget);e.currentTarget.reset();
@@ -150,7 +166,7 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  {checkout.pending?<p>Aguardando aprovação da equipe · {checkout.pending}</p>:<label>Solicitar uma unidade<select name="item"><option value="">Apenas atualizar comanda</option>{checkout.catalog.map(x=><option key={x.code} value={x.code}>{x.name} · {currency(x.price)}</option>)}</select></label>}
  <label>Confirme a senha do portal<input type="password" autoComplete="off" name="secret" required maxLength={128}/></label>
  <button disabled={busy} className="kiosk-primary">{checkout.pending?"Atualizar comanda":"Enviar à equipe ou atualizar"}</button></form></details>
- {checkout.tipProof&&<details><summary className="kiosk-primary">Gorjeta opcional</summary>
+ {!payment&&!checkout.charge&&checkout.tipProof&&<details><summary className="kiosk-primary">Gorjeta opcional</summary>
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const cents=Math.round(Number(f.get("tip"))*100);
  void run(async()=>{const ok=await suggestTip(access,checkout.id,checkout.expires,checkout.tipProof||"",cents);setTipNotice(ok?(cents?"Sugestão enviada à recepção · "+currency(cents/100):"Sugestão retirada."):"Não foi possível registrar. Confira na recepção.")})}}>
  <label>Valor em reais<input aria-label="Gorjeta em reais" name="tip" type="number" min="0" step="0.01" required max={checkout.total}/></label>
@@ -160,6 +176,14 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  e.preventDefault();const score=Number(new FormData(e.currentTarget).get("score"));U(true);
  try{const ok=await rateVisit(access,checkout.id,checkout.expires,checkout.feedback||"",score);if(ok){reset();return}E("Verifique se o pagamento foi confirmado e se a avaliação ainda está disponível.")}catch{E("Não foi possível enviar a avaliação.")}finally{U(false)}
  }}><label>Nota do atendimento<select name="score" required defaultValue=""><option value="">Escolha uma nota</option>{[5,4,3,2,1].map(n=><option key={n}>{n}</option>)}</select></label><button className="kiosk-primary" disabled={busy}>Enviar e sair</button></form></details>}
- <details><summary className="kiosk-primary">Pagamento e nota fiscal</summary><div className="kiosk-check-method"><button disabled>Débito</button><button disabled>Crédito</button><button disabled>PIX</button></div><small>Pagamento na maquininha: integração pendente. A comanda permanece aberta até a confirmação do pagamento.</small><p>Cupom fiscal: impressão após autorização fiscal.</p><button disabled>Enviar nota fiscal por e-mail</button></details><button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
+ </>}
+ {!!checkout.advance&&<p>Sinal recebido · {currency(checkout.advance/100)} · Saldo {currency(checkout.total-checkout.advance/100)}</p>}
+ {paid?<p role="status">Pagamento confirmado · {currency((payment?.amount||0)/100)}. Você já pode avaliar.</p>:payment?<><QR value={payment.url} label={"Pagar "+currency(payment.amount/100)+" pelo celular"}/><p>Se o pagamento já foi realizado, não pague novamente. A recepção pode conferir a baixa.</p></>:checkout.charge&&Math.round(checkout.total*100)>(checkout.advance||0)?
+ <form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const method=String(data.get("method")) as "PIX"|"CREDIT"|"DEBIT",tip=Math.round(Number(data.get("tip"))*100),amount=Math.round(checkout.total*100)-(checkout.advance||0)+tip;
+ void run(async()=>{const url=await payAtKiosk(access,checkout.id,checkout.expires,checkout.charge!,method,amount,tip);if(url)pay({url,amount});else E("Não foi possível emitir o link. Confira a cobrança com a recepção antes de tentar novamente.")})}}>
+ <label>Pagamento<select name="method"><option value="PIX">PIX</option><option value="DEBIT">Débito</option><option value="CREDIT">Crédito</option></select></label>
+ <label>Gorjeta a incluir no pagamento<input type="number" name="tip" step="0.01" min="0" max={checkout.total} defaultValue="0"/></label>
+ <button className="kiosk-primary" disabled={busy}>Gerar QR de pagamento</button></form>:
+ <details><summary className="kiosk-primary">Pagamento e nota fiscal</summary><div className="kiosk-check-method"><button disabled>Débito</button><button disabled>Crédito</button><button disabled>PIX</button></div><small>Pagamento na maquininha: integração pendente. A comanda permanece aberta até a confirmação do pagamento.</small><p>Cupom fiscal: impressão após autorização fiscal.</p><button disabled>Enviar nota fiscal por e-mail</button></details>}<button className="kiosk-primary" onClick={reset}>Voltar ao início</button></section>}
  <footer>{screen==="home"?"Autoatendimento · Gromma Barber":<><ShieldCheck size={16}/>{finished?"Retorno automático ao início":"Toque em Início para encerrar a sessão."}</>}</footer></div></main>;
 }

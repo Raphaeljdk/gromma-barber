@@ -29,7 +29,10 @@ export async function findCheckout(a:Access,i:{phone:string;cpf:string;password:
    }
    const request=await tx.adminAuditLog.findFirst({where:{id:revision,action:"TOTEM_ITEM_REQUEST",barberShopId:c.shop.id},select:{details:true}});
    const expires=Date.now()+60000;
-   return {...command,expires,tipProof:checkoutSignature({...current,id:"tip:"+current.id},expires),feedback:checkoutSignature({...current,id:"review:"+current.id},expires),signature:checkoutSignature(current,expires),catalog,revision,pending:request?String((request.details as {name:string}).name):null};
+   const {counterUnit,advanceOf}=await import("@/lib/counter");
+   const advance=await advanceOf(tx,c.shop.id,current.appointmentId);
+   const charge=counterUnit(a.tenant,a.unit,c.ws.unitPolicies[a.unit]?.legalDocument)?checkoutSignature({...current,id:"charge:"+current.id},expires):"";
+   return {...command,expires,advance,charge,tipProof:checkoutSignature({...current,id:"tip:"+current.id},expires),feedback:checkoutSignature({...current,id:"review:"+current.id},expires),signature:checkoutSignature(current,expires),catalog,revision,pending:request?String((request.details as {name:string}).name):null};
   },{isolationLevel:"Serializable"});
   if(i.request)revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/comandas");
   return {ok:true as const,data};
@@ -82,4 +85,12 @@ export async function suggestTip(a:Access,id:string,expires:number,proof:string,
     return true;
   },{isolationLevel:"Serializable"});
  }catch{return false}
+}
+
+export async function payAtKiosk(a:Access,id:string,expires:number,proof:string,method:"PIX"|"DEBIT"|"CREDIT",expected:number,tip:number){
+ try{
+ await limit(a);
+ const {beginCounter}=await import("@/lib/counter");
+ return await beginCounter(a,id,expires,proof,method,expected,tip);
+ }catch{return null}
 }

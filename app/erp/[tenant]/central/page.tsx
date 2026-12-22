@@ -1,3 +1,4 @@
+import { reviewCounter } from "../checkout-actions";
 import { compatible } from "@/lib/central-waitlist";
 import { PersonalPerformance } from "@/components/commercial-performance";
 import { calculateCommission } from "@/lib/commission-calculation";
@@ -518,6 +519,7 @@ export default async function Central({
         where: {
           shop,
           OR: [
+            { kind: "advance", subject: { in: apps.map((a) => a.id) } },
             { kind: "deposit", subject: { in: apps.map((a) => a.id) } },
             { kind: "tip", subject: { in: apps.flatMap((a) => (a.command ? [a.command.id] : [])) } },
           ],
@@ -561,6 +563,7 @@ export default async function Central({
               );
               const tip = requests.find((r) => r.kind === "tip" && r.subject === a.command?.id),
                 deposit = requests.find((r) => r.kind === "deposit" && r.subject === a.id);
+              const advance = requests.find((r) => r.kind === "advance" && r.subject === a.id);
               const amount = deposit ? JSON.parse(deposit.data).cents / 100 : 0;
               return (
                 <article key={a.id}>
@@ -581,7 +584,7 @@ export default async function Central({
                       Gorjeta sugerida · {money(JSON.parse(tip.data).cents / 100)} · confirmar no caixa
                     </p>
                   )}
-                  {["SCHEDULED", "CONFIRMED"].includes(a.status) && (
+                  {!advance && ["SCHEDULED", "CONFIRMED"].includes(a.status) && (
                     <details data-money="">
                       <summary>Sinal previsto · {money(amount)}</summary>
                       <form action={action}>
@@ -604,6 +607,37 @@ export default async function Central({
                       </form>
                     </details>
                   )}
+                  {(advance || amount > 0) &&
+                    ["SCHEDULED", "CONFIRMED", "CHECKED_IN", "IN_SERVICE"].includes(a.status) && (
+                      <details data-money="">
+                        <summary>
+                          {advance
+                            ? "Sinal recebido · " + money(JSON.parse(advance.data).cents / 100)
+                            : "Confirmar entrada do sinal"}
+                        </summary>
+                        <form action={action}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <input
+                            type="hidden"
+                            name="expected"
+                            value={advance ? JSON.parse(advance.data).cents : Math.round(amount * 100)}
+                          />
+                          <input
+                            name="reference"
+                            minLength={5}
+                            required
+                            placeholder="Identificador bancário único"
+                          />
+                          <label>
+                            <input type="checkbox" required name="verified" />
+                            Conferi o comprovante da {advance ? "devolução" : "transferência recebida"}.
+                          </label>
+                          <button name="op" value={advance ? "returned" : "received"}>
+                            {advance ? "Registrar devolução" : "Registrar recebimento"}
+                          </button>
+                        </form>
+                      </details>
+                    )}
                   {pro &&
                     ["SCHEDULED", "CONFIRMED"].includes(a.status) &&
                     a.startsAt > now &&
@@ -1011,6 +1045,11 @@ export default async function Central({
     const week = ledger.filter((e) => e.day >= monday).reduce((s, e) => s + e.value, 0),
       received = ledger.filter((e) => e.day === today && e.value > 0).reduce((s, e) => s + e.value, 0);
     if (area === "financeiro") {
+      const payments = await prisma.centralItem.findMany({
+        where: { shop, kind: "counter" },
+        orderBy: { created: "desc" },
+      });
+
       const groups = new Map(
         ws.financialCategories
           .filter((c) => c.type !== "RECEIVABLE")
@@ -1034,6 +1073,23 @@ export default async function Central({
         <div data-money="" className={styles.grid} style={{ gridColumn: "1/-1" }}>
           <section>
             <h2>Caixa realizado · 30 dias</h2>
+            {payments
+              .filter((p) => !JSON.parse(p.data).paid)
+              .map((p) => {
+                const order = JSON.parse(p.data);
+                return (
+                  <form key={p.id} action={reviewCounter}>
+                    <p>
+                      Comanda {ticket(p.subject)} · {money(order.ctx.amountCents / 100)} · aguardando
+                      confirmação externa
+                    </p>
+                    <input type="hidden" name="tenantCode" value={tenant} />
+                    <input type="hidden" name="unit" value={order.ctx.unitId} />
+                    <input type="hidden" name="commandId" value={p.subject} />
+                    <button>Consultar provedor e concluir</button>
+                  </form>
+                );
+              })}
             <p>Entradas · {money(income)}</p>
             <p>Saídas · {money(cost)}</p>
             <p>Saldo · {money(income - cost)}</p>
@@ -1228,15 +1284,21 @@ export default async function Central({
       )}
       {q.status && (
         <p role="status">
-          {q.status === "renew"
-            ? "Seus códigos de acesso estão acabando. Renove e guarde os novos antes de sair."
-            : q.status === "conflito"
-              ? "Há atendimentos marcados. Reagende antes de aprovar a folga."
-              : q.status === "salvo"
-                ? "Operação concluída."
-                : q.status === "rever"
-                  ? "Revise a aula e tente novamente."
-                  : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
+          {q.status === "pending"
+            ? "Pagamento ainda pendente."
+            : q.status === "expired"
+              ? "Cobrança expirada."
+              : q.status === "paid"
+                ? "Pagamento confirmado."
+                : q.status === "renew"
+                  ? "Seus códigos de acesso estão acabando. Renove e guarde os novos antes de sair."
+                  : q.status === "conflito"
+                    ? "Há atendimentos marcados. Reagende antes de aprovar a folga."
+                    : q.status === "salvo"
+                      ? "Operação concluída."
+                      : q.status === "rever"
+                        ? "Revise a aula e tente novamente."
+                        : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
         </p>
       )}
       <div className={styles.grid}>{await content()}</div>

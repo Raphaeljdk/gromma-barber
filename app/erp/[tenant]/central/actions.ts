@@ -209,7 +209,76 @@ export async function save(tenant: string, form: FormData) {
                 data: JSON.stringify({ ...data, status: op === "approveLeave" ? "Aprovada" : "Recusada" }),
               },
             });
+          } else if (op === "received" || op === "returned") {
+            area = "agenda";
+            if (field("verified") !== "on" || field("reference").length < 5) throw Error();
+            const a = await tx.appointment.findFirstOrThrow({
+              where: {
+                id,
+                barberShopId: shop,
+                status: { in: ["SCHEDULED", "CONFIRMED", "CHECKED_IN", "IN_SERVICE"] },
+              },
+              include: { command: true, service: true },
+            });
+            if (!a.customerId) throw Error();
+            if (a.command) {
+              if (a.command.status !== "OPEN") throw Error();
+              await (await import("@/lib/counter")).assertMutable(tx, shop, a.command.id);
+            }
+            const receiving = op === "received";
+            const source = await tx.centralItem.findUniqueOrThrow({
+              where: { shop_kind_subject: { shop, kind: receiving ? "deposit" : "advance", subject: id } },
+            });
+            const amount = JSON.parse(source.data).cents;
+            if (
+              !Number.isSafeInteger(amount) ||
+              amount < 1 ||
+              field("expected") !== String(amount) ||
+              (receiving && amount > Math.round(Number(a.command?.total ?? a.service?.price ?? 0) * 100))
+            )
+              throw Error();
+            const now = new Date();
+            const entry = await tx.financialEntry.create({
+              data: {
+                barberShopId: shop,
+                unitId: a.unitId,
+                type: receiving ? "RECEIVABLE" : "PAYABLE",
+                status: "PAID",
+                category: receiving ? "Sinal" : "Devolução de sinal",
+                description:
+                  (receiving ? "Sinal " : "Devolução ") + id + " · " + field("reference").slice(0, 100),
+                amount: amount / 100,
+                paidAt: now,
+                dueDate: now,
+              },
+            });
+            await tx.centralItem.create({
+              data: {
+                shop,
+                actor,
+                kind: "advanceReference",
+                subject: field("reference").trim().toUpperCase(),
+                data: entry.id,
+              },
+            });
+            if (receiving)
+              await tx.centralItem.create({
+                data: {
+                  shop,
+                  actor,
+                  kind: "advance",
+                  subject: id,
+                  data: JSON.stringify({ cents: amount, entry: entry.id }),
+                },
+              });
+            else await tx.centralItem.delete({ where: { id: source.id } });
           } else if (op === "deposit") {
+            if (
+              await tx.centralItem.findUnique({
+                where: { shop_kind_subject: { shop, kind: "advance", subject: id } },
+              })
+            )
+              throw Error();
             area = "agenda";
             const cents = Math.round(Number(field("amount").replace(",", ".")) * 100);
             if (!Number.isSafeInteger(cents) || cents < 0) throw Error();
