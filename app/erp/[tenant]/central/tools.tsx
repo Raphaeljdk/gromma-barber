@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { factor } from "./actions";
 import { money, reconcile, split } from "@/lib/central-model";
-export function Codes({ tenant }: { tenant: string }) {
+export function Codes({ tenant, required }: { tenant: string; required: boolean }) {
   const [codes, set] = useState<string[]>(),
     [notice, msg] = useState(""),
     [busy, wait] = useState(false);
@@ -26,7 +26,12 @@ export function Codes({ tenant }: { tenant: string }) {
         msg("");
         set(undefined);
         try {
-          const result = await factor(tenant, String(form.get("password")), enable);
+          const result = await factor(
+            tenant,
+            String(form.get("password")),
+            enable,
+            String(form.get("current") || ""),
+          );
           f.reset();
           if (result) {
             set(result);
@@ -37,7 +42,7 @@ export function Codes({ tenant }: { tenant: string }) {
             );
           } else msg("Confira sua senha.");
         } catch {
-          msg("Não foi possível atualizar a proteção.");
+          msg("Não foi possível atualizar a proteção. Confira o código de uso único.");
         } finally {
           wait(false);
         }
@@ -47,6 +52,12 @@ export function Codes({ tenant }: { tenant: string }) {
         Senha atual
         <input name="password" type="password" required autoComplete="current-password" />
       </label>
+      {required && (
+        <label>
+          Código de uso único atual
+          <input name="current" required autoComplete="one-time-code" />
+        </label>
+      )}
       <select name="mode" aria-label="Ação de segurança">
         <option value="on">Ativar ou renovar códigos</option>
         <option value="off">Desativar</option>
@@ -151,14 +162,12 @@ type Recognition = {
   onerror: () => void;
 };
 export function Ask({
-  week,
-  today,
+  periods,
   forecast,
   risk,
   quiet,
 }: {
-  week: number;
-  today: number;
+  periods: Record<"hoje" | "ontem" | "semana" | "mes", { incoming: number; outgoing: number }>;
   forecast: number;
   risk: number;
   quiet: string;
@@ -167,19 +176,53 @@ export function Ask({
     [a, reply] = useState("");
   function ask(s: string) {
     set(s);
-    reply(
-      /lucr|saldo|result/i.test(s)
-        ? "Saldo de caixa desde segunda · " + money(week)
-        : /previs|proje/i.test(s)
-          ? "Projeção de entradas em 30 dias · " + money(forecast)
-          : /hoje|receb/i.test(s)
-            ? "Recebido hoje · " + money(today)
-            : /risco|cancel/i.test(s)
-              ? risk + " assinaturas em atraso ou com cancelamento solicitado."
-              : /promo|ocios/i.test(s)
-                ? quiet
-                : "Pergunte sobre saldo semanal, recebimentos de hoje, previsão, risco ou promoção.",
-    );
+    const text = s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    if (/risco|cancel|inadimpl/.test(text))
+      return reply(risk + " assinaturas com atraso ou cancelamento solicitado.");
+    if (/promo|ocios|menos movimento/.test(text)) return reply(quiet);
+    if (/previs|proje|proxim/.test(text)) {
+      const days = /90/.test(text) ? 90 : /60/.test(text) ? 60 : 30;
+      return reply(
+        "Entradas estimadas em " +
+          days +
+          " dias · " +
+          money((forecast * days) / 30) +
+          ". Base nos últimos 30 dias.",
+      );
+    }
+    if (/ano|passad|anterior|amanha|trimestre|\d+\//.test(text))
+      return reply("Posso consultar hoje, ontem, esta semana e o mês atual.");
+    const period = /ontem/.test(text)
+      ? "ontem"
+      : /semana/.test(text)
+        ? "semana"
+        : /mes|mensal/.test(text)
+          ? "mes"
+          : "hoje";
+    const label = { hoje: "hoje", ontem: "ontem", semana: "desde segunda", mes: "desde o início do mês" }[
+      period
+    ];
+    const { incoming, outgoing } = periods[period];
+    if (/lucr|saldo|result|sobrou/.test(text))
+      return reply(
+        "Saldo de caixa " +
+          label +
+          " · " +
+          money(incoming - outgoing) +
+          ". Entradas de " +
+          money(incoming) +
+          " e saídas de " +
+          money(outgoing) +
+          ".",
+      );
+    if (/pague|despes|saida|gasto|gastei/.test(text))
+      return reply("Saídas " + label + " · " + money(outgoing));
+    if (/receb|entrou|entrada|fatur|vendi/.test(text))
+      return reply("Entradas pagas " + label + " · " + money(incoming));
+    reply("Pergunte sobre recebimentos, gastos, saldo, previsão, cancelamentos ou promoções.");
   }
   return (
     <section>
@@ -214,6 +257,20 @@ export function Ask({
         </button>
       </form>
       <p aria-live="polite">{a}</p>
+      {a && (
+        <button
+          onClick={() => {
+            if ("speechSynthesis" in window) {
+              speechSynthesis.cancel();
+              const voice = new SpeechSynthesisUtterance(a);
+              voice.lang = "pt-BR";
+              speechSynthesis.speak(voice);
+            } else reply("Leitura em voz alta indisponível.");
+          }}
+        >
+          Ouvir resposta
+        </button>
+      )}
       <small>A voz usa o serviço de reconhecimento do navegador.</small>
     </section>
   );

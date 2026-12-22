@@ -178,7 +178,7 @@ export default async function Central({
                     ? JSON.parse(factor.data).length + " códigos restantes. Renove antes do último login."
                     : "Desativada"}
                 </p>
-                <Codes tenant={tenant} />
+                <Codes tenant={tenant} required={!!factor && JSON.parse(factor.data).length > 0} />
               </section>
             </>
           )}
@@ -329,6 +329,14 @@ export default async function Central({
             take: 12,
           })
         : [];
+      const tips = can
+        ? (
+            await prisma.centralItem.findMany({
+              where: { shop, kind: "tipSettled", actor, created: { gte: first } },
+              select: { data: true },
+            })
+          ).reduce((t, x) => t + Number(x.data), 0)
+        : 0;
       const ratings = await prisma.centralItem.findMany({
         where: { shop, kind: "rating", actor },
         orderBy: { created: "desc" },
@@ -415,6 +423,8 @@ export default async function Central({
                   A partir de {money(tier.min)} · {tier.percent}%
                 </p>
               ))}
+              <h2>Gorjetas repassadas pelo totem</h2>
+              <p>{money(tips / 100)} · já transferidas separadamente pelo provedor</p>
               <h2>Comissões pagas</h2>
               <a href={base + "/comissoes"}>Consultar apuração</a>
               {payments.map((p) => (
@@ -876,6 +886,16 @@ export default async function Central({
       );
     }
     if (area === "clube") {
+      const recoverySetting = await prisma.centralItem.findUnique({
+        where: { shop_kind_subject: { shop, kind: "recovery", subject: "club" } },
+      });
+      const { readAutomationConfig } = await import("@/lib/gromma-ai/automation-config");
+      const { readGrommaAiSettings } = await import("@/lib/gromma-ai/barbershop-settings");
+      const available =
+        process.env.GROMMA_RECOVERY_DAILY === "true" &&
+        process.env.GROMMA_AI_AUTOMATIONS_ENABLED === "true" &&
+        readGrommaAiSettings(features).automations.delinquency &&
+        !!readAutomationConfig(features).templates.delinquency;
       const pending = await prisma.financialEntry.findMany({
         where: {
           ...scope,
@@ -908,6 +928,30 @@ export default async function Central({
         <>
           <section>
             <h2>Clube · {active.length} ativos</h2>
+            {pro && (
+              <details>
+                <summary>Recuperação de mensalidades</summary>
+                <p>
+                  {available
+                    ? "Agendamento configurado. A entrega depende da conexão com a Meta."
+                    : "Confira a automação de inadimplência, o modelo aprovado e o agendamento no servidor."}
+                </p>
+                <form action={action}>
+                  <label>
+                    <input
+                      name="consent"
+                      type="checkbox"
+                      defaultChecked={!!recoverySetting && JSON.parse(recoverySetting.data).enabled}
+                    />
+                    Agendar lembretes de três em três dias para clientes com consentimento. Interromper após
+                    a baixa.
+                  </label>
+                  <button name="op" value="recovery">
+                    Salvar agendamento
+                  </button>
+                </form>
+              </details>
+            )}
             <p data-money="">
               Mensalidades previstas ·{" "}
               {money(
@@ -1091,8 +1135,13 @@ export default async function Central({
         </>
       );
     }
+    const monthBegin = new Date(today.slice(0, 7) + "-01T00:00:00-03:00");
     const entries = await prisma.financialEntry.findMany({
-      where: { ...scope, status: "PAID", paidAt: { gte: since, lte: now } },
+      where: {
+        ...scope,
+        status: "PAID",
+        paidAt: { gte: area === "financeiro" ? since : new Date(Math.min(+monthBegin, +since)), lte: now },
+      },
       select: { type: true, amount: true, paidAt: true, category: true },
     });
     const ledger = entries.map((e) => ({
@@ -1114,6 +1163,17 @@ export default async function Central({
         orderBy: { created: "desc" },
         take: 10,
       });
+      const accrual = await prisma.financialEntry.findMany({
+        where: {
+          ...scope,
+          status: { not: "CANCELED" },
+          OR: [
+            { dueDate: { gte: monthBegin, lte: now } },
+            { dueDate: null, createdAt: { gte: monthBegin, lte: now } },
+          ],
+        },
+        select: { type: true, amount: true, category: true },
+      });
       const payments = await prisma.centralItem.findMany({
         where: { shop, kind: "counter" },
         orderBy: { created: "desc" },
@@ -1129,6 +1189,12 @@ export default async function Central({
                 [c.id, c.classification],
               ] as const,
           ),
+      );
+      const accrued = statement(
+        accrual.map((r) => ({
+          value: Number(r.amount) * (r.type === "PAYABLE" ? -1 : 1),
+          group: groups.get(r.category) || "GENERAL",
+        })),
       );
       const totals = statement(
         ledger.map((r, i) => ({ ...r, group: groups.get(entries[i].category) || "GENERAL" })),
@@ -1169,6 +1235,22 @@ export default async function Central({
                 {p.period} dias · {money(p.total)}
               </article>
             ))}
+          </section>
+          <section>
+            <h2>DRE gerencial · mês atual</h2>
+            <p>
+              Por vencimento até hoje ou data de criação quando não há vencimento. Inclui pendências e
+              exclui cancelados.
+            </p>
+            <article>Receita · {money(accrued.income / 100)}</article>
+            <article>
+              Operação e comissões · {money((accrued.operating + accrued.commissions) / 100)}
+            </article>
+            <article>
+              Margem · {money((accrued.income - accrued.commissions - accrued.operating) / 100)}
+            </article>
+            <article>Despesas fixas e outras · {money((accrued.fixed + accrued.other) / 100)}</article>
+            <article>Resultado · {money(accrued.result / 100)}</article>
           </section>
           <section>
             <h2>Resultado gerencial · 30 dias</h2>
@@ -1247,6 +1329,24 @@ export default async function Central({
         </div>
       );
     }
+    const monthStart = dayKey(new Date(today.slice(0, 7) + "-01T00:00:00-03:00"));
+    const totalsFor = (sinceDay: string, toDay: string) =>
+      ledger
+        .filter((row) => row.day >= sinceDay && row.day <= toDay)
+        .reduce(
+          (t, row) => ({
+            incoming: t.incoming + Math.max(0, row.value),
+            outgoing: t.outgoing - Math.min(0, row.value),
+          }),
+          { incoming: 0, outgoing: 0 },
+        );
+    const yesterday = dayKey(new Date(+start - day));
+    const periods = {
+      hoje: totalsFor(today, today),
+      ontem: totalsFor(yesterday, yesterday),
+      semana: totalsFor(monday, today),
+      mes: totalsFor(monthStart, today),
+    };
     const reportSetting = await prisma.centralItem.findUnique({
       where: { shop_kind_subject: { shop, kind: "daily", subject: actor } },
     });
@@ -1344,7 +1444,14 @@ export default async function Central({
             ))}
         </section>
         <div data-money="">
-          <Ask week={week} today={received} forecast={income} risk={risk} quiet={quiet} />
+          <Ask
+            periods={periods}
+            forecast={ledger
+              .filter((_, i) => entries[i].paidAt! >= since)
+              .reduce((v, r) => v + Math.max(0, r.value), 0)}
+            risk={risk}
+            quiet={quiet}
+          />
         </div>
       </>
     );

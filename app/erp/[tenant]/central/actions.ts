@@ -11,7 +11,7 @@ import { dayKey } from "@/lib/customer-reports-model";
 import { readTotems } from "@/lib/totem-config";
 import { book, accessTotem } from "@/lib/totem-booking";
 
-export async function factor(tenant: string, password: string, enable: boolean) {
+export async function factor(tenant: string, password: string, enable: boolean, currentCode: string) {
   const { session, shop, actor } = await context(tenant);
   if (session.type !== "TENANT" || !session.device || password.length > 128) return null;
   const user = await authenticateTenant(session.email, password);
@@ -21,6 +21,12 @@ export async function factor(tenant: string, password: string, enable: boolean) 
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "ShopUser" WHERE id=${actor} FOR UPDATE`;
     const where = { shop, kind: "factor", subject: actor };
+    const existing = await tx.centralItem.findUnique({ where: { shop_kind_subject: where } });
+    if (existing) {
+      const codes: string[] = JSON.parse(existing.data);
+      if (codes.length && !codes.includes(createHash("sha256").update(currentCode.trim()).digest("hex")))
+        throw Error("Código inválido");
+    }
     if (enable)
       await tx.centralItem.upsert({
         where: { shop_kind_subject: where },
@@ -289,6 +295,9 @@ export async function save(tenant: string, form: FormData) {
             if (!appointment.service || cents > Math.round(Number(appointment.service.price) * 100))
               throw Error();
             await record("deposit", id, { cents });
+          } else if (op === "recovery" && pro) {
+            area = "clube";
+            await record("recovery", "club", { enabled: field("consent") === "on" });
           } else if (op === "bank" || op === "receiveGroup") {
             area = op === "bank" ? "financeiro" : "clube";
             const { receiveGroup, importBank } = await import("@/lib/central-ledger");

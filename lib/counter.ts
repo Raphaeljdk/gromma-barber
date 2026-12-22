@@ -188,6 +188,16 @@ export async function settleCounter(
       form.set("expectedTotal", String(order.total));
       form.set(order.method, ((order.total - order.advance) / 100).toFixed(2));
       await finish(tx, shop, form);
+      if (order.split)
+        await tx.centralItem.create({
+          data: {
+            shop,
+            kind: "tipSettled",
+            subject: id,
+            actor: order.split.barberId,
+            data: String(order.tip),
+          },
+        });
       await tx.centralItem.update({
         where: { id: item.id },
         data: {

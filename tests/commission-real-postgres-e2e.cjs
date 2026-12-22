@@ -289,6 +289,13 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
       assert.equal(final.status,"CLOSED");
       assert.equal(await prisma.centralItem.count({where:{kind:"counterReceipt",shop:shop.id,subject:"QA-888"}}),1);
       assert.equal(await prisma.financialEntry.count({where:{barberShopId:shop.id,category:"Comandas",amount:80,status:"PAID"}}),1);
+      const afterCounter=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+      const counterWs=readWorkspace(afterCounter.enabledFeatures);
+      const receipt=counterWs.commandPayments.find(r=>r.commandId===final.id);
+      assert.equal(receipt.amounts.PIX,8000);assert.equal(receipt.amounts.ADVANCE,2000);
+      assert.equal(load("lib/checkout.ts").sessionRevenueTotals("QA-CASH",counterWs.commandPayments).PIX,8000);
+      const share=await load("lib/commission-calculation.ts").calculateCommission(prisma,shop.id,barber.id,new Date(+final.closedAt-50),new Date(+final.closedAt+50),30,30,{},[],{workspace:counterWs});
+      assert.equal(Number(share.categories.SERVICE),30);
       console.log("OK sinal, cobrança simulada, gorjeta, estoque e baixa idempotente");
     }finally{global.fetch=oldFetch;for(const name of Object.keys(testEnv))delete process.env[name]}
     viewer={...original,role:"BARBER",email:barber.email,userId:barber.id};

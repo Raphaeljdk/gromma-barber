@@ -8,14 +8,18 @@ import { businessDay, dayDifference, delinquencyCycle } from "./policy";
 import { showDate, type AppointmentOperation } from "./customer-actions";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
 
-export async function runGrommaAutomations(now=new Date()){
+export async function runGrommaAutomations(now=new Date(),recoveryOnly=false){
  let accepted=0,failed=0,skipped=0, budget=10;
  if(process.env.GROMMA_AI_AUTOMATIONS_ENABLED!=="true")return {accepted,failed,skipped,disabled:true};
  for(const conn of await resolvedMetaConnections()){
   if(budget<=0)break;
   const shop=await prisma.barberShop.findFirst({where:{id:conn.shopId,status:"APPROVED",accessReleased:true,isDemo:false}});
   if(!shop)continue;
-  const w=readWorkspace(shop.enabledFeatures),flags=readGrommaAiSettings(shop.enabledFeatures).automations,config=readAutomationConfig(shop.enabledFeatures);
+  const w=readWorkspace(shop.enabledFeatures),flags={...readGrommaAiSettings(shop.enabledFeatures).automations},config=readAutomationConfig(shop.enabledFeatures);
+  if(recoveryOnly){
+   if(!flags.delinquency||!config.templates.delinquency||!await prisma.centralItem.findFirst({where:{shop:shop.id,kind:"recovery",subject:"club",data:'{"enabled":true}'}}))continue;
+   flags.confirmAppointments=false;flags.birthdayGreetings=false;flags.serviceRepurchase=false;flags.winback=false;
+  }
   const day=businessDay(now,w.businessTimeZone);
   const send=async(customer:{id:string;name:string;phone:string|null;whatsapp:string|null},kind:AutomationKind,key:string,params:string[],appointment?:AppointmentOperation)=>{
    if(budget<=0||!config.templates[kind])return;

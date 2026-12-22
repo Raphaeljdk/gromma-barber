@@ -8,5 +8,11 @@ export async function GET(request: Request) {
     expected = Buffer.from("Bearer " + secret);
   if (secret.length < 32 || given.length !== expected.length || !timingSafeEqual(given, expected))
     return new Response("Unauthorized", { status: 401 });
-  return Response.json(await dailyReports(), { headers: { "Cache-Control": "no-store" } });
+  const [reports, recovery] = await Promise.all([
+    dailyReports(),
+    process.env.GROMMA_RECOVERY_DAILY === "true"
+      ? (await import("@/lib/gromma-ai/automation-runner")).runGrommaAutomations(new Date(), true)
+      : null,
+  ]);
+  return Response.json({ reports, recovery }, { headers: { "Cache-Control": "no-store" } });
 }

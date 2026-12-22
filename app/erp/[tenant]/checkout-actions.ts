@@ -67,6 +67,8 @@ export async function closeCash(form: FormData) {
     const { shop, workspace } = await configuration(tx, shopId);
     const session = workspace.cashSessions.find(s => s.id === value(form, "sessionId") && !s.closedAt);
     if (!session) throw new OperationError("Este caixa já foi fechado ou não existe.");
+    const inFlight=await tx.centralItem.findMany({where:{shop:shopId,kind:"counter"},select:{data:true}});
+    if(inFlight.some(r=>{const order=JSON.parse(r.data);return order.session===session.id&&!order.paid}))throw new OperationError("Consulte as cobranças do totem em Central › Financeiro antes de fechar o caixa.");
     const payments = workspace.commandPayments.filter(p => p.sessionId === session.id);
     if (String(payments.length) !== value(form, "paymentCount")) throw new OperationError("Entraram novos pagamentos. Atualize e confira o caixa novamente.");
     const counted = paymentAmounts(form), expected = sessionTotals(session, payments);
@@ -372,7 +374,9 @@ async function finalizeCheckout(tx: Prisma.TransactionClient,shopId:string,actor
       else if(item.kind==="PRODUCT"&&productId){const product=await tx.product.findFirst({where:{id:productId,barberShopId:shopId},select:{costPrice:true}});costSnapshots[item.id]=product?.costPrice==null?null:Number(product.costPrice);}
     }
     const feeSnapshotCents=estimatePaymentFees(amounts,workspace.unitPolicies[command.unitId]);
-    workspace.commandPayments.push({ costSnapshots,feeSnapshotCents,id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(), amounts,
+    workspace.commandPayments.push({ costSnapshots,feeSnapshotCents,id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(),
+      // Sinal integra a produção do profissional. O caixa soma apenas os métodos recebidos nesta sessão.
+      amounts:advance?{...amounts,...{ADVANCE:advance}}:amounts,
       couponCode: pricing.couponCode || undefined, couponId:pricing.couponCode?coupon?.id:undefined,
       couponCents:pricing.couponCode?pricing.couponCents:undefined,
       customerId:command.customerId??undefined,operatorId:actor,paidTotalCents:pricing.totalCents,
