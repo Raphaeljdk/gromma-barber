@@ -295,6 +295,10 @@ export async function save(tenant: string, form: FormData) {
             if (!appointment.service || cents > Math.round(Number(appointment.service.price) * 100))
               throw Error();
             await record("deposit", id, { cents });
+          } else if (op === "splitOpt" && pro) {
+            area = "financeiro";
+            await tx.barberShopUnit.findFirstOrThrow({ where: { id, barberShopId: shop, active: true } });
+            await record("splitOpt", id, { enabled: field("consent") === "on" });
           } else if (op === "recovery" && pro) {
             area = "clube";
             await record("recovery", "club", { enabled: field("consent") === "on" });

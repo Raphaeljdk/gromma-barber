@@ -329,6 +329,9 @@ export default async function Central({
             take: 12,
           })
         : [];
+      const transferred = ws.commandPayments
+        .filter((p) => p.serviceSettlement?.userId === actor && new Date(p.paidAt) >= first)
+        .reduce((t, p) => t + (p.serviceSettlement?.cents ?? 0), 0);
       const tips = can
         ? (
             await prisma.centralItem.findMany({
@@ -423,6 +426,7 @@ export default async function Central({
                   A partir de {money(tier.min)} · {tier.percent}%
                 </p>
               ))}
+              <p>Comissões já repassadas pelo totem neste mês · {money(transferred / 100)}</p>
               <h2>Gorjetas repassadas pelo totem</h2>
               <p>{money(tips / 100)} · já transferidas separadamente pelo provedor</p>
               <h2>Comissões pagas</h2>
@@ -1154,6 +1158,7 @@ export default async function Central({
     const week = ledger.filter((e) => e.day >= monday).reduce((s, e) => s + e.value, 0),
       received = ledger.filter((e) => e.day === today && e.value > 0).reduce((s, e) => s + e.value, 0);
     if (area === "financeiro") {
+      const splitOptions = await prisma.centralItem.findMany({ where: { shop, kind: "splitOpt" } });
       const bankUnits = await prisma.barberShopUnit.findMany({
         where: { ...scope, active: true },
         select: { id: true, name: true },
@@ -1208,6 +1213,33 @@ export default async function Central({
         <div data-money="" className={styles.grid} style={{ gridColumn: "1/-1" }}>
           <section>
             <h2>Caixa realizado · 30 dias</h2>
+            {pro && (
+              <details>
+                <summary>Repasse automático por filial</summary>
+                <p>
+                  Usa o percentual do profissional no pagamento de um único serviço. Comandas mistas ou com
+                  saldo insuficiente seguem para a apuração normal. O repasse exige habilitação no provedor.
+                </p>
+                {bankUnits.map((u) => (
+                  <form key={u.id} action={action}>
+                    <input type="hidden" value={u.id} name="id" />
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="consent"
+                        defaultChecked={splitOptions.some(
+                          (o) => o.subject === u.id && JSON.parse(o.data).enabled,
+                        )}
+                      />
+                      {u.name}
+                    </label>
+                    <button name="op" value="splitOpt">
+                      Salvar preferência
+                    </button>
+                  </form>
+                ))}
+              </details>
+            )}
             {payments
               .filter((p) => !JSON.parse(p.data).paid)
               .map((p) => {

@@ -118,3 +118,52 @@ test("resultado de caixa concilia centavos e despesas gerais", () => {
   assert.equal(result.other, 100);
   assert.deepEqual(m.reconcile([], "2026-02-30;20\n2026-01-01;"), ["Formato inválido", "Formato inválido"]);
 });
+
+test("relatório diário exige autorização e não repete envio para a mesma data", async () => {
+  const names = ["GROMMA_VERIFIED_REPORTS", "GROMMA_REPORT_TEMPLATE", "META_EMBEDDED_SIGNUP_APPROVED"];
+  const before = names.map((k) => process.env[k]);
+  try {
+    const user = { shopId: "shop", userId: "owner", phone: "5511999900000" };
+    process.env.GROMMA_VERIFIED_REPORTS = JSON.stringify([user]);
+    process.env.GROMMA_REPORT_TEMPLATE = "daily";
+    process.env.META_EMBEDDED_SIGNUP_APPROVED = "true";
+    const seen = new Set(),
+      sent = [];
+    const db = {
+      centralItem: { findMany: async () => [{ shop: "shop", actor: "owner" }] },
+      shopUser: { findFirst: async () => ({ phone: user.phone }) },
+      financialEntry: { groupBy: async () => [{ type: "RECEIVABLE", _sum: { amount: 100 } }] },
+      appointment: { count: async () => 3 },
+    };
+    const api = compile("lib/central-mail.ts", {
+      "@/lib/prisma": { prisma: db },
+      "./central-model": m,
+      "@/lib/customer-reports-model": { dayKey: (d) => d.toISOString().slice(0, 10) },
+      "@/lib/gromma-ai/policy": { brazilPhone: (p) => p },
+      "@/lib/gromma-ai/meta": {
+        resolvedMetaConnections: async () => [user],
+        claimDelivery: async (shop, key) => {
+          if (seen.has(key)) return null;
+          seen.add(key);
+          return { id: key };
+        },
+        finishDelivery: async () => {},
+        sendMeta: async (c, to, payload) => {
+          sent.push({ to, payload });
+          return "stub";
+        },
+      },
+    });
+    const now = new Date("2026-12-22T12:00:00Z");
+    assert.equal((await api.dailyReports(now)).sent, 1);
+    assert.equal((await api.dailyReports(now)).sent, 0);
+    assert.equal(sent[0].payload.template.components[0].parameters[0].text, "21/12/2026");
+    process.env.GROMMA_VERIFIED_REPORTS = "[]";
+    assert.equal((await api.dailyReports(new Date(+now + 86400000))).sent, 0);
+  } finally {
+    names.forEach((k, i) => {
+      if (before[i] === undefined) delete process.env[k];
+      else process.env[k] = before[i];
+    });
+  }
+});

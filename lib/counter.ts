@@ -1,4 +1,5 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { readWorkspace, writeWorkspace } from "./erp-workspace";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { clubIntegrationUnit } from "./club-integration-config";
@@ -16,6 +17,7 @@ type Request = {
   updated: string;
   session: string;
   tip: number;
+  commission?: number;
   advance: number;
   total: number;
   split: { barberId: string; amountCents: number } | null;
@@ -66,7 +68,7 @@ export async function beginCounter(
       if (!enabled || !unitPolicy(c.ws, a.unit).paymentMethods.includes(method)) throw Error();
       const command = await tx.serviceCommand.findFirstOrThrow({
         where: { id, barberShopId: shop, unitId: a.unit, status: "OPEN" },
-        include: { appointment: { select: { barberId: true } } },
+        include: { appointment: { select: { barberId: true, serviceId: true } }, items: true },
       });
       if (!command.customerId || !validCheckoutRead({ ...command, id: "charge:" + id }, expires, proof))
         throw Error();
@@ -95,7 +97,34 @@ export async function beginCounter(
         )
           throw Error();
       } else {
+        let commission = 0;
+        // Only settle an unambiguous single service. Bundles and products stay in normal payroll.
+        if (
+          process.env.GROMMA_COUNTER_SERVICE_SPLIT === "true" &&
+          barberId &&
+          command.items.length === 1 &&
+          command.items[0].kind === "SERVICE"
+        ) {
+          const opt = await tx.centralItem.findUnique({ where: key(shop, "splitOpt", a.unit) });
+          if (opt?.data === '{"enabled":true}') {
+            const service =
+              c.ws.serviceLines.find((l) => l.itemId === command.items[0].id)?.serviceId ??
+              command.appointment?.serviceId;
+            const defaults =
+              c.ws.commissionRules.find((r) => r.userId === barberId)?.percent ??
+              c.ws.settings.defaultCommissionPercent;
+            const rate = service
+              ? (c.ws.professionalProfiles[barberId]?.services?.[service] ??
+                c.ws.serviceCommissionOverrides[service] ??
+                defaults)
+              : defaults;
+            if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw Error();
+            const share = new Prisma.Decimal(total).mul(rate).div(100).toDecimalPlaces(0).toNumber();
+            if (share <= total - advance) commission = share;
+          }
+        }
         order = {
+          commission,
           ctx: {
             tenant: a.tenant,
             unitId: a.unit,
@@ -110,7 +139,7 @@ export async function beginCounter(
           total,
           advance,
           tip,
-          split: tip && barberId ? { barberId, amountCents: tip } : null,
+          split: tip + commission > 0 && barberId ? { barberId, amountCents: tip + commission } : null,
         };
         await tx.centralItem.create({
           data: {
@@ -188,7 +217,35 @@ export async function settleCounter(
       form.set("expectedTotal", String(order.total));
       form.set(order.method, ((order.total - order.advance) / 100).toFixed(2));
       await finish(tx, shop, form);
-      if (order.split)
+      if (order.commission && order.split) {
+        const userId = order.split.barberId;
+        const current = await tx.barberShop.findUniqueOrThrow({
+          where: { id: shop },
+          select: { enabledFeatures: true },
+        });
+        const ws = readWorkspace(current.enabledFeatures);
+        const receipt = ws.commandPayments.find((p) => p.commandId === id);
+        if (!receipt) throw Error();
+        receipt.serviceSettlement = { userId, cents: order.commission };
+        await tx.barberShop.update({
+          where: { id: shop },
+          data: { enabledFeatures: writeWorkspace(current.enabledFeatures, ws) },
+        });
+        await tx.financialEntry.create({
+          data: {
+            barberShopId: shop,
+            unitId: a.unit,
+            type: "PAYABLE",
+            status: "PAID",
+            category: "Comissão via provedor",
+            description: "Repasse da comanda " + id,
+            amount: order.commission / 100,
+            paidAt: result.paidAt,
+            dueDate: result.paidAt,
+          },
+        });
+      }
+      if (order.split && order.tip)
         await tx.centralItem.create({
           data: {
             shop,

@@ -296,6 +296,28 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
       assert.equal(load("lib/checkout.ts").sessionRevenueTotals("QA-CASH",counterWs.commandPayments).PIX,8000);
       const share=await load("lib/commission-calculation.ts").calculateCommission(prisma,shop.id,barber.id,new Date(+final.closedAt-50),new Date(+final.closedAt+50),30,30,{},[],{workspace:counterWs});
       assert.equal(Number(share.categories.SERVICE),30);
+      process.env.GROMMA_COUNTER_SERVICE_SPLIT="true";
+      await central({op:"splitOpt",id:unit.id,consent:"on"},"salvo");
+      const secondSlot=await makeAppointment(c2.id);
+      const serviceBill=await prisma.serviceCommand.create({data:{barberShopId:shop.id,unitId:unit.id,customerId:c2.id,appointmentId:secondSlot.id,status:"OPEN",total:100,subtotal:100,items:{create:{description:"Teste de repasse",kind:"SERVICE",unitPrice:100,total:100,quantity:1}}}});
+      const nextProof=checkoutSignature({...serviceBill,id:"charge:"+serviceBill.id},expiry);
+      global.fetch=async(url,init)=>{
+        const req=JSON.parse(init.body);
+        assert.equal(req.amountCents,10000);
+        if(url.endsWith("/checkout")){
+          expectedSplit=req.split;assert.equal(expectedSplit.barberId,barber.id);
+          return Response.json({...req,status:"OPEN",checkoutUrl:"https://pay.example.invalid/second"});
+        }
+        return Response.json({...req,status:"SETTLED",method:"PIX",transactionId:"QA-889",paidAt:new Date().toISOString(),split:{...expectedSplit,status:"SETTLED"}});
+      };
+      await beginCounter(access,serviceBill.id,expiry,nextProof,"PIX",10000,0);
+      assert.equal(await confirmCounterPayment(access,serviceBill.id,expiry,nextProof),"paid");
+      const paidWs=readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}})).enabledFeatures);
+      assert.equal(paidWs.commandPayments.find(p=>p.commandId===serviceBill.id).serviceSettlement.cents,expectedSplit.amountCents);
+      const afterSplit=await load("lib/commission-calculation.ts").calculateCommission(prisma,shop.id,barber.id,new Date(+final.closedAt-5),new Date(Date.now()+1000),30,30,{},[],{workspace:paidWs});
+      assert.equal(afterSplit.lines.some(l=>l.commandId===serviceBill.id),false);
+      delete process.env.GROMMA_COUNTER_SERVICE_SPLIT;
+      console.log("OK comissão transferida excluída da folha manual");
       console.log("OK sinal, cobrança simulada, gorjeta, estoque e baixa idempotente");
     }finally{global.fetch=oldFetch;for(const name of Object.keys(testEnv))delete process.env[name]}
     viewer={...original,role:"BARBER",email:barber.email,userId:barber.id};
