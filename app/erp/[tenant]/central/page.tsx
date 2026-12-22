@@ -2,7 +2,7 @@ import { PersonalPerformance } from "@/components/commercial-performance";
 import { calculateCommission } from "@/lib/commission-calculation";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
 import { saveCampaign, changeClubMemberPlan, updateClubMemberStatus } from "../module-actions";
-import { context, display } from "@/lib/central";
+import { customerPage, context, display } from "@/lib/central";
 import { prisma } from "@/lib/prisma";
 import {
   statement,
@@ -12,7 +12,6 @@ import {
   day,
   money,
   projection,
-  segment,
   ticket,
   safeUrl,
 } from "@/lib/central-model";
@@ -20,7 +19,7 @@ import { dayKey, APPOINTMENT_LABELS } from "@/lib/customer-reports-model";
 import { hasStaffPermission } from "@/lib/role-permissions";
 import { readTotems, totemPath } from "@/lib/totem-config";
 import { QR } from "@/components/central-screen";
-import { Codes, Sim, Refresh, Shortcuts, Ask, Print } from "./tools";
+import { Daily, Codes, Sim, Refresh, Shortcuts, Ask, Print } from "./tools";
 import { save } from "./actions";
 import styles from "./central.module.css";
 
@@ -29,7 +28,14 @@ export default async function Central({
   searchParams,
 }: {
   params: Promise<{ tenant: string }>;
-  searchParams: Promise<{ area?: string; status?: string; id?: string; filter?: string; q?: string }>;
+  searchParams: Promise<{
+    area?: string;
+    status?: string;
+    id?: string;
+    filter?: string;
+    q?: string;
+    page?: string;
+  }>;
 }) {
   const { tenant } = await params,
     q = await searchParams;
@@ -660,24 +666,18 @@ export default async function Central({
       );
     }
     if (area === "clientes") {
-      const customers = await prisma.customer.findMany({
-        where: {
-          ...scope,
-          active: true,
-          name: { contains: String(q.q ?? "").slice(0, 80), mode: "insensitive" },
-        },
-        orderBy: { name: "asc" },
-        take: 100,
-        select: { id: true, name: true },
-      });
-      const ids = customers.map((c) => c.id),
-        stats = await prisma.serviceCommand.groupBy({
-          by: ["customerId"],
-          where: { ...scope, customerId: { in: ids }, status: "CLOSED" },
-          _count: true,
-          _sum: { total: true },
-          _max: { closedAt: true },
+      const page = Math.max(1, Math.min(10000, Math.trunc(Number(q.page)) || 1));
+      const perPage = 30;
+      const href = (num: number) =>
+        "?" +
+        new URLSearchParams({
+          area: "clientes",
+          q: String(q.q || ""),
+          filter: String(q.filter || ""),
+          page: String(num),
         });
+      const list = await customerPage(shop, String(q.q || ""), String(q.filter || ""), page, now);
+      const customers = list.slice(0, perPage);
       const selected = customers.find((c) => c.id === q.id);
       const profile =
         selected &&
@@ -696,7 +696,7 @@ export default async function Central({
       return (
         <>
           <section>
-            <h2>Carteira · até 100 por busca</h2>
+            <h2>Carteira · página {page}</h2>
             <form>
               <input type="hidden" name="area" value="clientes" />
               <input name="q" placeholder="Nome" defaultValue={q.q} />
@@ -710,19 +710,26 @@ export default async function Central({
             </form>
             <p>VIP a partir de seis comandas fechadas. Inativo após 60 dias sem retorno.</p>
             {customers.map((c) => {
-              const row = stats.find((r) => r.customerId === c.id),
-                count = row?._count ?? 0,
-                tag = segment(count, (+now - +(row?._max.closedAt ?? now)) / day);
-              return q.filter && tag !== q.filter ? null : (
+              const { count, tag } = c;
+              return (
                 <article key={c.id}>
-                  <a href={"?area=clientes&id=" + c.id + "&q=" + encodeURIComponent(q.q || "")}>{c.name}</a>{" "}
-                  · {tag}
+                  <a href={href(page) + "&id=" + c.id}>{c.name}</a> · {tag}
                   <p>
-                    {count} comandas · <span data-money="">{money(Number(row?._sum.total || 0))}</span>
+                    {count} comandas · <span data-money="">{money(Number(c.amount))}</span>
+                    {count > 1 && c.first && c.last && (
+                      <small>
+                        {" "}
+                        · intervalo médio de {Math.round((+c.last - +c.first) / (day * (count - 1)))} dias
+                      </small>
+                    )}
                   </p>
                 </article>
               );
             })}
+            <nav>
+              {page > 1 && <a href={href(page - 1)}>Anterior</a>}
+              {list.length > perPage && <a href={href(page + 1)}>Próxima</a>}
+            </nav>
           </section>
           {pro && (
             <section>
@@ -1046,6 +1053,19 @@ export default async function Central({
           <p>Entradas · {money(received)}</p>
           <p>Saldo desde segunda · {money(week)}</p>
           <p>Caixa calculado pelos lançamentos pagos.</p>
+          <Daily
+            summary={[
+              business + " · " + date(now),
+              "Recebido hoje · " + money(received),
+              "Saldo do dia · " +
+                money(ledger.filter((r) => r.day === today).reduce((sum, r) => sum + r.value, 0)),
+              "Atendimentos concluídos · " +
+                visits.filter((v) => v.startsAt >= start && v.status === "COMPLETED").length,
+              "Faltas · " + visits.filter((v) => v.startsAt >= start && v.status === "NO_SHOW").length,
+              "Lista de espera · " + ws.waitlist.length,
+              "Assinaturas para revisar · " + risk,
+            ].join("\n")}
+          />
         </section>
         <section>
           <h2>Atenção</h2>
@@ -1109,13 +1129,15 @@ export default async function Central({
       )}
       {q.status && (
         <p role="status">
-          {q.status === "conflito"
-            ? "Há atendimentos marcados. Reagende antes de aprovar a folga."
-            : q.status === "salvo"
-              ? "Operação concluída."
-              : q.status === "rever"
-                ? "Revise a aula e tente novamente."
-                : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
+          {q.status === "renew"
+            ? "Seus códigos de acesso estão acabando. Renove e guarde os novos antes de sair."
+            : q.status === "conflito"
+              ? "Há atendimentos marcados. Reagende antes de aprovar a folga."
+              : q.status === "salvo"
+                ? "Operação concluída."
+                : q.status === "rever"
+                  ? "Revise a aula e tente novamente."
+                  : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
         </p>
       )}
       <div className={styles.grid}>{await content()}</div>

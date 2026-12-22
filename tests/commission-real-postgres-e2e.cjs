@@ -222,6 +222,11 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"rating",subject:bill.id}}),1);
     assert.equal(await prisma.centralItem.count({where:{shop:foreign.id,kind:"rating"}}),0);
     console.log("OK avaliação única após baixa e escopo por barbearia");
+    const {customerPage}=load("lib/central.ts");
+    const firstPage=await customerPage(shop.id,"Cliente QA telefone","Novo",1,new Date());
+    assert.equal(firstPage.find(customer=>customer.id===c1.id).count,1);
+    assert.equal((await customerPage(shop.id,"Cliente QA telefone","VIP",1,new Date())).length,0);
+    assert.equal((await customerPage(foreign.id,"Cliente QA telefone","",1,new Date())).some(customer=>customer.id===c1.id),false);
     const {save}=load("app/erp/[tenant]/central/actions.ts");
     const central=async(data,status)=>assert.rejects(save(tenant,form(data)),err=>err.destination?.endsWith("status="+status));
     const original=viewer;

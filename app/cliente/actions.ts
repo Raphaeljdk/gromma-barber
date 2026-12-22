@@ -19,6 +19,11 @@ export async function loginTenant(formData: FormData) {
   await clearAdminSession();
   if (!(await createTenantSession(access, String(formData.get("code") ?? ""))))
     redirect("/cliente/login?erro=codigo");
+  const factor = await prisma.centralItem.findUnique({
+    where: { shop_kind_subject: { shop: access.barberShopId, kind: "factor", subject: access.userId } },
+  });
+  if (factor && JSON.parse(factor.data).length <= 2)
+    redirect("/erp/" + access.tenantCode + "/central?area=seguranca&status=renew");
   const preferences = await prisma.centralItem.findUnique({
     where: {
       shop_kind_subject: { shop: access.barberShopId, kind: "preferences", subject: access.userId },

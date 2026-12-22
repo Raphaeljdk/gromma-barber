@@ -29,3 +29,32 @@ export async function display(shop: string, subject: string): Promise<Display> {
   });
   return item ? JSON.parse(item.data) : blank;
 }
+
+type CustomerSummary = {
+  id: string;
+  name: string;
+  count: number;
+  amount: string;
+  first: Date | null;
+  last: Date | null;
+  tag: string;
+};
+/** Segment before paging. Neither names nor command totals cross the shop boundary. */
+export async function customerPage(shop: string, query: string, filter: string, page: number, now: Date) {
+  const inactive = new Date(+now - 60 * 86400000);
+  return prisma.$queryRaw<CustomerSummary[]>`
+  WITH totals AS (
+    SELECT c.id, c.name, COUNT(b.id)::int AS count, COALESCE(SUM(b.total),0)::text AS amount,
+           MIN(b."closedAt") AS first, MAX(b."closedAt") AS last
+    FROM "Customer" c LEFT JOIN "ServiceCommand" b
+      ON b."customerId"=c.id AND b."barberShopId"=c."barberShopId" AND b.status='CLOSED'
+    WHERE c."barberShopId"=${shop} AND c.active AND strpos(lower(c.name),lower(${query.slice(0, 80)}))>0
+    GROUP BY c.id, c.name
+  ), segments AS (
+    SELECT *, CASE WHEN last <= ${inactive} THEN 'Inativo' WHEN count>=6 THEN 'VIP'
+      WHEN count>=2 THEN 'Recorrente' ELSE 'Novo' END AS tag FROM totals
+  )
+  SELECT * FROM segments WHERE ${filter}='' OR tag=${filter}
+  ORDER BY name,id LIMIT 31 OFFSET ${(page - 1) * 30}
+ `;
+}

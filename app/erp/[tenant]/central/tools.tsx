@@ -337,3 +337,41 @@ export function Shortcuts({
     </>
   );
 }
+
+export function Daily({ summary }: { summary: string }) {
+  const [notice, set] = useState("");
+  return (
+    <details>
+      <summary>Relatório do dia</summary>
+      <textarea aria-label="Resumo para compartilhar" readOnly rows={8} value={summary} />
+      <small>Contém valores internos. Confira o destinatário antes de enviar.</small>
+      <nav>
+        <button
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(summary);
+              set("Copiado.");
+            } catch {
+              set("Selecione o texto acima para copiar.");
+            }
+          }}
+        >
+          Copiar
+        </button>
+        <button
+          onClick={async () => {
+            if (!navigator.share) return set("Compartilhamento indisponível. Use Copiar.");
+            try {
+              await navigator.share({ title: "Relatório do dia", text: summary });
+            } catch {
+              set("Compartilhamento cancelado.");
+            }
+          }}
+        >
+          Compartilhar
+        </button>
+      </nav>
+      <p role="status">{notice}</p>
+    </details>
+  );
+}
