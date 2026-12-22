@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup Gromma e restauração isolada
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gromma/backup.env
+ExecStart=/usr/bin/bash /opt/gromma/ops/verified-backup.sh
+UMask=0077
+TimeoutStartSec=1h

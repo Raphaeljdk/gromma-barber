@@ -215,6 +215,22 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"rating",subject:bill.id}}),1);
     assert.equal(await prisma.centralItem.count({where:{shop:foreign.id,kind:"rating"}}),0);
     console.log("OK avaliação única após baixa e escopo por barbearia");
+    if(process.env.GITHUB_ACTIONS==="true"&&process.env.RUNNER_OS==="Linux"){
+      const os=require("node:os"),{execFileSync}=require("node:child_process");
+      const image=execFileSync("docker",["image","ls","--format","{{.Repository}}:{{.Tag}}"],{encoding:"utf8"});
+      if(image.split("\n").includes("postgres:18")){
+        const dir=fs.mkdtempSync(path.join(os.tmpdir(),"gromma-qa-"));
+        try{
+          const database=new URL(url),key=path.join(dir,"key");
+          fs.writeFileSync(key,require("node:crypto").randomBytes(48).toString("hex"),{mode:0o600});
+          execFileSync("bash",["ops/verified-backup.sh"],{stdio:"inherit",env:{
+            PATH:process.env.PATH,HOME:process.env.HOME,PGHOST:"127.0.0.1",PGPORT:database.port||"5432",
+            PGUSER:decodeURIComponent(database.username),PGPASSWORD:decodeURIComponent(database.password),
+            PGDATABASE:database.pathname.slice(1),PGSSLMODE:"disable",BACKUP_KEY_FILE:key,BACKUP_DIR:dir}});
+          assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith(".dump.gpg")).length,1);
+        }finally{fs.rmSync(dir,{recursive:true,force:true})}
+      }
+    }
     console.log("OK totem real: logo, gradiente, persistência, edição, permissões e check-in alternativo");
   }finally{
     await prisma.commissionPayment.deleteMany({where:{barberShopId:shop.id}});
