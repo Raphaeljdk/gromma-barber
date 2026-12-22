@@ -152,7 +152,8 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const invalid=totemForm();invalid.set("logoFile",new Blob(["not an image"],{type:"image/png"}),"bad.png");assert.equal((await saveTotemEditor(invalid)).ok,false);
     viewer={...viewer,role:"BARBER"};assert.equal((await saveTotemEditor(totemForm())).ok,false);viewer={...viewer,role:"OWNER"};
     current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});assert.deepEqual(readTotems(current.enabledFeatures)[unit.id],second);
-    const {confirmCheckin,listArrivals,findCheckout}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
+    process.env.SESSION_SECRET=require("node:crypto").randomBytes(32).toString("hex");
+    const {confirmCheckin,listArrivals,findCheckout,rateVisit}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
     const access={tenant,unit:unit.id,token:second.token};
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const part=k=>parts.find(p=>p.type===k).value;
@@ -195,6 +196,25 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:""})).ok,false);
     assert.equal((await prisma.appointment.findUniqueOrThrow({where:{id:a3.id}})).status,"CONFIRMED");
     assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a3.id})).ok,false,"Cadastro ambíguo exige recepção");
+    // Simula a baixa após autenticação. A tentativa sem pagamento e a repetição
+    // nunca devem registrar notas. O escopo é o mesmo da comanda de origem.
+    await prisma.adminAuditLog.deleteMany({where:{barberShopId:shop.id,action:"TOTEM_ATTEMPT"}});
+    const bill=refreshed.data;
+    const rate=(proof=bill.feedback,score=5)=>rateVisit(access,bill.id,bill.expires,proof,score);
+    assert.equal(await rate(),false);
+    await prisma.serviceCommand.update({where:{id:bill.id},data:{status:"CLOSED",closedAt:new Date()}});
+    assert.equal(await rate(),false);
+    const shopData=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+    const paid=readWorkspace(shopData.enabledFeatures);
+    paid.commandPayments.push({id:"test-receipt",commandId:bill.id,sessionId:"qa-session",customerName:"Cliente QA",paidAt:new Date().toISOString(),amounts:{PIX:bill.total}});
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(shopData.enabledFeatures,paid)}});
+    assert.equal(await rate(bill.signature),false);
+    assert.equal(await rate(bill.feedback,6),false);
+    assert.equal(await rate(),true);
+    assert.equal(await rate(),false);
+    assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"rating",subject:bill.id}}),1);
+    assert.equal(await prisma.centralItem.count({where:{shop:foreign.id,kind:"rating"}}),0);
+    console.log("OK avaliação única após baixa e escopo por barbearia");
     console.log("OK totem real: logo, gradiente, persistência, edição, permissões e check-in alternativo");
   }finally{
     await prisma.commissionPayment.deleteMany({where:{barberShopId:shop.id}});
