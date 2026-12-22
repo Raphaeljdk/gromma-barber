@@ -81,7 +81,12 @@ export async function save(tenant: string, form: FormData) {
             new Date(id).toISOString().slice(0, 10) !== id
           )
             throw Error();
-          await record("leave", actor + "/" + id, { date: id, note: field("note") });
+          const key = actor + "/" + id;
+          const previous = await tx.centralItem.findUnique({
+            where: { shop_kind_subject: { shop, kind: "leave", subject: key } },
+          });
+          if (previous && JSON.parse(previous.data).status === "Aprovada") throw Error();
+          await record("leave", key, { date: id, note: field("note"), status: "Solicitada" });
         } else if (op === "answer") {
           area = "academy";
           const course = await tx.centralItem.findUniqueOrThrow({
@@ -93,7 +98,80 @@ export async function save(tenant: string, form: FormData) {
           }
           await record("pass", actor + "/" + id, { course: id });
         } else if (owner) {
-          if (op === "group" || op === "ungroup") {
+          if (op === "approveLeave" || op === "denyLeave") {
+            area = "agenda";
+            const request = await tx.centralItem.findFirstOrThrow({ where: { id, shop, kind: "leave" } });
+            const data = JSON.parse(request.data);
+            if (data.status && data.status !== "Solicitada") throw Error();
+            if (op === "approveLeave") {
+              if (data.date < dayKey(new Date())) throw Error();
+              const employee = await tx.shopUser.findFirstOrThrow({
+                where: { id: request.actor, barberShopId: shop, active: true },
+                select: { unitId: true },
+              });
+              const start = new Date(data.date + "T00:00:00-03:00"),
+                end = new Date(+start + day);
+              const collision = await tx.appointment.findFirst({
+                where: {
+                  barberShopId: shop,
+                  barberId: request.actor,
+                  status: { in: ["SCHEDULED", "CONFIRMED", "IN_SERVICE", "CHECKED_IN"] },
+                  startsAt: { lt: end },
+                  OR: [{ endsAt: { gt: start } }, { endsAt: null, startsAt: { gte: start } }],
+                },
+                select: { id: true },
+              });
+              if (collision) {
+                status = "conflito";
+                return;
+              }
+              const units = await tx.barberShopUnit.findMany({
+                where: {
+                  barberShopId: shop,
+                  active: true,
+                  ...(employee.unitId ? { id: employee.unitId } : {}),
+                },
+                select: { id: true },
+              });
+              if (!units.length) throw Error();
+              const current = await tx.barberShop.findUniqueOrThrow({
+                where: { id: shop },
+                select: { enabledFeatures: true },
+              });
+              const workspace = readWorkspace(current.enabledFeatures);
+              for (const unit of units)
+                workspace.agendaBlocks.push({
+                  id: randomUUID(),
+                  unitId: unit.id,
+                  barberId: request.actor,
+                  startsAt: start.toISOString(),
+                  endsAt: end.toISOString(),
+                  status: "CLOSED",
+                  reason: "Folga aprovada",
+                });
+              await tx.barberShop.update({
+                where: { id: shop },
+                data: { enabledFeatures: writeWorkspace(current.enabledFeatures, workspace) },
+              });
+            }
+            await tx.centralItem.update({
+              where: { id },
+              data: {
+                data: JSON.stringify({ ...data, status: op === "approveLeave" ? "Aprovada" : "Recusada" }),
+              },
+            });
+          } else if (op === "deposit") {
+            area = "agenda";
+            const cents = Math.round(Number(field("amount").replace(",", ".")) * 100);
+            if (!Number.isSafeInteger(cents) || cents < 0) throw Error();
+            const appointment = await tx.appointment.findFirstOrThrow({
+              where: { id, barberShopId: shop, status: { in: ["SCHEDULED", "CONFIRMED"] } },
+              select: { service: { select: { price: true } } },
+            });
+            if (!appointment.service || cents > Math.round(Number(appointment.service.price) * 100))
+              throw Error();
+            await record("deposit", id, { cents });
+          } else if (op === "group" || op === "ungroup") {
             area = "clube";
             if (op === "ungroup") {
               await tx.centralItem.delete({

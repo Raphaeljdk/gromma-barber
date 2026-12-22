@@ -387,7 +387,9 @@ export default async function Central({
               </button>
             </form>
             {leaves.map((l) => (
-              <p key={l.id}>{JSON.parse(l.data).date} · Solicitada</p>
+              <p key={l.id}>
+                {JSON.parse(l.data).date} · {JSON.parse(l.data).status || "Solicitada"}
+              </p>
             ))}
           </section>
           {can && (
@@ -487,6 +489,16 @@ export default async function Central({
           barber: { select: { name: true } },
           customer: { select: { name: true } },
           service: { select: { name: true } },
+          command: { select: { id: true } },
+        },
+      });
+      const requests = await prisma.centralItem.findMany({
+        where: {
+          shop,
+          OR: [
+            { kind: "deposit", subject: { in: apps.map((a) => a.id) } },
+            { kind: "tip", subject: { in: apps.flatMap((a) => (a.command ? [a.command.id] : [])) } },
+          ],
         },
       });
       const leaves = await prisma.centralItem.findMany({
@@ -501,6 +513,23 @@ export default async function Central({
             <h2>Hoje · {apps.filter((a) => a.status === "NO_SHOW").length} faltas</h2>
             {apps.map((a) => {
               const delay = Math.max(0, Math.floor((+now - +a.startsAt) / 60000));
+              const prev = apps.filter(
+                (b) =>
+                  a.barberId &&
+                  b.barberId === a.barberId &&
+                  b.startsAt < a.startsAt &&
+                  ["IN_SERVICE", "CHECKED_IN"].includes(b.status),
+              );
+              const expected = prev.reduce(
+                (t, b) =>
+                  b.status === "IN_SERVICE"
+                    ? Math.max(t, +(b.endsAt || b.startsAt))
+                    : t + Math.max(0, +(b.endsAt || b.startsAt) - +b.startsAt),
+                +now,
+              );
+              const tip = requests.find((r) => r.kind === "tip" && r.subject === a.command?.id),
+                deposit = requests.find((r) => r.kind === "deposit" && r.subject === a.id);
+              const amount = deposit ? JSON.parse(deposit.data).cents / 100 : 0;
               return (
                 <article key={a.id}>
                   {clock(a.startsAt)} · {a.customer?.name} · {a.service?.name}
@@ -509,6 +538,39 @@ export default async function Central({
                   </p>
                   {delay > 0 && ["CHECKED_IN", "CONFIRMED", "SCHEDULED"].includes(a.status) && (
                     <small>{delay} min após o horário previsto</small>
+                  )}
+                  {a.startsAt > now &&
+                    expected > +a.startsAt &&
+                    ["SCHEDULED", "CONFIRMED", "CHECKED_IN"].includes(a.status) && (
+                      <p>Atraso estimado pela fila · {Math.ceil((expected - +a.startsAt) / 60000)} min</p>
+                    )}
+                  {tip && JSON.parse(tip.data).cents > 0 && (
+                    <p data-money="">
+                      Gorjeta sugerida · {money(JSON.parse(tip.data).cents / 100)} · confirmar no caixa
+                    </p>
+                  )}
+                  {["SCHEDULED", "CONFIRMED"].includes(a.status) && (
+                    <details data-money="">
+                      <summary>Sinal previsto · {money(amount)}</summary>
+                      <form action={action}>
+                        <input name="id" type="hidden" value={a.id} />
+                        <label>
+                          Valor a solicitar (R$)
+                          <input
+                            name="amount"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={amount}
+                            required
+                          />
+                        </label>
+                        <small>Não gera cobrança nem baixa automática.</small>
+                        <button name="op" value="deposit">
+                          Salvar sinal
+                        </button>
+                      </form>
+                    </details>
                   )}
                   {pro && a.status === "CHECKED_IN" && (
                     <form action={action}>
@@ -578,6 +640,19 @@ export default async function Central({
               <article key={l.id}>
                 {users.find((u) => u.id === l.actor)?.name} · {JSON.parse(l.data).date}
                 <p>{JSON.parse(l.data).note}</p>
+                {!JSON.parse(l.data).status || JSON.parse(l.data).status === "Solicitada" ? (
+                  <form action={action}>
+                    <input type="hidden" name="id" value={l.id} />
+                    <button name="op" value="approveLeave">
+                      Aprovar e bloquear agenda
+                    </button>
+                    <button name="op" value="denyLeave">
+                      Recusar
+                    </button>
+                  </form>
+                ) : (
+                  JSON.parse(l.data).status
+                )}
               </article>
             ))}
           </section>
@@ -1034,11 +1109,13 @@ export default async function Central({
       )}
       {q.status && (
         <p role="status">
-          {q.status === "salvo"
-            ? "Operação concluída."
-            : q.status === "rever"
-              ? "Revise a aula e tente novamente."
-              : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
+          {q.status === "conflito"
+            ? "Há atendimentos marcados. Reagende antes de aprovar a folga."
+            : q.status === "salvo"
+              ? "Operação concluída."
+              : q.status === "rever"
+                ? "Revise a aula e tente novamente."
+                : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
         </p>
       )}
       <div className={styles.grid}>{await content()}</div>

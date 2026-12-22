@@ -9,16 +9,17 @@ import {modules} from "./totem-modules";
 import type {Access,Identity} from "@/lib/totem-booking";
 import type {TotemConfig} from "@/lib/totem-config";
 import {totemStyle} from "@/lib/totem-theme";
-import {rateVisit,getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
+import {suggestTip,rateVisit,getSlots,confirmBooking,confirmCheckin,lookupBooking,listArrivals,refreshCheckout,findCheckout} from "@/app/totem/[tenant]/[unit]/[token]/actions";
 type Brand=Omit<TotemConfig,"token"|"enabled">&{branch:string};
 type Catalog={services:{id:string;name:string;price:number;duration:number}[];users:{id:string;name:string}[]};
 type Slot={time:string;barberId:string;barberName:string};
-type Checkout={feedback?:string;expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
+type Checkout={tipProof?:string;feedback?:string;expires:number;signature:string;revision:string;pending:string|null;catalog:{code:string;price:number;name:string}[];id:string;total:number;subtotal:number;discount:number;items:{id:string;description:string;unitPrice:number;quantity:number;total:number}[]};
 const currency=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 type Done={code:string;service:string;professional:string;day:string;time:string};
 const blank=(mode:Identity["mode"]):Identity=>({mode,name:"",phone:"",cpf:"",email:"",birthDate:""});
 
 export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:Display;access:Access;brand:Brand;catalog:Catalog;today:string}){
+ const [tipNotice,setTipNotice]=useState("");
  const [number,numberFor]=useState("");
  const [masked,mask]=useState<string|null>(null);
  const [options,setOptions]=useState<{id:string;label:string}[]|null>(null);
@@ -26,7 +27,7 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  const [checkout,setCheckout]=useState<Checkout|null>(null),[page,setPage]=useState(0),[week,setWeek]=useState(0);
  const lock=useRef(false);
  const [moduleChoice,setModuleChoice]=useState<"booking"|"checkin"|"checkout">("booking");
- const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
+ const reset=useCallback(()=>{if(lock.current)return;mask(null);setOptions(null);setTipNotice("");S("home");I(blank("booking"));V("");B("");D(today);L([]);P(null);F(null);CM("phone");E("");Q(false);setCheckout(null);setPage(0);setWeek(0);},[today]);
  useEffect(()=>{if(screen==="home"||busy)return;let timer:ReturnType<typeof setTimeout>;const restart=()=>{clearTimeout(timer);timer=setTimeout(reset,screen==="done"||screen==="arrived"?12000:screen==="checkoutFound"?60000:180000);};restart();window.addEventListener("pointerdown",restart);window.addEventListener("keydown",restart);return()=>{clearTimeout(timer);window.removeEventListener("pointerdown",restart);window.removeEventListener("keydown",restart);};},[screen,busy,reset]);
  useEffect(()=>{
    if(screen!=="checkoutFound"||busy||!checkout?.pending||!checkout.signature)return;
@@ -149,6 +150,12 @@ export function PublicTotemFlow({access,brand,catalog,today,display}:{display?:D
  {checkout.pending?<p>Aguardando aprovação da equipe · {checkout.pending}</p>:<label>Solicitar uma unidade<select name="item"><option value="">Apenas atualizar comanda</option>{checkout.catalog.map(x=><option key={x.code} value={x.code}>{x.name} · {currency(x.price)}</option>)}</select></label>}
  <label>Confirme a senha do portal<input type="password" autoComplete="off" name="secret" required maxLength={128}/></label>
  <button disabled={busy} className="kiosk-primary">{checkout.pending?"Atualizar comanda":"Enviar à equipe ou atualizar"}</button></form></details>
+ {checkout.tipProof&&<details><summary className="kiosk-primary">Gorjeta opcional</summary>
+ <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const cents=Math.round(Number(f.get("tip"))*100);
+ void run(async()=>{const ok=await suggestTip(access,checkout.id,checkout.expires,checkout.tipProof||"",cents);setTipNotice(ok?(cents?"Sugestão enviada à recepção · "+currency(cents/100):"Sugestão retirada."):"Não foi possível registrar. Confira na recepção.")})}}>
+ <label>Valor em reais<input aria-label="Gorjeta em reais" name="tip" type="number" min="0" step="0.01" required max={checkout.total}/></label>
+ <small>A gorjeta é combinada com a equipe, sem débito automático. Informe zero para retirar a sugestão.</small>
+ <button disabled={busy} className="kiosk-primary">Avisar a recepção</button><p role="status">{tipNotice}</p></form></details>}
  {checkout.feedback&&<details><summary className="kiosk-primary">Avaliar após pagamento</summary><form onSubmit={async e=>{
  e.preventDefault();const score=Number(new FormData(e.currentTarget).get("score"));U(true);
  try{const ok=await rateVisit(access,checkout.id,checkout.expires,checkout.feedback||"",score);if(ok){reset();return}E("Verifique se o pagamento foi confirmado e se a avaliação ainda está disponível.")}catch{E("Não foi possível enviar a avaliação.")}finally{U(false)}
