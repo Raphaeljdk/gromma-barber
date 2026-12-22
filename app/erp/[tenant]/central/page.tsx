@@ -1,3 +1,4 @@
+import { compatible } from "@/lib/central-waitlist";
 import { PersonalPerformance } from "@/components/commercial-performance";
 import { calculateCommission } from "@/lib/commission-calculation";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
@@ -35,6 +36,7 @@ export default async function Central({
     filter?: string;
     q?: string;
     page?: string;
+    date?: string;
   }>;
 }) {
   const { tenant } = await params,
@@ -405,6 +407,13 @@ export default async function Central({
                 {money(Number(commission?.net || 0))} · antes do pote de assinaturas e dos pagamentos
                 anteriores
               </p>
+              <h2>Bônus de assinaturas</h2>
+              <p>{money(Number(commission?.categories.SUBSCRIPTION || 0))} · já incluído na apuração</p>
+              {(ws.subscriptionCommissionTiers[actor] || []).map((tier, i) => (
+                <p key={i}>
+                  A partir de {money(tier.min)} · {tier.percent}%
+                </p>
+              ))}
               <h2>Comissões pagas</h2>
               <a href={base + "/comissoes"}>Consultar apuração</a>
               {payments.map((p) => (
@@ -488,8 +497,15 @@ export default async function Central({
       );
     }
     if (area === "agenda") {
+      const chosen =
+        /^\d{4}-\d{2}-\d{2}$/.test(q.date || "") && Number.isFinite(Date.parse(q.date!)) ? q.date! : today;
+      const focusDay = new Date(chosen + "T00:00:00-03:00");
+      const permits = await prisma.centralItem.findMany({
+        where: { shop, kind: "reserve" },
+        select: { subject: true },
+      });
       const apps = await prisma.appointment.findMany({
-        where: { ...scope, startsAt: { gte: start, lt: end } },
+        where: { ...scope, startsAt: { gte: focusDay, lt: new Date(+focusDay + day) } },
         orderBy: { startsAt: "asc" },
         include: {
           barber: { select: { name: true } },
@@ -516,7 +532,17 @@ export default async function Central({
       return (
         <>
           <section>
-            <h2>Hoje · {apps.filter((a) => a.status === "NO_SHOW").length} faltas</h2>
+            <form>
+              <input type="hidden" name="area" value="agenda" />
+              <label>
+                Data
+                <input name="date" type="date" defaultValue={chosen} />
+              </label>
+              <button>Consultar</button>
+            </form>
+            <h2>
+              {date(focusDay)} · {apps.filter((a) => a.status === "NO_SHOW").length} faltas
+            </h2>
             {apps.map((a) => {
               const delay = Math.max(0, Math.floor((+now - +a.startsAt) / 60000));
               const prev = apps.filter(
@@ -578,6 +604,35 @@ export default async function Central({
                       </form>
                     </details>
                   )}
+                  {pro &&
+                    ["SCHEDULED", "CONFIRMED"].includes(a.status) &&
+                    a.startsAt > now &&
+                    ws.waitlist
+                      .filter((w) => compatible(w, a))
+                      .map((w) => {
+                        const enrolled = permits.some((r) => r.subject === a.id + "/" + w.id);
+                        return (
+                          <details key={w.id}>
+                            <summary>
+                              {enrolled ? "Encaixe autorizado" : "Se houver cancelamento"} ·{" "}
+                              {w.customerName}
+                            </summary>
+                            <form action={action}>
+                              <input type="hidden" name="id" value={a.id} />
+                              <input type="hidden" name="waiting" value={w.id} />
+                              {!enrolled && (
+                                <label>
+                                  <input type="checkbox" name="consent" required />O cliente da fila
+                                  autorizou a reserva automática deste horário com este profissional.
+                                </label>
+                              )}
+                              <button name="op" value={enrolled ? "withdraw" : "reserve"}>
+                                {enrolled ? "Revogar autorização" : "Ativar encaixe automático"}
+                              </button>
+                            </form>
+                          </details>
+                        );
+                      })}
                   {pro && a.status === "CHECKED_IN" && (
                     <form action={action}>
                       <input name="id" type="hidden" value={a.id} />
@@ -610,7 +665,7 @@ export default async function Central({
                     ws.waitlist
                       .filter(
                         (w) =>
-                          w.requestedDate === today &&
+                          w.requestedDate === chosen &&
                           (!w.serviceId || w.serviceId === a.serviceId) &&
                           (!w.barberId || w.barberId === a.barberId) &&
                           (!w.unitId || w.unitId === a.unitId),
@@ -1029,6 +1084,20 @@ export default async function Central({
         </div>
       );
     }
+    const reportSetting = await prisma.centralItem.findUnique({
+      where: { shop_kind_subject: { shop, kind: "daily", subject: actor } },
+    });
+    const lastReport = await prisma.grommaAiDelivery.findFirst({
+      where: { ...scope, kind: "OWNER_REPORT", key: { startsWith: "OWNER_REPORT:" + actor + ":" } },
+      orderBy: { createdAt: "desc" },
+      select: { status: true, createdAt: true },
+    });
+    const { destination } = await import("@/lib/central-mail");
+    const verified = destination(shop, actor);
+    const ready =
+      verified &&
+      process.env.META_EMBEDDED_SIGNUP_APPROVED === "true" &&
+      !!process.env.GROMMA_REPORT_TEMPLATE;
     const visits = await prisma.appointment.findMany({
       where: { ...scope, startsAt: { gte: since, lt: end }, status: { not: "CANCELED" } },
       select: { startsAt: true, status: true },
@@ -1053,6 +1122,36 @@ export default async function Central({
           <p>Entradas · {money(received)}</p>
           <p>Saldo desde segunda · {money(week)}</p>
           <p>Caixa calculado pelos lançamentos pagos.</p>
+          {session.type === "TENANT" && session.role === "OWNER" && (
+            <details>
+              <summary>WhatsApp diário · 9h</summary>
+              <p>
+                {ready
+                  ? "Destino verificado · final " + verified.slice(-4)
+                  : "Aguardando número verificado e modelo aprovado na Meta."}
+              </p>
+              <form action={action}>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="confirm"
+                    defaultChecked={reportSetting?.data === "true"}
+                    disabled={!ready && reportSetting?.data !== "true"}
+                  />
+                  Autorizo receber o movimento financeiro do dia anterior no meu telefone de proprietário.
+                </label>
+                <button name="op" value="daily" disabled={!ready && reportSetting?.data !== "true"}>
+                  Salvar preferência
+                </button>
+              </form>
+              {lastReport && (
+                <p>
+                  Última tentativa · {date(lastReport.createdAt)} ·{" "}
+                  {lastReport.status === "SENT" ? "Aceita pela Meta" : "Verificar entrega"}
+                </p>
+              )}
+            </details>
+          )}
           <Daily
             summary={[
               business + " · " + date(now),

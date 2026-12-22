@@ -328,6 +328,12 @@ export async function updateAppointmentStatus(formData: FormData) {
     redirect(agendaReturnHref(tenantCode, formData, { erro: "agenda-status" }));
   }
 
+  if(action==="cancel"&&appointment.startsAt>new Date()){
+    try{
+      const {offerCancelledSlot}=await import("@/lib/central-waitlist");
+      await offerCancelledSlot(shop.id,tenantCode,appointmentId);
+    }catch{console.warn("Lista de espera indisponível após cancelamento.");}
+  }
   revalidatePath(path);
   redirect(agendaReturnHref(tenantCode, formData, { ok: "agenda-status" }));
 }

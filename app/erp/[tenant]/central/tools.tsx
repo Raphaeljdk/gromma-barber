@@ -223,7 +223,17 @@ export function Refresh({ ids }: { ids: string[] }) {
     previous = useRef(ids),
     [msg, set] = useState("");
   useEffect(() => {
-    if (ids.some((id) => !previous.current.includes(id))) set("Novo agendamento recebido.");
+    if (ids.some((id) => !previous.current.includes(id))) {
+      set("Novo agendamento recebido.");
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification("Gromma · Novo agendamento", {
+            body: "Confira sua agenda na Central.",
+            tag: "gromma-agenda",
+          });
+        } catch {}
+      }
+    }
     previous.current = ids;
   }, [ids]);
   useEffect(() => {
@@ -232,7 +242,26 @@ export function Refresh({ ids }: { ids: string[] }) {
     }, 45000);
     return () => clearInterval(timer);
   }, [router]);
-  return <p role="status">{msg}</p>;
+  return (
+    <>
+      <p role="status">{msg}</p>
+      <button
+        onClick={async () => {
+          try {
+            set(
+              "Notification" in window && (await Notification.requestPermission()) === "granted"
+                ? "Avisos ativos enquanto a tela estiver aberta."
+                : "Avisos disponíveis apenas no painel.",
+            );
+          } catch {
+            set("Use os avisos do painel.");
+          }
+        }}
+      >
+        Ativar avisos de agenda
+      </button>
+    </>
+  );
 }
 export function Print() {
   return <button onClick={() => window.print()}>Imprimir certificado</button>;

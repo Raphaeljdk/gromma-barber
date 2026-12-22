@@ -65,7 +65,26 @@ export async function save(tenant: string, form: FormData) {
             update: { actor, data, created: new Date() },
           });
         }
-        if (op === "home" && session.type === "TENANT") {
+        if (op === "daily" && session.type === "TENANT" && session.role === "OWNER") {
+          area = "resumo";
+          const enabled = field("confirm") === "on";
+          if (enabled) {
+            const { destination } = await import("@/lib/central-mail");
+            const { brazilPhone } = await import("@/lib/gromma-ai/policy");
+            const user = await tx.shopUser.findFirstOrThrow({
+              where: { ...{ id: actor, barberShopId: shop }, role: "OWNER", active: true },
+            });
+            const number = destination(shop, actor);
+            if (!number || number !== brazilPhone(user.phone || "")) throw Error();
+          }
+          const key = { shop, kind: "daily", subject: actor },
+            data = String(enabled);
+          await tx.centralItem.upsert({
+            where: { shop_kind_subject: key },
+            create: { ...key, actor, data },
+            update: { data, created: new Date() },
+          });
+        } else if (op === "home" && session.type === "TENANT") {
           area = homeArea(id, owner, pro) || "profissional";
           await record("preferences", actor, {
             home: homeArea(field("home"), owner, pro),
@@ -98,7 +117,37 @@ export async function save(tenant: string, form: FormData) {
           }
           await record("pass", actor + "/" + id, { course: id });
         } else if (owner) {
-          if (op === "approveLeave" || op === "denyLeave") {
+          if ((op === "reserve" || op === "withdraw") && pro) {
+            area = "agenda";
+            const waiting = field("waiting"),
+              subject = id + "/" + waiting;
+            if (op === "withdraw")
+              await tx.centralItem.deleteMany({ where: { shop, kind: "reserve", subject } });
+            else {
+              const { binding, compatible } = await import("@/lib/central-waitlist");
+              const a = await tx.appointment.findFirstOrThrow({
+                where: {
+                  id,
+                  barberShopId: shop,
+                  status: { in: ["SCHEDULED", "CONFIRMED"] },
+                  startsAt: { gt: new Date() },
+                },
+              });
+              const info = await tx.barberShop.findUniqueOrThrow({
+                where: { id: shop },
+                select: { enabledFeatures: true },
+              });
+              const w = readWorkspace(info.enabledFeatures).waitlist.find((r) => r.id === waiting);
+              if (
+                !w ||
+                !compatible(w, a) ||
+                !readTotems(info.enabledFeatures)[a.unitId]?.enabled ||
+                field("consent") !== "on"
+              )
+                throw Error();
+              await record("reserve", subject, { waiting, hash: binding(w, a) });
+            }
+          } else if (op === "approveLeave" || op === "denyLeave") {
             area = "agenda";
             const request = await tx.centralItem.findFirstOrThrow({ where: { id, shop, kind: "leave" } });
             const data = JSON.parse(request.data);

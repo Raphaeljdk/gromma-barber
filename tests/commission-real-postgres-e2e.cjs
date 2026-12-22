@@ -230,6 +230,27 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const {save}=load("app/erp/[tenant]/central/actions.ts");
     const central=async(data,status)=>assert.rejects(save(tenant,form(data)),err=>err.destination?.endsWith("status="+status));
     const original=viewer;
+    const {slots,accessTotem}=load("lib/totem-booking.ts");
+    const {offerCancelledSlot}=load("lib/central-waitlist.ts");
+    const forWaiting=await prisma.customer.create({data:{barberShopId:shop.id,unitId:unit.id,name:"Reserva automática QA",phone:"11993336666"}});
+    const ctx=await accessTotem(prisma,access);
+    let choice,daySlot;
+    for(let offset=7;offset<15&&!choice;offset++){
+     daySlot=new Date(+dayStart+offset*86400000).toISOString().slice(0,10);
+     choice=(await slots(prisma,ctx,service.id,barber.id,daySlot)).slots[0];
+    }
+    assert.ok(choice);
+    const scheduled=new Date(daySlot+"T"+choice.time+":00-03:00");
+    const vacated=await prisma.appointment.create({data:{barberShopId:shop.id,unitId:unit.id,customerId:c2.id,barberId:barber.id,serviceId:service.id,startsAt:scheduled,endsAt:new Date(+scheduled+1800000),status:"CONFIRMED"}});
+    ctx.ws.waitlist.push({id:"wait",customerName:forWaiting.name,phone:forWaiting.phone,unitId:unit.id,serviceId:service.id,requestedDate:daySlot,notes:"",createdAt:new Date().toISOString()});
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(ctx.shop.enabledFeatures,ctx.ws)}});
+    await central({op:"reserve",id:vacated.id,waiting:"wait"},"erro");
+    await central({op:"reserve",id:vacated.id,waiting:"wait",consent:"on"},"salvo");
+    await prisma.appointment.update({where:{id:vacated.id},data:{status:"CANCELED"}});
+    assert.equal(await offerCancelledSlot(shop.id,tenant,vacated.id),true);
+    assert.equal(await offerCancelledSlot(shop.id,tenant,vacated.id),false);
+    assert.equal(await prisma.appointment.count({where:{barberShopId:shop.id,customerId:forWaiting.id,startsAt:scheduled,status:"CONFIRMED"}}),1);
+    console.log("OK reserva automática autorizada sem repetição");
     viewer={...original,role:"BARBER",email:barber.email,userId:barber.id};
     await central({op:"course",title:"QA",question:"Teste",a:"1",b:"2",answer:"b"},"erro");
     const leaveDate=new Date(Date.now()+4*86400000).toISOString().slice(0,10);
