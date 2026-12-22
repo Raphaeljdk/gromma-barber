@@ -36,3 +36,21 @@ test("Check-in consulta somente o dia atual por telefone ou CPF, cria comanda au
  await assert.rejects(locateCheckout(tx,ctx,"","52998224725","wrong"));const result=await locateCheckout(tx,ctx,"","52998224725","ok");assert.equal(result.total,50);assert.equal(result.items[0].description,"Corte");
  ambiguous=true;await assert.rejects(locateCheckout(tx,ctx,"11990004321",""));assert.equal(creates,1);
 });
+
+test("O layout de cada filial é independente do tema e dos demais totens",()=>{
+  const {readTotems,totemRoot,totemLayout,totemLayouts}=mod.exports;
+  const cfg={token:"a".repeat(64),name:"Centro",logo:"",accent:"#123456",enabled:true};
+  const original=totemRoot({operations:{keep:true}},"centro",cfg);
+  assert.equal(readTotems(original).centro.layout,"gallery");
+  assert.equal(totemLayout("desconhecido"),"gallery");
+  assert.deepEqual(totemLayouts,["gallery","list","featured","split"]);
+  for(const layout of totemLayouts) {
+    const updated=totemRoot(original,"norte",{...cfg,token:"b".repeat(64),layout});
+    const {centro,norte}=readTotems(updated);
+    assert.equal(centro.layout,"gallery");
+    assert.equal(centro.token,cfg.token);
+    assert.equal(norte.layout,layout);
+    assert.equal(norte.accent,cfg.accent);
+    assert.deepEqual(updated.operations,{keep:true});
+  }
+});

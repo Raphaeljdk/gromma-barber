@@ -1,12 +1,58 @@
 "use client";
 import {useState,useEffect,useRef} from "react";
 import {useRouter} from "next/navigation";
-import {Palette,ImageIcon,Monitor,TabletSmartphone,Scissors,Check,RotateCcw,AlignLeft,AlignCenter,AlignRight} from "lucide-react";
+import {Palette,ImageIcon,Monitor,TabletSmartphone,PanelsTopLeft,Scissors,Check,RotateCcw,AlignLeft,AlignCenter,AlignRight} from "lucide-react";
 import {saveTotemEditor} from "@/app/erp/[tenant]/totem-settings-actions";
-import {totemAppearance,color,type TotemConfig} from "@/lib/totem-config";
+import {totemAppearance,color,totemLayout,totemLayouts,type TotemLayout,type TotemConfig} from "@/lib/totem-config";
 import {totemStyle,contrastRatio} from "@/lib/totem-theme";
 import {contrastText} from "@/lib/totem-booking-model";
-import {modules} from "./totem-modules";
+import {KioskMenu, KioskWelcome} from "./kiosk-menu";
+const layoutInfo = {
+ gallery: ["Galeria", "Três cartões com ilustrações"],
+ list: ["Lista", "Opções em linhas compactas"],
+ featured: ["Destaque", "Agendamento em primeiro plano"],
+ split: ["Dividido", "Marca e serviços lado a lado"],
+} satisfies Record<TotemLayout, [string,string]>;
+
+function LayoutChooser({value,change}:{value:TotemLayout;change:(layout:TotemLayout)=>void}) {
+ return <section className="card ta-section">
+   <div className="ta-section-title"><PanelsTopLeft size={20}/><div>
+     <h3>Layout do totem</h3><p>Escolha como organizar o menu desta filial. Suas cores e seu logotipo serão mantidos.</p>
+   </div></div>
+   <div className="ta-layouts" role="group" aria-label="Modelos do menu">
+     {totemLayouts.map(id=><button key={id} type="button" aria-pressed={value===id}
+       onClick={()=>change(id)}>
+       <span className="ta-wire" data-model={id} aria-hidden="true"><i/><i/><i/><i/></span>
+       <strong>{layoutInfo[id][0]} {value===id&&<Check size={15} aria-hidden="true"/>}</strong>
+       <small>{layoutInfo[id][1]}</small>
+     </button>)}
+   </div>
+ </section>;
+}
+
+// Render the public menu at device width, then scale only its preview.
+function MenuPreview({device,children}:{device:string;children:React.ReactNode}) {
+ const frame=useRef<HTMLDivElement>(null);
+ const canvas=useRef<HTMLDivElement>(null);
+ const width=device==="tablet"?768:1280;
+ useEffect(()=>{
+   const host=frame.current,screen=canvas.current;
+   if(!host||!screen)return;
+   const resize=()=>{
+     const scale=host.clientWidth/width;
+     screen.style.transform="scale("+scale+")";
+     host.style.height=Math.ceil(screen.offsetHeight*scale)+"px";
+   };
+   resize();
+   const observer=new ResizeObserver(resize);
+   observer.observe(host);
+   observer.observe(screen);
+   return ()=>observer.disconnect();
+ },[width]);
+ return <div className={"ta-device "+device}>
+   <div className="ta-viewport" ref={frame}><div className="ta-canvas" ref={canvas} style={{width}}>{children}</div></div>
+ </div>;
+}
 type Initial=Omit<TotemConfig,"token">;
 const defaults=totemAppearance({});
 const presets=[
@@ -54,7 +100,7 @@ export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenant
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(saving.current)return;const data=new FormData(event.currentTarget);
   // Send canonical values from state, not transient text input drafts.
-  for(const [key,value] of Object.entries({...colors,name:draft.name,welcome:draft.welcome,logoPosition:draft.logoPosition,logoSize:draft.logoSize,buttonTextMode:draft.buttonText?"custom":"auto"}))data.set(key,String(value));
+  for(const [key,value] of Object.entries({...colors,layout:totemLayout(draft.layout),name:draft.name,welcome:draft.welcome,logoPosition:draft.logoPosition,logoSize:draft.logoSize,buttonTextMode:draft.buttonText?"custom":"auto"}))data.set(key,String(value));
   saving.current=true;P(true);M(null);
   try{
    const file=fileInput.current?.files?.[0];
@@ -68,6 +114,7 @@ export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenant
  return <form onSubmit={submit} className="ta-editor">
  <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="unitId" value={unitId}/><input type="hidden" name="mode" value="save"/>
  <fieldset className="ta-controls" disabled={pending}>
+ <LayoutChooser value={totemLayout(draft.layout)} change={id=>set("layout",id)}/><button type="button" className="ta-preview-jump" onClick={()=>document.getElementById("totem-preview")?.scrollIntoView({block:"start"})}>Ver prévia do totem</button>
  <section className="card ta-section"><div className="ta-section-title"><ImageIcon size={20}/><div><h3>Identidade visual</h3><p>Nome, mensagem e marca da filial.</p></div></div>
  <label>Nome exibido<input className="input" name="name" maxLength={100} required value={draft.name} onChange={e=>set("name",e.target.value)}/></label>
  <label>Mensagem de boas-vindas<textarea className="input" name="welcome" rows={3} maxLength={400} value={draft.welcome} onChange={e=>set("welcome",e.target.value)}/></label>
@@ -85,9 +132,9 @@ export function TotemAppearanceEditor({tenantCode,unitId,branch,initial}:{tenant
  <button type="button" className="btn secondary" onClick={()=>D(old=>({...old,...defaults}))}><RotateCcw size={15}/> Restaurar cores padrão</button>
  {ratio<4.5&&<p className="ta-warning" role="status">Atenção: há combinações de texto e fundo com contraste baixo. Ajuste as cores para facilitar a leitura.</p>}
  </section>
- <section className="card ta-section"><label className="ta-check"><input type="checkbox" name="enabled" checked={draft.enabled} onChange={e=>set("enabled",e.target.checked)}/> Ativar link de agendamento coletivo</label><SaveButton pending={pending}/>{message&&<p role={message.ok?"status":"alert"} className={message.ok?"ta-saved":"ta-warning"}>{message.text}</p>}</section>
+ <section className="card ta-section"><label className="ta-check"><input type="checkbox" name="enabled" checked={draft.enabled} onChange={e=>set("enabled",e.target.checked)}/> Ativar totem de autoatendimento</label><SaveButton pending={pending}/>{message&&<p role={message.ok?"status":"alert"} className={message.ok?"ta-saved":"ta-warning"}>{message.text}</p>}</section>
  </fieldset>
- <aside className="card ta-preview-panel"><div className="ta-section-title"><Monitor size={20}/><div><h3>Prévia em tempo real</h3><p>As mudanças abaixo são salvas ao confirmar.</p></div></div><div className="ta-segments"><button type="button" aria-pressed={device==="tablet"} onClick={()=>V("tablet")}><TabletSmartphone size={16}/> Tablet</button><button type="button" aria-pressed={device==="desktop"} onClick={()=>V("desktop")}><Monitor size={16}/> Computador</button></div>
- <div className={"ta-preview-frame "+device}><div data-totem-brand className="gromma-kiosk ta-live-preview" style={totemStyle(draft)}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:draft.logoPosition==="left"?"flex-start":draft.logoPosition==="right"?"flex-end":"center"}}>{logo?<img src={logo} alt="Logotipo" style={{width:draft.logoSize,height:draft.logoSize}}/>:<Scissors size={42}/>}</div><p>{branch}</p><h1>{draft.name||"Sua barbearia"}</h1><p>{draft.welcome}</p></header><h2>Como podemos ajudar?</h2><div className="kiosk-modules">{modules.map(m=><button type="button" key={m.id} tabIndex={-1} aria-disabled="true"><m.icon size={28}/><strong>{m.title}</strong><span>{m.description}</span></button>)}</div><footer>Autoatendimento · Gromma Barber</footer></div></div></div>
- <small className="muted">Prévia visual, sem realizar agendamentos. O link mantém a última configuração salva.</small></aside></form>;
+ <aside id="totem-preview" className="card ta-preview-panel"><div className="ta-section-title"><Monitor size={20}/><div><h3>Prévia em tempo real</h3><p>{branch} · {layoutInfo[totemLayout(draft.layout)][0]}</p></div></div><div className="ta-segments"><button type="button" aria-pressed={device==="tablet"} onClick={()=>V("tablet")}><TabletSmartphone size={16}/> Tablet</button><button type="button" aria-pressed={device==="desktop"} onClick={()=>V("desktop")}><Monitor size={16}/> Computador</button></div>
+ <MenuPreview device={device}><div data-totem-brand data-layout={totemLayout(draft.layout)} data-stage="home" className="gromma-kiosk" style={totemStyle(draft)}><div className="kiosk-shell"><header><div className="kiosk-logo" style={{justifyContent:draft.logoPosition==="left"?"flex-start":draft.logoPosition==="right"?"flex-end":"center"}}>{logo?<img src={logo} alt="Logotipo" style={{width:draft.logoSize,height:draft.logoSize}}/>:<Scissors size={42}/>}</div><KioskWelcome branch={branch} name={draft.name||"Sua barbearia"} welcome={draft.welcome}/></header><h2>Como podemos ajudar?</h2><KioskMenu/><footer>Autoatendimento · Gromma Barber</footer></div></div></MenuPreview>
+ <small className="muted">A prévia não registra atendimentos. Clique em “Salvar personalização” para aplicar ao totem.</small></aside></form>;
 }

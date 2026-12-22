@@ -247,6 +247,11 @@ export async function updateAppointmentStatus(formData: FormData) {
       // Uma comanda aberta ainda não recebeu pagamento. Cancelá-la junto à
       // reserva impede pendências financeiras ou reabertura acidental.
       // O registro e os itens permanecem disponíveis no histórico/auditoria.
+      if(isAbandonment){
+        const {advanceOf,assertMutable}=await import("@/lib/counter");
+        if(await advanceOf(tx,shop.id,appointment.id)>0)throw Error("Sinal pendente de devolução");
+        if(appointment.command)await assertMutable(tx,shop.id,appointment.command.id);
+      }
       if (isAbandonment && appointment.command) {
         const canceled = await tx.serviceCommand.updateMany({
           where: {
@@ -328,6 +333,12 @@ export async function updateAppointmentStatus(formData: FormData) {
     redirect(agendaReturnHref(tenantCode, formData, { erro: "agenda-status" }));
   }
 
+  if(action==="cancel"&&appointment.startsAt>new Date()){
+    try{
+      const {offerCancelledSlot}=await import("@/lib/central-waitlist");
+      await offerCancelledSlot(shop.id,tenantCode,appointmentId);
+    }catch{console.warn("Lista de espera indisponível após cancelamento.");}
+  }
   revalidatePath(path);
   redirect(agendaReturnHref(tenantCode, formData, { ok: "agenda-status" }));
 }

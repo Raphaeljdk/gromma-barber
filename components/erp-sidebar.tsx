@@ -1,5 +1,6 @@
 "use client";
 
+import {centralTabs} from "@/lib/central-model";
 import Link from "next/link";
 import { GrommaLogo } from "@/components/gromma-logo";
 import {
@@ -39,6 +40,14 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { usePathname, useRouter } from "next/navigation";
 import { ERP_NAVIGATION, ERP_NAVIGATION_EXTRA, isFixedNavigationSector, primaryNavigationItemId, type ErpNavigationNode, type ErpNavigationSector } from "@/lib/erp-navigation";
 
+function CentralFavorites({base,email,owner,pro,account}:{base:string;email:string;owner:boolean;pro:boolean;account:boolean}){
+ const [items,setItems]=useState<string[]>([]);
+ useEffect(()=>{
+  function update(){try{const saved=JSON.parse(localStorage.getItem(base+email+"-favoritos")||"[]");setItems(Array.isArray(saved)?saved:[])}catch{setItems([])}}
+  update();window.addEventListener("pageshow",update);return()=>window.removeEventListener("pageshow",update);
+ },[base,email]);
+ return <>{centralTabs(owner,pro,account).filter(([key])=>items.includes(key)).map(([key,label])=><Link key={key} href={base+"/central?area="+key} className="erp-nav-item" prefetch={false}><Star size={16}/>{label}</Link>)}</>;
+}
 type Props = {
   business: string;
   tenantCode: string;
@@ -391,6 +400,8 @@ export function ErpSidebar({
               </div>}
             </div>;
           })}
+          <Link className="erp-nav-item" href={`/erp/${encodeURIComponent(tenantCode)}/central`} prefetch={false}><LayoutDashboard size={17}/> Central Gromma</Link>
+          <CentralFavorites base={`/erp/${encodeURIComponent(tenantCode)}`} email={email} owner={isOwner||viewerType==="ADMIN"} pro={planKey==="PRO"} account={viewerType==="TENANT"}/>
         </nav>
 
         <div className="erp-sidebar-bottom">

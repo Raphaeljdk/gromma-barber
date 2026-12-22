@@ -49,6 +49,8 @@ export async function calculateCommission(prisma: PrismaClient | Prisma.Transact
           description:item.description,quantity:Number(item.quantity),base,productCategory});
         continue;
       }
+      // A parcela liquidada pelo provedor não volta para a folha manual.
+      if(receipt.serviceSettlement?.userId===userId&&receipt.serviceSettlement.cents>0)continue;
       // O percentual específico do serviço prevalece sobre a regra geral.
       const individualRate=serviceId?options?.workspace.professionalProfiles[userId]?.services?.[serviceId]:undefined;
       const percent=individualRate!==undefined?individualRate:

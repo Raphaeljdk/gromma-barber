@@ -32,3 +32,266 @@ html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card
 .kiosk-check-method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kiosk-check-method button{font-weight:700!important}
 
 html[data-theme] .tenant-erp .agenda-interactive .agenda-readable-card[data-card-size=medium] .agenda-signals{display:none!important}
+
+/* Public kiosk and the live tenant preview share the same menu. */
+html body .gromma-kiosk[data-totem-brand] {
+  --k-line: color-mix(in srgb,var(--kiosk-text) 19%,transparent);
+  --k-type: var(--studio-type,"Arial Narrow",sans-serif);
+  font-variant-numeric: tabular-nums;
+  padding: clamp(16px,3.4vw,48px);
+  container-type: inline-size;
+  touch-action: manipulation;
+}
+.gromma-kiosk[data-totem-brand] .kiosk-shell {
+  width: min(100%,1080px);
+  min-width: 0;
+  gap: clamp(16px,2.4vw,32px);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.gromma-kiosk[data-totem-brand] header {display: grid;gap:8px;justify-items:center}
+.gromma-kiosk[data-totem-brand] header :is(h1,p),.gromma-kiosk[data-totem-brand] .kiosk-shell p {margin:0}
+.gromma-kiosk[data-totem-brand] header h1 {
+  font:400 clamp(36px,5.6vw,68px)/1.04 var(--k-type);
+  letter-spacing:-.025em;text-transform:uppercase;
+}
+.gromma-kiosk .kiosk-branch,.gromma-kiosk[data-totem-brand] footer {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:13px;letter-spacing:.04em;line-height:1.5;
+}
+.gromma-kiosk .kiosk-branch {text-transform:uppercase}
+.gromma-kiosk .kiosk-welcome {font-size:clamp(15px,1.6vw,19px);line-height:1.45}
+.gromma-kiosk[data-totem-brand] footer {border-top:1px solid var(--k-line);padding-top:18px;text-align:center}
+.gromma-kiosk[data-totem-brand] .kiosk-shell > h2 {
+  display:flex;align-items:center;justify-content:center;gap:20px;
+  font:400 clamp(21px,2.5vw,30px)/1.2 var(--k-type);text-transform:uppercase;
+}
+.gromma-kiosk .kiosk-shell > h2::before,.gromma-kiosk .kiosk-shell > h2::after {
+  content:"";flex:1;border-top:1px solid var(--k-line)
+}
+html[data-theme] body [data-totem-brand].gromma-kiosk .kiosk-modules button {
+  position:relative;align-content:center;justify-items:center;text-align:center;
+  min-height:clamp(252px,26vw,314px);padding:30px 20px;
+  border:1px solid var(--k-line)!important;border-radius:18px;box-shadow:none;
+  gap:10px;min-width:0;
+}
+html[data-theme] body [data-totem-brand].gromma-kiosk .kiosk-modules button:is(:hover,:focus-visible,:active){
+  border-color:var(--kiosk-accent)!important;transform:none
+}
+.gromma-kiosk .kiosk-modules .kiosk-symbol {width:clamp(94px,10vw,132px);margin:5px auto 12px}
+.gromma-kiosk .kiosk-modules .kiosk-index {position:absolute;top:21px;left:21px;font:400 16px var(--k-type);letter-spacing:.08em}
+.gromma-kiosk .kiosk-modules .kiosk-go {position:absolute;top:16px;right:16px;border:1px solid var(--k-line);border-radius:50%;display:grid;place-items:center;width:38px;height:38px}
+.gromma-kiosk[data-totem-brand] .kiosk-modules strong {font:400 clamp(24px,2.5vw,34px)/1.08 var(--k-type);text-transform:uppercase;letter-spacing:-.015em}
+.gromma-kiosk .kiosk-caption {font-size:clamp(14px,1.4vw,16px);line-height:1.4}
+html[data-theme] body .gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-shell {max-width:780px;gap:16px}
+.gromma-kiosk[data-stage]:not([data-stage=home]) header {gap:4px}
+.gromma-kiosk[data-stage]:not([data-stage=home]) header h1 {font-size:28px}
+.gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-welcome {display:none}
+.gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-logo :is(img,svg) {max-height:50px}
+.gromma-kiosk[data-stage] .kiosk-route {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.gromma-kiosk .kiosk-route strong {font:400 21px var(--k-type);text-transform:uppercase;text-align:center}
+.gromma-kiosk .kiosk-route small {justify-self:end}
+.gromma-kiosk .kiosk-route progress {grid-column:1/-1;width:100%;height:4px;appearance:none;border:none;accent-color:var(--kiosk-accent);border-radius:999px;overflow:hidden;background:var(--k-line)}
+.gromma-kiosk .kiosk-route progress::-webkit-progress-bar {background:transparent}
+.gromma-kiosk .kiosk-route progress::-webkit-progress-value {background:var(--kiosk-accent)}
+.gromma-kiosk .kiosk-route progress::-moz-progress-bar {background:var(--kiosk-accent)}
+html[data-theme] body .gromma-kiosk[data-stage] :is(form,.kiosk-panel,button,input,select,summary) {
+  border-color:var(--k-line)!important;min-width:0;
+}
+.gromma-kiosk[data-stage] :is(button,summary,input,select) {min-height:52px;padding:12px 16px;border-radius:12px;font-size:17px}
+.gromma-kiosk[data-stage] :is(button,summary) {font-weight:550}
+.gromma-kiosk[data-stage] button[hidden] {display:none}
+.gromma-kiosk[data-stage] button:disabled {cursor:not-allowed}
+.gromma-kiosk[data-stage] button.kiosk-primary:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;min-height:56px}
+.gromma-kiosk[data-stage] .kiosk-back {padding:8px 15px;border-radius:999px}
+.gromma-kiosk[data-stage] :is(form,.kiosk-panel) h2 {font:400 clamp(25px,3vw,32px)/1.12 var(--k-type);text-transform:uppercase}
+.gromma-kiosk[data-stage] .kiosk-shell > button:not(.kiosk-primary) {justify-self:start;padding:8px 16px}
+.gromma-kiosk[data-stage=identify] .kiosk-shell > form {width:min(100%,490px);justify-self:center;text-align:center}
+.gromma-kiosk[data-stage=identify] input {font-size:clamp(22px,3vw,30px);text-align:center;letter-spacing:.04em}
+.gromma-kiosk[data-stage=identify] label {font-size:14px}
+.gromma-kiosk .kiosk-pad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gromma-kiosk .kiosk-pad button {font-size:24px;line-height:1.1;padding:8px;display:grid;place-items:center}
+.gromma-kiosk .kiosk-pad button:nth-child(10){font-size:15px}
+html[data-theme] body .gromma-kiosk[data-stage] button:active:not(:disabled) {outline:2px solid var(--kiosk-accent);outline-offset:-3px}
+.gromma-kiosk .kiosk-pager {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.gromma-kiosk .kiosk-pager span {white-space:nowrap}
+.gromma-kiosk .kiosk-days {grid-template-columns:repeat(7,minmax(0,1fr))}
+.gromma-kiosk .kiosk-days button {padding:10px 4px}
+.gromma-kiosk .kiosk-days strong {font-size:21px}
+.gromma-kiosk .kiosk-days span {font-size:13px}
+.gromma-kiosk[data-stage] .kiosk-visit {display:flex;gap:14px;align-items:center;border:1px solid var(--k-line);border-radius:12px;padding:16px;cursor:pointer}
+.gromma-kiosk[data-stage] .kiosk-visit:has(:checked) {outline:2px solid var(--kiosk-accent)}
+.gromma-kiosk[data-stage] .kiosk-visit input {appearance:auto;width:23px;min-height:23px;flex:none;margin:0;accent-color:var(--kiosk-accent)}
+.gromma-kiosk .kiosk-receipt {margin:0}
+.gromma-kiosk .kiosk-receipt div {display:flex;gap:16px;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--k-line)}
+.gromma-kiosk .kiosk-receipt dd {margin:0;text-align:right;font-weight:600}
+.gromma-kiosk .kiosk-receipt small {display:block;margin-top:3px}
+.gromma-kiosk .kiosk-receipt .kiosk-total {font-size:clamp(21px,3vw,28px);border-bottom:0}
+.gromma-kiosk .kiosk-bill summary.kiosk-primary {cursor:pointer;background:transparent!important;color:inherit!important;border:1px solid var(--k-line);font-weight:600;line-height:1.6}
+.gromma-kiosk .kiosk-bill details[open] summary {margin-bottom:12px}
+.gromma-kiosk .kiosk-bill details .kiosk-check-method {grid-template-columns:repeat(3,minmax(0,1fr))}
+.gromma-kiosk .kiosk-bill details button {padding-inline:8px}
+.gromma-kiosk[data-stage] .kiosk-success {gap:20px;padding-block:38px}
+.gromma-kiosk[data-stage] .kiosk-success .kiosk-primary {width:min(100%,360px)}
+@container (max-width: 730px) {
+  html[data-theme] body .gromma-kiosk[data-totem-brand] .kiosk-modules {grid-template-columns:1fr!important;gap:12px}
+  html[data-theme] body .gromma-kiosk[data-totem-brand] .kiosk-modules button {
+    min-height:112px;grid-template-columns:clamp(50px,16cqw,84px) minmax(0,1fr) 34px;
+    text-align:left;justify-items:start;column-gap:14px;row-gap:6px;padding:18px 14px;
+  }
+  .gromma-kiosk .kiosk-modules .kiosk-index {display:none}
+  .gromma-kiosk .kiosk-modules .kiosk-symbol {grid-row:1/3;width:100%;margin:0;align-self:center}
+  .gromma-kiosk .kiosk-modules .kiosk-go {position:static;grid-column:3;grid-row:1/3;align-self:center;width:32px;height:32px}
+  .gromma-kiosk .kiosk-modules .kiosk-caption {grid-column:2}
+  .gromma-kiosk[data-stage] .kiosk-days {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width: 460px) {
+  .gromma-kiosk[data-stage] .kiosk-route {grid-template-columns:1fr auto}
+  .gromma-kiosk[data-stage] .kiosk-route strong {grid-row:1;grid-column:2}
+  .gromma-kiosk[data-stage] .kiosk-route small {grid-column:1/-1;justify-self:center}
+  .gromma-kiosk[data-stage] :is(button,summary,input,select) {font-size:16px;padding-inline:10px}
+  .gromma-kiosk .kiosk-modules .kiosk-caption {font-size:13px}
+  .gromma-kiosk[data-stage] .kiosk-pad button {font-size:21px}
+  .gromma-kiosk[data-stage] .kiosk-pad button:nth-child(10) {font-size:14px}
+  .gromma-kiosk[data-totem-brand] .kiosk-modules strong {font-size:21px}
+}
+@media(max-height:820px){
+  html body .gromma-kiosk[data-stage]:not([data-stage=home]) {padding-block:12px}
+  .gromma-kiosk[data-stage]:not([data-stage=home]) header {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:12px}
+  .gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-logo {width:auto}
+  .gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-logo :is(img,svg) {max-height:36px}
+  .gromma-kiosk[data-stage=identify] .kiosk-shell > form {gap:10px;padding-block:14px}
+}
+
+.gromma-kiosk[data-totem-brand] .kiosk-caption {font-weight:400}
+.gromma-kiosk[data-stage] :is(input,select) {font-weight:400}
+.gromma-kiosk[data-stage] .kiosk-pad button:focus-visible {outline-offset:1px}
+@container (min-width: 460px) and (max-width:730px) {
+  html[data-theme] body .gromma-kiosk[data-stage] .kiosk-modules button {
+    min-height:144px;padding:24px 32px;column-gap:28px;grid-template-columns:104px 1fr 44px
+  }
+  .gromma-kiosk[data-stage] .kiosk-modules strong {font-size:30px}
+  .gromma-kiosk[data-stage] .kiosk-caption {font-size:17px}
+}
+@media(max-width:480px) {
+  html body .gromma-kiosk[data-stage=identify] {padding:12px}
+  html body .gromma-kiosk[data-stage=identify] .kiosk-shell {gap:10px}
+  .gromma-kiosk[data-stage=identify] .kiosk-shell > form {gap:8px;padding:12px}
+  .gromma-kiosk[data-stage=identify] header {display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+  .gromma-kiosk[data-stage=identify] .kiosk-logo {width:auto}
+  .gromma-kiosk[data-stage=identify] header h1 {font-size:22px}
+  .gromma-kiosk[data-stage=identify] .kiosk-pad button {min-height:46px}
+  .gromma-kiosk[data-stage=identify] .kiosk-route {gap:5px}
+  .gromma-kiosk[data-stage=identify] .kiosk-route strong {font-size:18px}
+}
+
+.gromma-kiosk[data-stage] .kiosk-bill .kiosk-check-method button {overflow-wrap:anywhere}
+@media (prefers-reduced-motion: no-preference) {
+  .gromma-kiosk[data-stage] .kiosk-modules button {transition:border-color 160ms ease}
+}
+
+.gromma-kiosk .kiosk-service-info {display:none}
+@media (max-width:540px) {
+  .gromma-kiosk .kiosk-service-info {display:block}
+  .gromma-kiosk[data-stage] .kiosk-route small {font-size:13px}
+}
+@media (max-height:820px) and (min-width:740px) {
+  .gromma-kiosk[data-stage] .kiosk-shell :is(.kiosk-panel, form) {gap:10px;padding:16px 22px}
+  .gromma-kiosk[data-stage] .kiosk-receipt div {padding-block:9px}
+  .gromma-kiosk[data-stage] .kiosk-visit {padding:12px 14px}
+  .gromma-kiosk[data-stage] fieldset {gap:9px}
+  html body .gromma-kiosk[data-stage]:not([data-stage=home]) .kiosk-shell {gap:11px}
+}
+
+/* Layout options only affect the initial menu. */
+html body .gromma-kiosk[data-layout=list] .kiosk-shell {max-width:820px}
+html[data-theme] body .gromma-kiosk[data-layout=list] .kiosk-modules {
+  grid-template-columns:1fr!important;gap:0;border-block:1px solid var(--k-line)
+}
+html[data-theme] body .gromma-kiosk[data-layout=list] .kiosk-modules button {
+  grid-template-columns:auto minmax(0,1fr) auto;
+  min-height:96px;gap:5px 20px;padding:18px 22px;
+  border:0!important;border-radius:0;justify-items:start;text-align:left
+}
+html[data-theme] body .gromma-kiosk[data-layout=list] .kiosk-modules button+button {border-top:1px solid var(--k-line)!important}
+.gromma-kiosk[data-layout=list] .kiosk-modules .kiosk-symbol {display:none}
+.gromma-kiosk[data-layout=list] .kiosk-modules .kiosk-index {
+  position:static;display:block;font-size:22px;align-self:center;grid-row:1/3;opacity:.7
+}
+.gromma-kiosk[data-layout=list] .kiosk-caption {grid-column:2}
+.gromma-kiosk[data-layout=list] .kiosk-go {position:static;grid-column:3;grid-row:1/3;align-self:center}
+.gromma-kiosk[data-layout=list] .kiosk-shell > h2::before,.gromma-kiosk[data-layout=list] .kiosk-shell > h2::after {display:none}
+html[data-theme] body .gromma-kiosk[data-layout=featured] .kiosk-modules {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px
+}
+html[data-theme] body .gromma-kiosk[data-layout=featured] .kiosk-modules button:first-child {
+  grid-row:1/3;border:2px solid var(--kiosk-accent)!important;
+  grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center
+}
+.gromma-kiosk[data-layout=featured] .kiosk-modules button:first-child .kiosk-symbol {width:min(50%,174px);grid-row:auto}
+.gromma-kiosk[data-layout=featured] button:first-child .kiosk-caption {grid-column:1}
+.gromma-kiosk[data-layout=featured] button:first-child .kiosk-go {position:absolute;grid-column:auto;grid-row:auto}
+@container (min-width:651px) {
+  html[data-theme] body .gromma-kiosk[data-layout=split] .kiosk-shell {
+    grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:22px 4%
+  }
+  .gromma-kiosk[data-layout=split] .kiosk-shell header {grid-row:1/3;padding-inline:8px}
+  .gromma-kiosk[data-layout=split] .kiosk-shell header h1 {font-size:clamp(40px,5cqw,72px)}
+  .gromma-kiosk[data-layout=split] .kiosk-shell footer {grid-column:1/-1}
+  html[data-theme] body .gromma-kiosk[data-layout=split] .kiosk-modules {grid-template-columns:1fr!important}
+  html[data-theme] body .gromma-kiosk:is([data-layout=split],[data-layout=featured]) .kiosk-modules button:not([data-layout=featured] button:first-child) {
+    grid-template-columns:clamp(58px,7cqw,92px) minmax(0,1fr) 36px;
+    justify-items:start;text-align:left;gap:6px 16px;min-height:138px;padding:20px 16px
+  }
+  .gromma-kiosk[data-layout=split] .kiosk-modules .kiosk-symbol,
+  .gromma-kiosk[data-layout=featured] button:not(:first-child) .kiosk-symbol {grid-row:1/3;align-self:center;width:100%;margin:0}
+  .gromma-kiosk[data-layout=split] .kiosk-modules .kiosk-index,
+  .gromma-kiosk[data-layout=featured] button:not(:first-child) .kiosk-index {display:none}
+  .gromma-kiosk[data-layout=split] .kiosk-modules .kiosk-go,
+  .gromma-kiosk[data-layout=featured] button:not(:first-child) .kiosk-go {position:static;grid-column:3;grid-row:1/3;align-self:center}
+  .gromma-kiosk:is([data-layout=split],[data-layout=featured]) .kiosk-caption {grid-column:2}
+}
+@container (max-width:650px) {
+  html[data-theme] body .gromma-kiosk[data-layout=featured] .kiosk-modules {grid-template-columns:1fr!important}
+  html[data-theme] body .gromma-kiosk[data-layout=featured] .kiosk-modules button:first-child {grid-row:auto;padding:16px}
+  .gromma-kiosk[data-layout=featured] .kiosk-modules button:first-child .kiosk-symbol {width:82px}
+  .gromma-kiosk[data-layout=split] .kiosk-shell header {border-inline-start:3px solid var(--kiosk-accent);padding-inline:16px;justify-items:start;text-align:left}
+  html[data-theme] body .gromma-kiosk[data-layout=list] .kiosk-modules button {padding:14px 10px;gap:5px 10px}
+}
+
+/* Per-branch model picker and scaled device preview. */
+.ta-layouts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ta-layouts button {
+  min-width:0;display:grid;gap:7px;align-content:start;padding:12px;text-align:left;
+  background:var(--gx-paper);border:1px solid var(--gx-stroke);color:var(--gx-ink);border-radius:12px
+}
+.ta-layouts button:is(:hover,:focus-visible) {border-color:var(--gx-purple)}
+.ta-layouts button[aria-pressed=true] {outline:2px solid var(--gx-purple);outline-offset:-2px;background:var(--gx-selection)}
+.ta-layouts strong {display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.ta-layouts small {font-size:12px;color:var(--gx-secondary);line-height:1.35}
+.ta-wire {display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 2fr;gap:5px;padding:9px;height:76px;background:var(--gx-paper-soft);border-radius:7px}
+.ta-wire i {background:var(--gx-stroke-strong);border-radius:3px}
+.ta-wire i:first-child {grid-column:1/-1;width:46%;height:6px;place-self:center;background:var(--gx-secondary)}
+.ta-layouts [aria-pressed=true] .ta-wire i:not(:first-child) {background:var(--gx-purple);opacity:.65}
+.ta-wire[data-model=list] {grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}
+.ta-wire[data-model=featured] {grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+.ta-wire[data-model=featured] i:nth-child(2) {grid-row:2/4}
+.ta-wire[data-model=split] {grid-template-columns:2fr 3fr;grid-template-rows:repeat(3,1fr)}
+.ta-wire[data-model=split] i:first-child {grid-column:1;grid-row:1/4;width:80%}
+.ta-device {border:6px solid var(--gx-stroke-strong);overflow:hidden;border-radius:16px;min-width:0;width:100%;margin:auto}
+.ta-device.tablet {max-width:390px}
+.ta-viewport {overflow:hidden;position:relative;height:300px}
+.ta-canvas {transform-origin:top left;position:absolute;inset:0 auto auto 0}
+html body .ta-device.tablet .gromma-kiosk {min-height:1024px;padding:26px}
+html body .ta-device.desktop .gromma-kiosk {min-height:800px;padding:44px}
+.ta-device .kiosk-shell {pointer-events:none}
+.ta-device .kiosk-modules strong {color:inherit}
+.ta-preview-jump {display:none}
+@media(max-width:950px) {
+  .ta-preview-jump {display:inline-flex;justify-content:center;padding:12px}
+  .ta-preview-panel {scroll-margin-top:80px}
+}
+@media(max-width:365px) {
+  .ta-layouts button {padding:8px}
+  .ta-layouts strong {font-size:13px}
+}

@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/club-integrations",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/central",
+      "schedule": "0 12 * * *"
     }
   ]
 }

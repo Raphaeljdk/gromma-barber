@@ -1,0 +1,7 @@
+[Unit]
+Description=Verificação diária do backup Gromma
+[Timer]
+OnCalendar=*-*-* 04:00:00 America/Sao_Paulo
+Persistent=yes
+[Install]
+WantedBy=timers.target

@@ -67,6 +67,8 @@ export async function closeCash(form: FormData) {
     const { shop, workspace } = await configuration(tx, shopId);
     const session = workspace.cashSessions.find(s => s.id === value(form, "sessionId") && !s.closedAt);
     if (!session) throw new OperationError("Este caixa já foi fechado ou não existe.");
+    const inFlight=await tx.centralItem.findMany({where:{shop:shopId,kind:"counter"},select:{data:true}});
+    if(inFlight.some(r=>{const order=JSON.parse(r.data);return order.session===session.id&&!order.paid}))throw new OperationError("Consulte as cobranças do totem em Central › Financeiro antes de fechar o caixa.");
     const payments = workspace.commandPayments.filter(p => p.sessionId === session.id);
     if (String(payments.length) !== value(form, "paymentCount")) throw new OperationError("Entraram novos pagamentos. Atualize e confira o caixa novamente.");
     const counted = paymentAmounts(form), expected = sessionTotals(session, payments);
@@ -137,6 +139,7 @@ export async function addCommandItem(form: FormData) {
       where: { id: value(form, "commandId"), barberShopId: shopId, status: "OPEN" }, include: { items: true },
     });
     if (!command) throw new OperationError("A comanda não está aberta.");
+    await (await import("@/lib/counter")).assertMutable(tx,shopId,command.id);
     const staff = actor === "Administrador" ? null : await tx.shopUser.findFirst({
       where: { id: actor, barberShopId: shopId, active: true },
       select: { id: true, role: true, unitId: true },
@@ -221,6 +224,7 @@ export async function removeCommandItem(form: FormData) {
     const command = await tx.serviceCommand.findFirst({
       where: { id: value(form, "commandId"), barberShopId: shopId, status: "OPEN" }, include: { items: true },
     });
+    if(command)await (await import("@/lib/counter")).assertMutable(tx,shopId,command.id);
     const item = command?.items.find(i => i.id === value(form, "itemId"));
     if (!command || !item) throw new OperationError("Item indisponível nesta comanda aberta.");
     const subtotal = command.items.filter(i => i.id !== item.id).reduce((sum, i) => sum + cents(i.total), 0);
@@ -244,6 +248,12 @@ export async function removeCommandItem(form: FormData) {
 }
 export async function checkoutCommand(form: FormData) {
   return run(form, "comandas", async (tx, shopId, actor) => {
+    const {assertMutable}=await import("@/lib/counter");
+    await assertMutable(tx,shopId,value(form,"commandId"));
+    await finalizeCheckout(tx,shopId,actor,form);
+  });
+}
+async function finalizeCheckout(tx: Prisma.TransactionClient,shopId:string,actor:string,form:FormData){
     const command = await tx.serviceCommand.findFirst({ where: { id: value(form, "commandId"), barberShopId: shopId, status: "OPEN" }, include: { items: true, customer: true } });
     if (!command) throw new OperationError("Esta comanda já foi fechada ou não existe.");
     const { shop, workspace } = await configuration(tx, shopId);
@@ -296,8 +306,11 @@ export async function checkoutCommand(form: FormData) {
     if(workspace.unitPolicies[command.unitId]&&PAYMENT_METHODS.some(method=>
       amounts[method]>0&&!policy.paymentMethods.includes(method)))
       throw new OperationError("Esta forma de pagamento está desabilitada nas configurações da filial.");
-    try { validatePayments(amounts, pricing.totalCents); }
-    catch { throw new OperationError("A soma dos pagamentos deve ser igual ao total com desconto."); }
+    const {advanceOf}=await import("@/lib/counter");
+    const advance=await advanceOf(tx,shopId,command.appointmentId);
+    if(advance>pricing.totalCents)throw new OperationError("Confira o sinal recebido antes de conceder este desconto.");
+    try { validatePayments(amounts, pricing.totalCents-advance); }
+    catch { throw new OperationError(advance?"Sinal já recebido. Informe somente o saldo de R$ "+((pricing.totalCents-advance)/100).toFixed(2):"A soma dos pagamentos deve ser igual ao total com desconto."); }
     const productQuantities = new Map<string, number>();
     for (const item of command.items.filter(i => i.kind === "PRODUCT")) {
       const reference = workspace.productLines.find(line => line.itemId === item.id);
@@ -361,7 +374,9 @@ export async function checkoutCommand(form: FormData) {
       else if(item.kind==="PRODUCT"&&productId){const product=await tx.product.findFirst({where:{id:productId,barberShopId:shopId},select:{costPrice:true}});costSnapshots[item.id]=product?.costPrice==null?null:Number(product.costPrice);}
     }
     const feeSnapshotCents=estimatePaymentFees(amounts,workspace.unitPolicies[command.unitId]);
-    workspace.commandPayments.push({ costSnapshots,feeSnapshotCents,id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(), amounts,
+    workspace.commandPayments.push({ costSnapshots,feeSnapshotCents,id: workspaceId("payment"), commandId: command.id, sessionId: session.id, customerName: command.customer?.name ?? "Cliente avulso", paidAt: now.toISOString(),
+      // Sinal integra a produção do profissional. O caixa soma apenas os métodos recebidos nesta sessão.
+      amounts:advance?{...amounts,...{ADVANCE:advance}}:amounts,
       couponCode: pricing.couponCode || undefined, couponId:pricing.couponCode?coupon?.id:undefined,
       couponCents:pricing.couponCode?pricing.couponCents:undefined,
       customerId:command.customerId??undefined,operatorId:actor,paidTotalCents:pricing.totalCents,
@@ -393,7 +408,32 @@ export async function checkoutCommand(form: FormData) {
         });
       }
     }
-  });
+}
+export async function confirmCounterPayment(a:import("@/lib/totem-booking").Access,id:string,expires:number,proof:string){
+ try{
+ const {accessTotem}=await import("@/lib/totem-booking");
+ const {validCheckoutRead}=await import("@/lib/kiosk-refresh");
+ const c=await accessTotem(prisma,a);
+ const row=await prisma.serviceCommand.findFirstOrThrow({where:{id,barberShopId:c.shop.id,unitId:c.branch.id}});
+ if(!validCheckoutRead({...row,id:"charge:"+row.id},expires,proof))return "unavailable";
+ const {settleCounter}=await import("@/lib/counter");
+ return await settleCounter(a,id,(tx,shop,form)=>finalizeCheckout(tx,shop,"TOTEM",form));
+ }catch{return "unavailable"}
+}
+export async function reviewCounter(form:FormData){
+ const tenant=value(form,"tenantCode"),viewer=await requireTenantAccess(tenant);
+ if(viewer.type!=="ADMIN"&&viewer.role!=="OWNER")throw Error();
+ const shop=await prisma.barberShop.findUniqueOrThrow({where:{tenantCode:tenant.toUpperCase()}});
+ if(viewer.type==="TENANT"&&viewer.barberShopId!==shop.id)throw Error();
+ const unit=value(form,"unit");
+ const {readTotems}=await import("@/lib/totem-config");
+ const token=readTotems(shop.enabledFeatures)[unit]?.token;
+ let status="erro";
+ try{
+ const {settleCounter}=await import("@/lib/counter");
+ status=await settleCounter({tenant:tenant.toUpperCase(),unit,token},value(form,"commandId"),(tx,key,f)=>finalizeCheckout(tx,key,"TOTEM",f));
+ }catch{}
+ redirect("/erp/"+encodeURIComponent(tenant)+"/central?area=financeiro&status="+status);
 }
 
 /**
@@ -415,6 +455,7 @@ export async function reopenCommand(form: FormData) {
     const reason=value(form,"reason");
     if(reason.length<5) throw new OperationError("Informe o motivo da reabertura.");
     const id = value(form, "commandId");
+    await (await import("@/lib/counter")).assertMutable(tx,shopId,id);
     const command = await tx.serviceCommand.findFirst({
       where: { id, barberShopId: shopId, status: "CLOSED" },
       include: { items: true },

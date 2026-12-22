@@ -29,7 +29,10 @@ export async function findCheckout(a:Access,i:{phone:string;cpf:string;password:
    }
    const request=await tx.adminAuditLog.findFirst({where:{id:revision,action:"TOTEM_ITEM_REQUEST",barberShopId:c.shop.id},select:{details:true}});
    const expires=Date.now()+60000;
-   return {...command,expires,signature:checkoutSignature(current,expires),catalog,revision,pending:request?String((request.details as {name:string}).name):null};
+   const {counterUnit,advanceOf}=await import("@/lib/counter");
+   const advance=await advanceOf(tx,c.shop.id,current.appointmentId);
+   const charge=counterUnit(a.tenant,a.unit,c.ws.unitPolicies[a.unit]?.legalDocument)?checkoutSignature({...current,id:"charge:"+current.id},expires):"";
+   return {...command,expires,advance,charge,tipProof:checkoutSignature({...current,id:"tip:"+current.id},expires),feedback:checkoutSignature({...current,id:"review:"+current.id},expires),signature:checkoutSignature(current,expires),catalog,revision,pending:request?String((request.details as {name:string}).name):null};
   },{isolationLevel:"Serializable"});
   if(i.request)revalidatePath("/erp/"+encodeURIComponent(a.tenant)+"/comandas");
   return {ok:true as const,data};
@@ -52,4 +55,42 @@ export async function refreshCheckout(a:Access,id:string,expires:number,signatur
    total:Number(row.total),subtotal:Number(row.subtotal),discount:Number(row.discount),
    items:items.map(item=>({id:item.id,description:item.description,unitPrice:Number(item.unitPrice),quantity:Number(item.quantity),total:Number(item.total)}))};
  },{isolationLevel:"RepeatableRead"});
+}
+
+// Separate from the read-only refresh credential. Only accept one rating for a settled command.
+export async function rateVisit(a:Access,id:string,expires:number,proof:string,score:number){
+ if(!Number.isInteger(score)||score<1||score>5||typeof id!=="string"||!id||id.length>128||!proof||expires<=Date.now())return false;
+ try{
+  await limit(a);
+  return await prisma.$transaction(async tx=>{
+   const c=await accessTotem(tx,a);
+   const row=await tx.serviceCommand.findFirst({where:{id,unitId:c.branch.id,barberShopId:c.shop.id,status:"CLOSED",closedAt:{not:null}},include:{appointment:{select:{barberId:true}}}});
+   if(!row||!row.customerId||!row.appointmentId||!validCheckoutRead({...row,id:"review:"+id},expires,proof)||!c.ws.commandPayments.some(p=>p.commandId===id))return false;
+   await tx.centralItem.create({data:{shop:c.shop.id,kind:"rating",subject:id,actor:row.appointment?.barberId||"unassigned",data:JSON.stringify({score})}});
+   return true;
+  },{isolationLevel:"Serializable"});
+ }catch{return false}
+}
+
+export async function suggestTip(a:Access,id:string,expires:number,proof:string,cents:number){
+ if(!Number.isSafeInteger(cents)||cents<0||!proof||typeof id!=="string"||id.length>128||expires<=Date.now())return false;
+ try{
+  await limit(a);
+  return await prisma.$transaction(async tx=>{
+    const c=await accessTotem(tx,a);
+    const row=await tx.serviceCommand.findFirst({where:{id,unitId:c.branch.id,barberShopId:c.shop.id,status:"OPEN"}});
+    if(!row?.customerId||!row.appointmentId||!validCheckoutRead({...row,id:"tip:"+id},expires,proof)||cents>Math.round(Number(row.total)*100))return false;
+    const key={shop:c.shop.id,kind:"tip",subject:id},data=JSON.stringify({cents});
+    await tx.centralItem.upsert({where:{shop_kind_subject:key},create:{...key,actor:row.customerId,data},update:{data,created:new Date()}});
+    return true;
+  },{isolationLevel:"Serializable"});
+ }catch{return false}
+}
+
+export async function payAtKiosk(a:Access,id:string,expires:number,proof:string,method:"PIX"|"DEBIT"|"CREDIT",expected:number,tip:number){
+ try{
+ await limit(a);
+ const {beginCounter}=await import("@/lib/counter");
+ return await beginCounter(a,id,expires,proof,method,expected,tip);
+ }catch{return null}
 }

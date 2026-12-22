@@ -35,3 +35,23 @@ export async function issueSubscriptionDocument(c:Context,customer:{name:string;
  if(pdf.length>600000||pdf.subarray(0,5).toString()!=="%PDF-")throw Error("PDF inválido");
  return {reference,verificationKey:r.verificationKey,number:r.number,pdfBase64:pdf.toString("base64"),hash:createHash("sha256").update(pdf).digest("hex")};
 }
+
+export async function counterCheckout(c:Context,method:string,split:{barberId:string;amountCents:number}|null){
+ const {r,enabled,reference}=await bridge(c,"payments","checkout",{channel:"TOTEM",method,split});
+ const url=safeCheckoutUrl(r.checkoutUrl,enabled.config.checkoutOrigin);
+ if(!url||r.method!==method||r.status!=="OPEN")throw Error("Checkout indisponível");
+ return {reference,url}
+}
+export async function counterSettlement(c:Context,method:string,split:{barberId:string;amountCents:number}|null){
+ const {r,reference}=await bridge(c,"payments","settlement");
+ if(r.method!==method)throw Error("Método divergente");
+ if(r.status==="EXPIRED"||r.status==="CANCELED")return {state:"expired" as const};
+ if(r.status!=="SETTLED")return {state:"pending" as const};
+ const paidAt=new Date(String(r.paidAt));
+ if(!Number.isFinite(+paidAt)||+paidAt>Date.now()||typeof r.transactionId!=="string"||!/^[a-zA-Z0-9_.:-]{1,150}$/.test(r.transactionId))throw Error("Liquidação inválida");
+ if(split){
+ const share=r.split as Record<string,unknown>|null;
+ if(share?.barberId!==split.barberId||share.amountCents!==split.amountCents||share.status!=="SETTLED")throw Error("Repasse pendente");
+ }
+ return {state:"paid" as const,reference,transactionId:r.transactionId,paidAt};
+}

@@ -152,7 +152,8 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     const invalid=totemForm();invalid.set("logoFile",new Blob(["not an image"],{type:"image/png"}),"bad.png");assert.equal((await saveTotemEditor(invalid)).ok,false);
     viewer={...viewer,role:"BARBER"};assert.equal((await saveTotemEditor(totemForm())).ok,false);viewer={...viewer,role:"OWNER"};
     current=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});assert.deepEqual(readTotems(current.enabledFeatures)[unit.id],second);
-    const {confirmCheckin,listArrivals,findCheckout}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
+    process.env.SESSION_SECRET=require("node:crypto").randomBytes(32).toString("hex");
+    const {confirmCheckin,listArrivals,findCheckout,rateVisit,suggestTip}=load("app/totem/[tenant]/[unit]/[token]/actions.ts");
     const access={tenant,unit:unit.id,token:second.token};
     const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const part=k=>parts.find(p=>p.type===k).value;
@@ -195,6 +196,190 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:""})).ok,false);
     assert.equal((await prisma.appointment.findUniqueOrThrow({where:{id:a3.id}})).status,"CONFIRMED");
     assert.equal((await confirmCheckin(access,{phone:"11990004321",cpf:"",code:a3.id})).ok,false,"Cadastro ambíguo exige recepção");
+    // Simula a baixa após autenticação. A tentativa sem pagamento e a repetição
+    // nunca devem registrar notas. O escopo é o mesmo da comanda de origem.
+    await prisma.adminAuditLog.deleteMany({where:{barberShopId:shop.id,action:"TOTEM_ATTEMPT"}});
+    const bill=refreshed.data;
+    const rate=(proof=bill.feedback,score=5)=>rateVisit(access,bill.id,bill.expires,proof,score);
+    const tip=(cents,proof=bill.tipProof)=>suggestTip(access,bill.id,bill.expires,proof,cents);
+    assert.equal(await tip(100,bill.signature),false);
+    assert.equal(await tip(100),true);
+    assert.equal(await tip(0),true);
+    const unchanged=await prisma.serviceCommand.findUniqueOrThrow({where:{id:bill.id}});
+    assert.equal(Number(unchanged.total),bill.total);
+    assert.equal(await rate(),false);
+    await prisma.serviceCommand.update({where:{id:bill.id},data:{status:"CLOSED",closedAt:new Date()}});
+    assert.equal(await rate(),false);
+    assert.equal(await tip(100),false);
+    const shopData=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+    const paid=readWorkspace(shopData.enabledFeatures);
+    paid.commandPayments.push({id:"test-receipt",commandId:bill.id,sessionId:"qa-session",customerName:"Cliente QA",paidAt:new Date().toISOString(),amounts:{PIX:bill.total}});
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(shopData.enabledFeatures,paid)}});
+    assert.equal(await rate(bill.signature),false);
+    assert.equal(await rate(bill.feedback,6),false);
+    assert.equal(await rate(),true);
+    assert.equal(await rate(),false);
+    assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"rating",subject:bill.id}}),1);
+    assert.equal(await prisma.centralItem.count({where:{shop:foreign.id,kind:"rating"}}),0);
+    console.log("OK avaliação única após baixa e escopo por barbearia");
+    const {customerPage}=load("lib/central.ts");
+    const firstPage=await customerPage(shop.id,"Cliente QA telefone","Novo",1,new Date());
+    assert.equal(firstPage.find(customer=>customer.id===c1.id).count,1);
+    assert.equal((await customerPage(shop.id,"Cliente QA telefone","VIP",1,new Date())).length,0);
+    assert.equal((await customerPage(foreign.id,"Cliente QA telefone","",1,new Date())).some(customer=>customer.id===c1.id),false);
+    const {save}=load("app/erp/[tenant]/central/actions.ts");
+    const central=async(data,status)=>assert.rejects(save(tenant,form(data)),err=>err.destination?.endsWith("status="+status));
+    const original=viewer;
+    const {slots,accessTotem}=load("lib/totem-booking.ts");
+    const {offerCancelledSlot}=load("lib/central-waitlist.ts");
+    const forWaiting=await prisma.customer.create({data:{barberShopId:shop.id,unitId:unit.id,name:"Reserva automática QA",phone:"11993336666"}});
+    const ctx=await accessTotem(prisma,access);
+    let choice,daySlot;
+    for(let offset=7;offset<15&&!choice;offset++){
+     daySlot=new Date(+dayStart+offset*86400000).toISOString().slice(0,10);
+     choice=(await slots(prisma,ctx,service.id,barber.id,daySlot)).slots[0];
+    }
+    assert.ok(choice);
+    const scheduled=new Date(daySlot+"T"+choice.time+":00-03:00");
+    const vacated=await prisma.appointment.create({data:{barberShopId:shop.id,unitId:unit.id,customerId:c2.id,barberId:barber.id,serviceId:service.id,startsAt:scheduled,endsAt:new Date(+scheduled+1800000),status:"CONFIRMED"}});
+    ctx.ws.waitlist.push({id:"wait",customerName:forWaiting.name,phone:forWaiting.phone,unitId:unit.id,serviceId:service.id,requestedDate:daySlot,notes:"",createdAt:new Date().toISOString()});
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(ctx.shop.enabledFeatures,ctx.ws)}});
+    await central({op:"reserve",id:vacated.id,waiting:"wait"},"erro");
+    await central({op:"reserve",id:vacated.id,waiting:"wait",consent:"on"},"salvo");
+    await prisma.appointment.update({where:{id:vacated.id},data:{status:"CANCELED"}});
+    assert.equal(await offerCancelledSlot(shop.id,tenant,vacated.id),true);
+    assert.equal(await offerCancelledSlot(shop.id,tenant,vacated.id),false);
+    assert.equal(await prisma.appointment.count({where:{barberShopId:shop.id,customerId:forWaiting.id,startsAt:scheduled,status:"CONFIRMED"}}),1);
+    console.log("OK reserva automática autorizada sem repetição");
+    const newSlot=await prisma.appointment.findFirstOrThrow({where:{customerId:forWaiting.id,barberShopId:shop.id},include:{command:true}});
+    await central({op:"deposit",id:newSlot.id,amount:"20"},"salvo");
+    const advance={op:"received",id:newSlot.id,expected:"2000",verified:"on",reference:"QA-transfer-1"};
+    await central(advance,"salvo");
+    await central(advance,"erro");
+    const {checkoutSignature}=load("lib/kiosk-refresh.ts");
+    const {beginCounter}=load("lib/counter.ts");
+    const {confirmCounterPayment}=load("app/erp/[tenant]/checkout-actions.ts");
+    const beforePay=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+    const activeWs=readWorkspace(beforePay.enabledFeatures);
+    activeWs.unitPolicies[unit.id]={...activeWs.unitPolicies[unit.id],legalDocument:"12345678000190",paymentMethods:["PIX"]};
+    activeWs.cashSessions=[{id:"QA-CASH",unitId:unit.id,unitName:"QA",openedAt:new Date().toISOString(),openingCents:0,openedBy:owner.id}];
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(beforePay.enabledFeatures,activeWs)}});
+    const testEnv={GROMMA_COUNTER_ENABLED:"true",CLUB_INTEGRATION_BRIDGE_ORIGIN:"https://bridge.example.invalid",CLUB_CHECKOUT_ORIGIN:"https://pay.example.invalid",CLUB_INTEGRATION_BRIDGE_TOKEN:"q".repeat(48),CLUB_INTEGRATION_UNITS:JSON.stringify([{tenant,unitId:unit.id,merchantCnpj:"12345678000190",payments:true}])};
+    const oldFetch=global.fetch;
+    let state="OPEN",expectedSplit;
+    const commandForPayment=newSlot.command,expiry=Date.now()+60000;
+    const proof=checkoutSignature({...commandForPayment,id:"charge:"+commandForPayment.id},expiry);
+    try{
+      Object.assign(process.env,testEnv);
+      global.fetch=async(url,init)=>{
+        const req=JSON.parse(init.body);
+        assert.equal(req.amountCents,8500);assert.equal(req.unitId,unit.id);
+        if(url.endsWith("/checkout")){expectedSplit=req.split;return Response.json({...req,status:"OPEN",checkoutUrl:"https://pay.example.invalid/q"})}
+        return Response.json({...req,status:state,method:"PIX",transactionId:"QA-888",paidAt:new Date().toISOString(),split:{...expectedSplit,status:"SETTLED"}});
+      };
+      const begin=amount=>beginCounter(access,commandForPayment.id,expiry,proof,"PIX",amount,500);
+      const confirm=()=>confirmCounterPayment(access,commandForPayment.id,expiry,proof);
+      await assert.rejects(begin(5000));
+      assert.equal(await begin(8500),"https://pay.example.invalid/q");
+      assert.equal(await confirm(),"pending");
+      state="SETTLED";
+      assert.equal(await confirm(),"paid");
+      assert.equal(await confirm(),"paid");
+      const final=await prisma.serviceCommand.findUniqueOrThrow({where:{id:commandForPayment.id}});
+      assert.equal(final.status,"CLOSED");
+      assert.equal(await prisma.centralItem.count({where:{kind:"counterReceipt",shop:shop.id,subject:"QA-888"}}),1);
+      assert.equal(await prisma.financialEntry.count({where:{barberShopId:shop.id,category:"Comandas",amount:80,status:"PAID"}}),1);
+      const afterCounter=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+      const counterWs=readWorkspace(afterCounter.enabledFeatures);
+      const receipt=counterWs.commandPayments.find(r=>r.commandId===final.id);
+      assert.equal(receipt.amounts.PIX,8000);assert.equal(receipt.amounts.ADVANCE,2000);
+      assert.equal(load("lib/checkout.ts").sessionRevenueTotals("QA-CASH",counterWs.commandPayments).PIX,8000);
+      const share=await load("lib/commission-calculation.ts").calculateCommission(prisma,shop.id,barber.id,new Date(+final.closedAt-50),new Date(+final.closedAt+50),30,30,{},[],{workspace:counterWs});
+      assert.equal(Number(share.categories.SERVICE),30);
+      process.env.GROMMA_COUNTER_SERVICE_SPLIT="true";
+      await central({op:"splitOpt",id:unit.id,consent:"on"},"salvo");
+      const secondSlot=await makeAppointment(c2.id);
+      const serviceBill=await prisma.serviceCommand.create({data:{barberShopId:shop.id,unitId:unit.id,customerId:c2.id,appointmentId:secondSlot.id,status:"OPEN",total:100,subtotal:100,items:{create:{description:"Teste de repasse",kind:"SERVICE",unitPrice:100,total:100,quantity:1}}}});
+      const nextProof=checkoutSignature({...serviceBill,id:"charge:"+serviceBill.id},expiry);
+      global.fetch=async(url,init)=>{
+        const req=JSON.parse(init.body);
+        assert.equal(req.amountCents,10000);
+        if(url.endsWith("/checkout")){
+          expectedSplit=req.split;assert.equal(expectedSplit.barberId,barber.id);
+          return Response.json({...req,status:"OPEN",checkoutUrl:"https://pay.example.invalid/second"});
+        }
+        return Response.json({...req,status:"SETTLED",method:"PIX",transactionId:"QA-889",paidAt:new Date().toISOString(),split:{...expectedSplit,status:"SETTLED"}});
+      };
+      await beginCounter(access,serviceBill.id,expiry,nextProof,"PIX",10000,0);
+      assert.equal(await confirmCounterPayment(access,serviceBill.id,expiry,nextProof),"paid");
+      const paidWs=readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}})).enabledFeatures);
+      assert.equal(paidWs.commandPayments.find(p=>p.commandId===serviceBill.id).serviceSettlement.cents,expectedSplit.amountCents);
+      const afterSplit=await load("lib/commission-calculation.ts").calculateCommission(prisma,shop.id,barber.id,new Date(+final.closedAt-5),new Date(Date.now()+1000),30,30,{},[],{workspace:paidWs});
+      assert.equal(afterSplit.lines.some(l=>l.commandId===serviceBill.id),false);
+      delete process.env.GROMMA_COUNTER_SERVICE_SPLIT;
+      console.log("OK comissão transferida excluída da folha manual");
+      console.log("OK sinal, cobrança simulada, gorjeta, estoque e baixa idempotente");
+    }finally{global.fetch=oldFetch;for(const name of Object.keys(testEnv))delete process.env[name]}
+    viewer={...original,role:"BARBER",email:barber.email,userId:barber.id};
+    await central({op:"course",title:"QA",question:"Teste",a:"1",b:"2",answer:"b"},"erro");
+    const leaveDate=new Date(Date.now()+4*86400000).toISOString().slice(0,10);
+    await central({op:"leave",id:leaveDate,note:"Folga QA"},"salvo");
+    const leave=await prisma.centralItem.findFirstOrThrow({where:{shop:shop.id,kind:"leave",actor:barber.id}});
+    await central({op:"approveLeave",id:leave.id},"erro");
+    viewer=original;
+    await central({op:"approveLeave",id:leave.id},"salvo");
+    await central({op:"approveLeave",id:leave.id},"erro");
+    const updatedShop=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+    assert.equal(readWorkspace(updatedShop.enabledFeatures).agendaBlocks.filter(x=>x.barberId===barber.id&&x.reason==="Folga aprovada").length,1);
+    await central({op:"course",title:"QA",question:"Teste",a:"1",b:"2",answer:"b"},"salvo");
+    const course=await prisma.centralItem.findFirstOrThrow({where:{shop:shop.id,kind:"course"}});
+    viewer={...original,role:"BARBER",email:barber.email,userId:barber.id};
+    await central({op:"answer",id:course.subject,answer:"a"},"rever");
+    await central({op:"answer",id:course.subject,answer:"b"},"salvo");
+    assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"pass",actor:barber.id}}),1);
+    viewer=original;
+    const bankLine=load("lib/customer-reports-model.ts").dayKey(new Date())+";80,00;BANK-859";
+    await central({op:"bank",unit:unit.id,verified:"on",csv:bankLine},"salvo");
+    await central({op:"bank",unit:unit.id,verified:"on",csv:bankLine},"erro");
+    assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"bankMatch"}}),1);
+    const groupShop=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}}),groupWs=readWorkspace(groupShop.enabledFeatures);
+    const batch=[];
+    for(const client of [c1,c2]){
+      const memberId="qa-"+client.id;
+      const entry=await prisma.financialEntry.create({data:{barberShopId:shop.id,unitId:unit.id,type:"RECEIVABLE",status:"PENDING",amount:38,description:"Clube",category:"Assinatura",dueDate:new Date()}});
+      batch.push(entry.id);
+      groupWs.clubMembers.push({id:memberId,customerId:client.id,planId:"qa",unitId:unit.id,status:"ACTIVE",startedAt:start.toISOString(),nextBillingAt:start.toISOString()});
+      groupWs.clubCharges.push({entryId:entry.id,customerId:client.id,memberId,planId:"qa",planName:"Teste",startedAt:start.toISOString(),periodStart:start.toISOString(),periodEnd:start.toISOString()});
+    }
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(groupShop.enabledFeatures,groupWs)}});
+    const groupForm=form({op:"group",name:"Família QA",mode:"Familiar"});
+    for(const client of [c1,c2])groupForm.append("members","qa-"+client.id);
+    await assert.rejects(save(tenant,groupForm),e=>e.destination?.endsWith("status=salvo"));
+    const group=await prisma.centralItem.findFirstOrThrow({where:{shop:shop.id,kind:"clubGroup"}});
+    const batchForm=form({op:"receiveGroup",id:group.subject,amount:"75",reference:"QA-GROUP",verified:"on"});
+    batch.forEach(id=>batchForm.append("bill",id));
+    await assert.rejects(save(tenant,batchForm),e=>e.destination?.endsWith("status=erro"));
+    batchForm.set("amount","76");
+    await assert.rejects(save(tenant,batchForm),e=>e.destination?.endsWith("status=salvo"));
+    assert.equal(await prisma.financialEntry.count({where:{barberShopId:shop.id,status:"PAID",id:{in:batch}}}),2);
+    console.log("OK conciliação bancária e baixa familiar atômica");
+    console.log("OK permissão do profissional, folga sem duplicação e avaliação Academy");
+    if(process.env.GITHUB_ACTIONS==="true"&&process.env.RUNNER_OS==="Linux"){
+      const os=require("node:os"),{execFileSync}=require("node:child_process");
+      const image=execFileSync("docker",["image","ls","--format","{{.Repository}}:{{.Tag}}"],{encoding:"utf8"});
+      if(image.split("\n").includes("postgres:18")){
+        const dir=fs.mkdtempSync(path.join(os.tmpdir(),"gromma-qa-"));
+        try{
+          const database=new URL(url),key=path.join(dir,"key");
+          fs.writeFileSync(key,require("node:crypto").randomBytes(48).toString("hex"),{mode:0o600});
+          execFileSync("bash",["ops/verified-backup.sh"],{stdio:"inherit",env:{
+            PATH:process.env.PATH,HOME:process.env.HOME,PGHOST:"127.0.0.1",PGPORT:database.port||"5432",
+            PGUSER:decodeURIComponent(database.username),PGPASSWORD:decodeURIComponent(database.password),
+            PGDATABASE:database.pathname.slice(1),PGSSLMODE:"disable",BACKUP_KEY_FILE:key,BACKUP_DIR:dir}});
+          assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith(".dump.gpg")).length,1);
+        }finally{fs.rmSync(dir,{recursive:true,force:true})}
+      }
+    }
     console.log("OK totem real: logo, gradiente, persistência, edição, permissões e check-in alternativo");
   }finally{
     await prisma.commissionPayment.deleteMany({where:{barberShopId:shop.id}});
