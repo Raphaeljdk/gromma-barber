@@ -876,6 +876,16 @@ export default async function Central({
       );
     }
     if (area === "clube") {
+      const pending = await prisma.financialEntry.findMany({
+        where: {
+          ...scope,
+          id: { in: ws.clubCharges.map((c) => c.entryId) },
+          status: "PENDING",
+          type: "RECEIVABLE",
+        },
+        orderBy: { dueDate: "asc" },
+        select: { id: true, dueDate: true, amount: true, unitId: true },
+      });
       const members = ws.clubMembers.map((m) => effectiveClubMember(m, now)),
         active = members.filter((m) => m.status === "ACTIVE"),
         due = members.filter((m) => m.status === "PAST_DUE");
@@ -931,12 +941,62 @@ export default async function Central({
             {groups.map((g) => {
               const group = JSON.parse(g.data) as { name: string; mode: string; ids: string[] };
               const linked = members.filter((m) => group.ids.includes(m.id));
+              const bills = pending.filter((b) =>
+                ws.clubCharges.some((c) => c.entryId === b.id && group.ids.includes(c.memberId)),
+              );
               return (
                 <details key={g.id}>
                   <summary>
                     {group.name} · {linked.length} pessoas
                   </summary>
                   <p>{group.mode}</p>
+                  {!!bills.length && (
+                    <details data-money="">
+                      <summary>
+                        Receber em grupo · {money(bills.reduce((sum, b) => sum + Number(b.amount), 0))} em
+                        aberto
+                      </summary>
+                      <form action={action}>
+                        <input type="hidden" name="id" value={g.subject} />
+                        <p>
+                          Marque as mensalidades de uma única unidade pagas pela mesma transferência.
+                          Cobranças já iniciadas no provedor não podem ser baixadas aqui.
+                        </p>
+                        {bills.map((b) => (
+                          <label key={b.id}>
+                            <input type="checkbox" name="bill" value={b.id} />
+                            {
+                              people.find(
+                                (p) => p.id === ws.clubCharges.find((c) => c.entryId === b.id)?.customerId,
+                              )?.name
+                            }{" "}
+                            · {b.dueDate ? date(b.dueDate) : "Sem vencimento"} · {money(Number(b.amount))}
+                          </label>
+                        ))}
+                        <input
+                          type="number"
+                          step="0.01"
+                          required
+                          min="0.01"
+                          name="amount"
+                          placeholder="Total transferido (R$)"
+                        />
+                        <input
+                          required
+                          name="reference"
+                          minLength={5}
+                          placeholder="Identificador bancário único"
+                        />
+                        <label>
+                          <input type="checkbox" required name="verified" />
+                          Conferi o crédito no banco
+                        </label>
+                        <button name="op" value="receiveGroup">
+                          Baixar selecionadas
+                        </button>
+                      </form>
+                    </details>
+                  )}
                   {linked.map((m) => (
                     <p key={m.id}>
                       {people.find((p) => p.id === m.customerId)?.name} ·{" "}
@@ -1045,6 +1105,15 @@ export default async function Central({
     const week = ledger.filter((e) => e.day >= monday).reduce((s, e) => s + e.value, 0),
       received = ledger.filter((e) => e.day === today && e.value > 0).reduce((s, e) => s + e.value, 0);
     if (area === "financeiro") {
+      const bankUnits = await prisma.barberShopUnit.findMany({
+        where: { ...scope, active: true },
+        select: { id: true, name: true },
+      });
+      const links = await prisma.centralItem.findMany({
+        where: { shop, kind: "bankMatch" },
+        orderBy: { created: "desc" },
+        take: 10,
+      });
       const payments = await prisma.centralItem.findMany({
         where: { shop, kind: "counter" },
         orderBy: { created: "desc" },
@@ -1132,6 +1201,44 @@ export default async function Central({
                     ? "Cadastre o custo direto"
                     : money(Number(service.price) * (1 - rate / 100) - cost)}
                   <small> · {rate}% de comissão</small>
+                </article>
+              );
+            })}
+          </section>
+          <section>
+            <h2>Conciliação bancária</h2>
+            <p>
+              Data, valor com sinal e identificador. Apenas movimentos pagos nos últimos 90 dias. Se houver
+              duplicidade ou ambiguidade, nenhuma linha será vinculada.
+            </p>
+            <form action={action}>
+              <select name="unit" required aria-label="Unidade">
+                {bankUnits.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+              <textarea
+                required
+                maxLength={20000}
+                name="csv"
+                rows={5}
+                placeholder="2026-12-20;45,00;REF-1024"
+              />
+              <label>
+                <input required type="checkbox" name="verified" />
+                Conferi os movimentos desta unidade
+              </label>
+              <button name="op" value="bank">
+                Conciliar e salvar
+              </button>
+            </form>
+            {links.map((l) => {
+              const row = JSON.parse(l.data);
+              return (
+                <article key={l.id}>
+                  {row.date} · {row.ref} · {money(row.signed / 100)}
                 </article>
               );
             })}

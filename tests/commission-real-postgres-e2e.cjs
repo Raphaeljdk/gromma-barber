@@ -309,6 +309,31 @@ test("a ação REAL persiste comissão, financeiro e auditoria no Postgres, impe
     await central({op:"answer",id:course.subject,answer:"b"},"salvo");
     assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"pass",actor:barber.id}}),1);
     viewer=original;
+    const bankLine=load("lib/customer-reports-model.ts").dayKey(new Date())+";80,00;BANK-859";
+    await central({op:"bank",unit:unit.id,verified:"on",csv:bankLine},"salvo");
+    await central({op:"bank",unit:unit.id,verified:"on",csv:bankLine},"erro");
+    assert.equal(await prisma.centralItem.count({where:{shop:shop.id,kind:"bankMatch"}}),1);
+    const groupShop=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}}),groupWs=readWorkspace(groupShop.enabledFeatures);
+    const batch=[];
+    for(const client of [c1,c2]){
+      const memberId="qa-"+client.id;
+      const entry=await prisma.financialEntry.create({data:{barberShopId:shop.id,unitId:unit.id,type:"RECEIVABLE",status:"PENDING",amount:38,description:"Clube",category:"Assinatura",dueDate:new Date()}});
+      batch.push(entry.id);
+      groupWs.clubMembers.push({id:memberId,customerId:client.id,planId:"qa",unitId:unit.id,status:"ACTIVE",startedAt:start.toISOString(),nextBillingAt:start.toISOString()});
+      groupWs.clubCharges.push({entryId:entry.id,customerId:client.id,memberId,planId:"qa",planName:"Teste",startedAt:start.toISOString(),periodStart:start.toISOString(),periodEnd:start.toISOString()});
+    }
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(groupShop.enabledFeatures,groupWs)}});
+    const groupForm=form({op:"group",name:"Família QA",mode:"Familiar"});
+    for(const client of [c1,c2])groupForm.append("members","qa-"+client.id);
+    await assert.rejects(save(tenant,groupForm),e=>e.destination?.endsWith("status=salvo"));
+    const group=await prisma.centralItem.findFirstOrThrow({where:{shop:shop.id,kind:"clubGroup"}});
+    const batchForm=form({op:"receiveGroup",id:group.subject,amount:"75",reference:"QA-GROUP",verified:"on"});
+    batch.forEach(id=>batchForm.append("bill",id));
+    await assert.rejects(save(tenant,batchForm),e=>e.destination?.endsWith("status=erro"));
+    batchForm.set("amount","76");
+    await assert.rejects(save(tenant,batchForm),e=>e.destination?.endsWith("status=salvo"));
+    assert.equal(await prisma.financialEntry.count({where:{barberShopId:shop.id,status:"PAID",id:{in:batch}}}),2);
+    console.log("OK conciliação bancária e baixa familiar atômica");
     console.log("OK permissão do profissional, folga sem duplicação e avaliação Academy");
     if(process.env.GITHUB_ACTIONS==="true"&&process.env.RUNNER_OS==="Linux"){
       const os=require("node:os"),{execFileSync}=require("node:child_process");

@@ -289,6 +289,11 @@ export async function save(tenant: string, form: FormData) {
             if (!appointment.service || cents > Math.round(Number(appointment.service.price) * 100))
               throw Error();
             await record("deposit", id, { cents });
+          } else if (op === "bank" || op === "receiveGroup") {
+            area = op === "bank" ? "financeiro" : "clube";
+            const { receiveGroup, importBank } = await import("@/lib/central-ledger");
+            if (op === "bank") await importBank(tx, shop, actor, form);
+            else await receiveGroup(tx, shop, actor, id, form);
           } else if (op === "group" || op === "ungroup") {
             area = "clube";
             if (op === "ungroup") {
