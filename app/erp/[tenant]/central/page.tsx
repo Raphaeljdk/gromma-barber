@@ -1,145 +1,1047 @@
-import {PersonalPerformance} from "@/components/commercial-performance";
-import {calculateCommission} from "@/lib/commission-calculation";
-import {effectiveClubMember} from "@/lib/club-lifecycle";
-import {saveCampaign,changeClubMemberPlan,updateClubMemberStatus} from "../module-actions";
-import {context,display} from "@/lib/central";
-import {prisma} from "@/lib/prisma";
-import {date,clock,day,money,projection,segment,ticket,safeUrl} from "@/lib/central-model";
-import {dayKey,APPOINTMENT_LABELS} from "@/lib/customer-reports-model";
-import {hasStaffPermission} from "@/lib/role-permissions";
-import {readTotems,totemPath} from "@/lib/totem-config";
-import {QR} from "@/components/central-screen";
-import {Codes,Sim,Refresh,Shortcuts,Ask,Print} from "./tools";
-import {save} from "./actions";
+import { PersonalPerformance } from "@/components/commercial-performance";
+import { calculateCommission } from "@/lib/commission-calculation";
+import { effectiveClubMember } from "@/lib/club-lifecycle";
+import { saveCampaign, changeClubMemberPlan, updateClubMemberStatus } from "../module-actions";
+import { context, display } from "@/lib/central";
+import { prisma } from "@/lib/prisma";
+import {
+  statement,
+  centralTabs,
+  date,
+  clock,
+  day,
+  money,
+  projection,
+  segment,
+  ticket,
+  safeUrl,
+} from "@/lib/central-model";
+import { dayKey, APPOINTMENT_LABELS } from "@/lib/customer-reports-model";
+import { hasStaffPermission } from "@/lib/role-permissions";
+import { readTotems, totemPath } from "@/lib/totem-config";
+import { QR } from "@/components/central-screen";
+import { Codes, Sim, Refresh, Shortcuts, Ask, Print } from "./tools";
+import { save } from "./actions";
 import styles from "./central.module.css";
 
-export default async function Central({params,searchParams}:{params:Promise<{tenant:string}>;searchParams:Promise<{area?:string;status?:string;id?:string;filter?:string;q?:string}>}){
- const {tenant}=await params,q=await searchParams;
- const {session,shop,actor,ws,owner,business,features,pro}=await context(tenant);
- const base="/erp/"+encodeURIComponent(tenant),action=save.bind(null,tenant);
- const tabs=[...(owner?[["resumo","Resumo"],["agenda","Agenda"],["financeiro","Financeiro"],["clientes","Clientes"],["clube","Clube"],...(pro?[["totem","Totem e TV"]]:[])]:[]),...(session.type==="TENANT"?[["profissional","Meu dia"]]:[]),["academy","Academy"],["seguranca","Segurança"]];
- const area=tabs.find(t=>t[0]===q.area)?.[0]??tabs[0][0];
- const now=new Date(),today=dayKey(now),start=new Date(today+"T00:00:00-03:00"),end=new Date(+start+day),since=new Date(+now-30*day);
- const scope={barberShopId:shop};
- async function content(){
- if(area==="seguranca"){
- const devices=session.type==="TENANT"?await prisma.tenantDevice.findMany({where:{userId:actor,revoked:false,expires:{gt:now}},orderBy:{created:"desc"}}):[];
- const factor=await prisma.centralItem.findUnique({where:{shop_kind_subject:{shop,subject:actor,kind:"factor"}}});
- const logs=await prisma.adminAuditLog.findMany({where:{...scope,...(!owner?{adminEmail:session.email,action:{in:["SECOND_FACTOR_DENIED","FACTOR_ENABLED","FACTOR_DISABLED"]}}:{})},orderBy:{createdAt:"desc"},take:25,select:{createdAt:true,action:true,id:true}});
- return <>{session.type==="TENANT"&&<><section><h2>Meus dispositivos</h2>{devices.map(d=><article key={d.id}>{date(d.created)} · {clock(d.created)}<p>{d.agent}</p>{session.device===d.id?"Sessão atual":<form action={action}><input type="hidden" name="id" value={d.id}/><button name="op" value="revoke">Encerrar sessão</button></form>}</article>)}</section>
- <section><h2>Verificação em duas etapas</h2><p>{factor?JSON.parse(factor.data).length+" códigos restantes. Renove antes do último login.":"Desativada"}</p><Codes tenant={tenant}/></section></>}
- <section><h2>Atividade recente</h2>{owner&&<a href={base+"/grupos-acesso"}>Permissões da equipe</a>}{logs.map(l=><article key={l.id}>{date(l.createdAt)} · {clock(l.createdAt)} · {l.action==="SECOND_FACTOR_DENIED"?"Alerta de acesso com código inválido":l.action}</article>)}</section></>;
- }
- if(area==="academy"){
- const courses=await prisma.centralItem.findMany({where:{shop,kind:"course"},orderBy:{created:"asc"}});
- const passes=await prisma.centralItem.findMany({where:{shop,kind:"pass",actor}});
- const user=await prisma.shopUser.findFirst({where:{...scope,id:actor},select:{name:true}});
- return <><section><h2>Biblioteca · {passes.length}/{courses.length} concluídos</h2>{ws.training.filter(t=>t.active&&safeUrl(t.url)).map(t=><p key={t.id}><a href={safeUrl(t.url)}>{t.title}</a></p>)}{!courses.length&&<p>Nenhuma prova publicada.</p>}</section>
- {courses.map(c=>{
- const item=JSON.parse(c.data),pass=passes.find(p=>p.subject===actor+"/"+c.subject);
- return <section key={c.id}><small>{item.track}</small><h2>{item.title}</h2><p>{item.manual}</p>{item.url&&<a href={item.url}>Abrir aula</a>}
- {pass?<article data-certificate=""><h2>Certificado de conclusão</h2><p>{business} certifica que {user?.name||session.email} concluiu {item.title} em {date(pass.created)}.</p><small>{pass.id}</small><Print/></article>:<form action={action}><input type="hidden" name="id" value={c.subject}/><label>{item.question}<select name="answer" required defaultValue=""><option disabled value="">Escolher</option><option value="a">{item.a}</option><option value="b">{item.b}</option></select></label><button value="answer" name="op">Enviar resposta</button></form>}</section>})}
- {owner&&<section><h2>Publicar curso</h2><form action={action}><input name="track" placeholder="Trilha" defaultValue="Integração"/><input name="title" placeholder="Título" required/><input name="url" type="url" placeholder="Link do vídeo (HTTPS)"/><textarea name="manual" placeholder="Manual" maxLength={1000} required/><input name="question" placeholder="Pergunta da prova" required/><input name="a" placeholder="Alternativa A" required/><input name="b" placeholder="Alternativa B" required/><label>Gabarito<select name="answer"><option value="a">A</option><option value="b">B</option></select></label><button value="course" name="op">Publicar</button></form></section>}</>;
- }
- if(area==="profissional"&&session.type==="TENANT"){
- const can=hasStaffPermission(session.role,ws.rolePermissions,"VIEW_COMMISSIONS");
- const appointments=await prisma.appointment.findMany({where:{...scope,barberId:actor,startsAt:{gte:start,lt:end},status:{not:"CANCELED"}},orderBy:{startsAt:"asc"},select:{id:true,startsAt:true,service:{select:{name:true}},customer:{select:{name:true}},status:true}});
- const first=new Date(today.slice(0,7)+"-01T00:00:00-03:00");
- const rate=ws.commissionRules.find(r=>r.userId===actor)?.percent??ws.settings.defaultCommissionPercent;
- const commission=can?await calculateCommission(prisma,shop,actor,first,now,ws.settings.defaultCommissionPercent,rate,ws.serviceCommissionOverrides,ws.deductions,{workspace:ws}):null;
- const payments=can?await prisma.commissionPayment.findMany({where:{...scope,userId:actor},orderBy:{paidAt:"desc"},take:12}):[];
- const ratings=await prisma.centralItem.findMany({where:{shop,kind:"rating",actor},orderBy:{created:"desc"},take:6});
- const board=hasStaffPermission(session.role,ws.rolePermissions,"VIEW_REPORTS")?await prisma.appointment.groupBy({by:["barberId"],where:{...scope,status:"COMPLETED",startsAt:{gte:first,lte:now},barberId:{not:null}},_count:true}):[];
- const rank=board.find(r=>r.barberId===actor);
- const reviews=[...ws.reviews.filter(r=>r.barberId===actor),...ratings.map(r=>({id:r.id,score:JSON.parse(r.data).score,comment:"Totem · "+date(r.created)}))];
- const leaves=await prisma.centralItem.findMany({where:{shop,kind:"leave",actor},orderBy:{created:"desc"},take:6});
- return <><section><h2>Minha agenda · {appointments.length}</h2><Refresh ids={appointments.map(a=>a.id)}/>{appointments.map(a=><article key={a.id}>{clock(a.startsAt)} · {a.customer?.name} <p>{a.service?.name} · {APPOINTMENT_LABELS[a.status]}</p></article>)}</section>
- <section>{rank&&<p>Minha posição em atendimentos no mês · {board.filter(r=>r._count>rank._count).length+1}º de {board.length}</p>}<h2>Avaliações recentes</h2>{reviews.slice(-6).map(r=><article key={r.id}>{r.score}/5 · {r.comment}</article>)}<h2>Solicitar folga</h2><form action={action}><input aria-label="Dia da folga" name="id" type="date" required min={today}/><input name="note" placeholder="Observação"/><button name="op" value="leave">Enviar ao proprietário</button></form>{leaves.map(l=><p key={l.id}>{JSON.parse(l.data).date} · Solicitada</p>)}</section>
- {can&&<section data-money=""><h2>Apuração do mês</h2><p>{money(Number(commission?.net||0))} · antes do pote de assinaturas e dos pagamentos anteriores</p><h2>Comissões pagas</h2><a href={base+"/comissoes"}>Consultar apuração</a>{payments.map(p=><article key={p.id}>{date(p.paidAt)} · {money(+p.net)}</article>)}</section>}
- {can&&<div data-money="" style={{gridColumn:"1/-1"}}><PersonalPerformance shopId={shop} professionalId={actor} workspace={ws} features={features}/></div>}</>;
- }
- if(!owner)return null;
- if(area==="totem"&&pro){
- const units=await prisma.barberShopUnit.findMany({where:{...scope,active:true},select:{id:true,name:true}});
- const configs=readTotems(features);
- return Promise.all(units.map(async u=>{
- const config=configs[u.id],d=await display(shop,u.id),url=config?.enabled?totemPath(tenant,u.id,config.token):"";
- return <section key={u.id}><h2>{u.name}</h2><a href={base+"/totem"}>Escolher layout e identidade</a>
- {url?<nav><a href={url}>Totem</a><a href={url+"/tv"}>Abrir TV</a></nav>:<p>Ative o totem desta unidade.</p>}
- <form action={action}><input type="hidden" name="id" value={u.id}/>
- <label>Mensagem da tela de descanso<input name="headline" defaultValue={d.headline}/></label>
- <label>Imagens ou vídeos MP4 e WebM · até seis links HTTPS, um por linha<textarea name="media" defaultValue={d.media.join("\n")} maxLength={1000}/></label>
- <label>Fonte<select name="font" defaultValue={d.font}><option value="inherit">Original</option><option value="sans-serif">Sem serifa</option><option value="serif">Clássica</option><option value="monospace">Monoespaçada</option></select></label>
- <label>QR de agendamento · página pública<input name="booking" type="url" pattern="https://.*" defaultValue={d.booking}/></label>
- <label>QR de assinatura<input name="club" type="url" pattern="https://.*" defaultValue={d.club}/></label>
- <button name="op" value="display">Salvar nesta filial</button></form></section>
- }));
- }
- if(area==="agenda"){
- const apps=await prisma.appointment.findMany({where:{...scope,startsAt:{gte:start,lt:end}},orderBy:{startsAt:"asc"},include:{barber:{select:{name:true}},customer:{select:{name:true}},service:{select:{name:true}}}});
- const leaves=await prisma.centralItem.findMany({where:{shop,kind:"leave"},orderBy:{created:"desc"},take:20});
- const users=await prisma.shopUser.findMany({where:scope,select:{id:true,name:true}});
- return <><section><h2>Hoje · {apps.filter(a=>a.status==="NO_SHOW").length} faltas</h2>
- {apps.map(a=>{
- const delay=Math.max(0,Math.floor((+now- +a.startsAt)/60000));
- return <article key={a.id}>{clock(a.startsAt)} · {a.customer?.name} · {a.service?.name}<p>{a.barber?.name} · {APPOINTMENT_LABELS[a.status]}</p>
- {delay>0&&["CHECKED_IN","CONFIRMED","SCHEDULED"].includes(a.status)&&<small>{delay} min após o horário previsto</small>}
- {pro&&a.status==="CHECKED_IN"&&<form action={action}><input name="id" type="hidden" value={a.id}/><button name="op" value="call">Chamar na TV · {ticket(a.id)}</button></form>}
- {pro&&a.customerId&&["SCHEDULED","CONFIRMED","COMPLETED"].includes(a.status)&&<details><summary>Repetir serviço principal</summary><form action={action}><input name="id" type="hidden" value={a.id}/><label>Semanas seguintes · requer totem ativo<select name="count">{[1,2,3,4].map(i=><option key={i}>{i}</option>)}</select></label><button name="op" value="repeat">Confirmar reservas</button></form></details>}
- {a.status==="CANCELED"&&a.startsAt>now&&ws.waitlist.filter(w=>w.requestedDate===today&&(!w.serviceId||w.serviceId===a.serviceId)&&(!w.barberId||w.barberId===a.barberId)&&(!w.unitId||w.unitId===a.unitId)).map(w=><details key={w.id}><summary>Possível encaixe · {w.customerName} · {w.phone}</summary>
- {pro&&<form action={action}><input type="hidden" name="id" value={a.id}/><input type="hidden" name="waiting" value={w.id}/><label><input type="checkbox" name="approved" required/>Cliente confirmou o horário e o profissional</label><button name="op" value="fill">Reservar e retirar da fila</button></form>}</details>)}</article>
- })}<a href={base+"/agenda"}>Abrir agenda</a></section>
- <section><h2>Folgas solicitadas</h2>{leaves.map(l=><article key={l.id}>{users.find(u=>u.id===l.actor)?.name} · {JSON.parse(l.data).date}<p>{JSON.parse(l.data).note}</p></article>)}</section></>;
- }
- if(area==="clientes"){
- const customers=await prisma.customer.findMany({where:{...scope,active:true,name:{contains:String(q.q??"").slice(0,80),mode:"insensitive"}},orderBy:{name:"asc"},take:100,select:{id:true,name:true}});
- const ids=customers.map(c=>c.id),stats=await prisma.serviceCommand.groupBy({by:["customerId"],where:{...scope,customerId:{in:ids},status:"CLOSED"},_count:true,_sum:{total:true},_max:{closedAt:true}});
- const selected=customers.find(c=>c.id===q.id);
- const profile=selected&&await prisma.centralItem.findUnique({where:{shop_kind_subject:{shop,kind:"profile",subject:selected.id}}});
- const data=profile?JSON.parse(profile.data):{};
- const history=selected?await prisma.appointment.findMany({where:{...scope,customerId:selected.id},orderBy:{startsAt:"desc"},take:15,select:{id:true,status:true,startsAt:true,service:{select:{name:true}}}}):[];
- return <><section><h2>Carteira · até 100 por busca</h2><form><input type="hidden" name="area" value="clientes"/><input name="q" placeholder="Nome" defaultValue={q.q}/><select name="filter" aria-label="Segmento" defaultValue={q.filter}><option value="">Todos</option>{["VIP","Recorrente","Novo","Inativo"].map(f=><option key={f}>{f}</option>)}</select><button>Filtrar</button></form>
- <p>VIP a partir de seis comandas fechadas. Inativo após 60 dias sem retorno.</p>
- {customers.map(c=>{
- const row=stats.find(r=>r.customerId===c.id),count=row?._count??0,tag=segment(count,(+now- +(row?._max.closedAt??now))/day);
- return q.filter&&tag!==q.filter?null:<article key={c.id}><a href={"?area=clientes&id="+c.id+"&q="+encodeURIComponent(q.q||"")}>{c.name}</a> · {tag}<p>{count} comandas · <span data-money="">{money(Number(row?._sum.total||0))}</span></p></article>
- })}</section>
- {pro&&<section><h2>Campanhas segmentadas</h2><form action={saveCampaign}><input type="hidden" name="tenantCode" value={tenant}/><input name="title" placeholder="Nome da campanha" required minLength={2}/><select name="audience" aria-label="Público"><option value="INACTIVE_60">Inativos há 60 dias</option><option value="INACTIVE_30">Inativos há 30 dias</option><option value="INACTIVE_90">Inativos há 90 dias</option><option value="CLUB">Clube</option><option value="BIRTHDAY">Aniversariantes</option></select><textarea name="message" required minLength={2} maxLength={1200} placeholder="Mensagem"/><button>Criar campanha ativa</button></form></section>}
- {selected&&<section><h2>{selected.name}</h2>{data.photo&&<img src={data.photo} width="100" referrerPolicy="no-referrer" alt="Referência de corte"/>}
- <form action={action}><input name="id" type="hidden" value={selected.id}/><label>Foto autorizada · HTTPS<input type="url" name="photo" defaultValue={data.photo}/></label><label>Preferências<textarea name="notes" maxLength={1000} defaultValue={data.notes}/></label><button name="op" value="profile">Salvar preferências</button></form>
- <p>Indicações recompensadas · {ws.loyaltyReferrals.filter(r=>r.referrerId===selected.id&&r.status==="REWARDED").length}</p>
- {history.map(a=><article key={a.id}>{date(a.startsAt)} · {a.service?.name} · {APPOINTMENT_LABELS[a.status]}</article>)}</section>}</>;
- }
- if(area==="clube"){
- const members=ws.clubMembers.map(m=>effectiveClubMember(m,now)),active=members.filter(m=>m.status==="ACTIVE"),due=members.filter(m=>m.status==="PAST_DUE");
- const cohort=members.filter(m=>new Date(m.startedAt)<since&&(!m.canceledAt||new Date(m.canceledAt)>=since)&&!(m.status==="CANCELED"&&!m.canceledAt));
- const lost=cohort.filter(m=>m.status==="CANCELED").length;
- const people=await prisma.customer.findMany({where:{...scope,id:{in:ws.clubMembers.map(m=>m.customerId)}},select:{id:true,name:true}});
- return <><section><h2>Clube · {active.length} ativos</h2><p data-money="">Mensalidades previstas · {money(active.reduce((s,m)=>s+(ws.clubPlans.find(p=>p.id===m.planId)?.monthlyAmount??0),0))}</p>
- <p>{due.length} em atraso · {ws.clubMembers.filter(m=>m.status==="PAUSED").length} pausados · {members.filter(m=>m.status==="CANCELED").length} cancelados</p>
- <p>Retenção em 30 dias · {cohort.length?((1-lost/cohort.length)*100).toFixed(1)+"%":"Sem base"} · {lost} cancelamentos entre {cohort.length} contratos anteriores com histórico</p><a href={base+"/assinantes"}>Gerenciar assinantes</a>
- {due.map(m=><article key={m.id}>{people.find(c=>c.id===m.customerId)?.name} · {m.nextBillingAt}</article>)}</section>
- <section><h2>Carteirinhas e planos</h2>{members.filter(m=>["PAUSED","ACTIVE"].includes(m.status)).map(m=><details key={m.id}><summary>{people.find(c=>c.id===m.customerId)?.name}</summary>{m.status==="ACTIVE"?<QR label={ws.clubPlans.find(p=>p.id===m.planId)?.name||"Clube"} value={"GROMMA:"+m.id}/>:"Plano pausado"}<small>Identificador para conferência. Verifique o status antes do resgate.</small>
- <form action={updateClubMemberStatus}><input type="hidden" name="tenantCode" value={tenant}/><input type="hidden" name="memberId" value={m.id}/><input required minLength={5} placeholder="Motivo" name="reason"/><button name="action" value={m.status==="PAUSED"?"activate":"pause"}>{m.status==="PAUSED"?"Reativar":"Congelar"}</button></form>
- <form action={changeClubMemberPlan}><input type="hidden" name="tenantCode" value={tenant}/><input type="hidden" name="memberId" value={m.id}/><select name="planId" aria-label="Novo plano" defaultValue="" required><option value="">Escolha o plano</option>{ws.clubPlans.filter(p=>p.active&&p.id!==m.planId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><input required minLength={5} placeholder="Motivo da troca" name="reason"/><button>Solicitar troca de plano</button></form></details>)}</section></>;
- }
- const entries=await prisma.financialEntry.findMany({where:{...scope,status:"PAID",paidAt:{gte:since,lte:now}},select:{type:true,amount:true,paidAt:true}});
- const ledger=entries.map(e=>({day:dayKey(e.paidAt!),value:(e.type==="RECEIVABLE"?1:-1)*Number(e.amount)}));
- const income=ledger.reduce((s,e)=>s+Math.max(0,e.value),0),cost=ledger.reduce((s,e)=>s-Math.min(0,e.value),0);
- const monday=dayKey(new Date(+start-((start.getUTCDay()+6)%7)*day));
- const week=ledger.filter(e=>e.day>=monday).reduce((s,e)=>s+e.value,0),received=ledger.filter(e=>e.day===today&&e.value>0).reduce((s,e)=>s+e.value,0);
- if(area==="financeiro")return <div data-money="" className={styles.grid} style={{gridColumn:"1/-1"}}><section><h2>Caixa realizado · 30 dias</h2><p>Entradas · {money(income)}</p><p>Saídas · {money(cost)}</p><p>Saldo · {money(income-cost)}</p><h2>Projeção de saldo</h2><small>Média diária dos lançamentos pagos, mantida constante.</small>{projection(income,cost,30).map(p=><article key={p.period}>{p.period} dias · {money(p.total)}</article>)}</section><Sim ledger={ledger}/></div>;
- const visits=await prisma.appointment.findMany({where:{...scope,startsAt:{gte:since,lt:end},status:{not:"CANCELED"}},select:{startsAt:true,status:true}});
- const hours=new Map<string,number>();
- for(const a of visits){const h=clock(a.startsAt).slice(0,2);hours.set(h,(hours.get(h)||0)+1)}
- const sorted=[...hours].sort((a,b)=>a[1]-b[1]),risk=ws.clubMembers.filter(m=>m.status==="PAST_DUE"||m.cancelRequestedAt&&m.status==="ACTIVE").length;
- const quiet=sorted.length>1?"Teste uma oferta às "+sorted[0][0]+"h, a menor demanda entre horários registrados.":"Histórico insuficiente para recomendar um horário.";
- return <><section data-money=""><h2>Hoje · {date(now)}</h2><p>Entradas · {money(received)}</p><p>Saldo desde segunda · {money(week)}</p><p>Caixa calculado pelos lançamentos pagos.</p></section>
- <section><h2>Atenção</h2><p>{risk} assinaturas com atraso ou pedido de cancelamento</p><p>{ws.waitlist.length} na lista de espera</p><p>{quiet}</p>{sorted.reverse().slice(0,4).map(([h,n])=><article key={h}>{h}h · {n} reservas nos últimos 30 dias até hoje</article>)}</section>
- <div data-money=""><Ask week={week} today={received} forecast={income} risk={risk} quiet={quiet}/></div></>;
- }
- return <main className={styles.central}><header><a href={base}>← Voltar ao ERP</a><span>{business}</span></header><h1>Central Gromma</h1>
- <Shortcuts area={area} tabs={tabs} base={base} user={actor}/>
- {q.status&&<p role="status">{q.status==="salvo"?"Operação concluída.":q.status==="rever"?"Revise a aula e tente novamente.":"Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}</p>}
- <div className={styles.grid}>{await content()}</div></main>;
+export default async function Central({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ tenant: string }>;
+  searchParams: Promise<{ area?: string; status?: string; id?: string; filter?: string; q?: string }>;
+}) {
+  const { tenant } = await params,
+    q = await searchParams;
+  const { session, shop, actor, ws, owner, business, features, pro } = await context(tenant);
+  const base = "/erp/" + encodeURIComponent(tenant),
+    action = save.bind(null, tenant);
+  const tabs = centralTabs(owner, pro, session.type === "TENANT");
+  const preferences = await prisma.centralItem.findUnique({
+    where: { shop_kind_subject: { shop, kind: "preferences", subject: actor } },
+  });
+  const prefs = preferences ? JSON.parse(preferences.data) : {};
+  const area = tabs.find((t) => t[0] === q.area)?.[0] ?? tabs[0][0];
+  const now = new Date(),
+    today = dayKey(now),
+    start = new Date(today + "T00:00:00-03:00"),
+    end = new Date(+start + day),
+    since = new Date(+now - 30 * day);
+  const scope = { barberShopId: shop };
+  async function content() {
+    if (area === "avisos") {
+      const [attempts, leaves, appointments] = await Promise.all([
+        prisma.adminAuditLog.count({
+          where: {
+            ...scope,
+            adminEmail: session.email,
+            action: "SECOND_FACTOR_DENIED",
+            createdAt: { gte: new Date(+now - day) },
+          },
+        }),
+        prisma.centralItem.count({
+          where: {
+            shop,
+            kind: "leave",
+            ...(!owner ? { actor } : {}),
+            created: { gte: new Date(+now - 7 * day) },
+          },
+        }),
+        prisma.appointment.findMany({
+          where: {
+            ...scope,
+            ...(!owner ? { barberId: actor } : {}),
+            startsAt: { gte: now },
+            createdAt: { gte: new Date(+now - day) },
+            status: { in: ["CONFIRMED", "SCHEDULED"] },
+          },
+          select: { id: true, startsAt: true, service: { select: { name: true } } },
+          orderBy: { startsAt: "asc" },
+          take: 30,
+        }),
+      ]);
+      return (
+        <>
+          <section>
+            <h2>Últimas 24 horas</h2>
+            <p>{attempts} tentativas com código inválido na sua conta.</p>
+            <a href="?area=seguranca">Ver dispositivos conectados</a>
+          </section>
+          <section>
+            <h2>Operação</h2>
+            <p>{leaves} solicitações de folga na última semana</p>
+            {owner && (
+              <>
+                <a href="?area=agenda">Fila de espera · {ws.waitlist.length}</a>
+                <p>
+                  <a href="?area=clube">
+                    Assinaturas em atraso · {ws.clubMembers.filter((m) => m.status === "PAST_DUE").length}
+                  </a>
+                </p>
+              </>
+            )}
+          </section>
+          <section>
+            <h2>Novas reservas · 24 h</h2>
+            <Refresh ids={appointments.map((a) => a.id)} />
+            {!appointments.length && <p>Nenhuma nova reserva futura.</p>}
+            {appointments.map((a) => (
+              <article key={a.id}>
+                {date(a.startsAt)} · {clock(a.startsAt)} · {a.service?.name}
+              </article>
+            ))}
+          </section>
+        </>
+      );
+    }
+    if (area === "seguranca") {
+      const devices =
+        session.type === "TENANT"
+          ? await prisma.tenantDevice.findMany({
+              where: { userId: actor, revoked: false, expires: { gt: now } },
+              orderBy: { created: "desc" },
+            })
+          : [];
+      const factor = await prisma.centralItem.findUnique({
+        where: { shop_kind_subject: { shop, subject: actor, kind: "factor" } },
+      });
+      const logs = await prisma.adminAuditLog.findMany({
+        where: {
+          ...scope,
+          ...(!owner
+            ? {
+                adminEmail: session.email,
+                action: { in: ["SECOND_FACTOR_DENIED", "FACTOR_ENABLED", "FACTOR_DISABLED"] },
+              }
+            : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+        select: { createdAt: true, action: true, id: true },
+      });
+      return (
+        <>
+          {session.type === "TENANT" && (
+            <>
+              <section>
+                <h2>Meus dispositivos</h2>
+                {devices.map((d) => (
+                  <article key={d.id}>
+                    {date(d.created)} · {clock(d.created)}
+                    <p>{d.agent}</p>
+                    {session.device === d.id ? (
+                      "Sessão atual"
+                    ) : (
+                      <form action={action}>
+                        <input type="hidden" name="id" value={d.id} />
+                        <button name="op" value="revoke">
+                          Encerrar sessão
+                        </button>
+                      </form>
+                    )}
+                  </article>
+                ))}
+              </section>
+              <section>
+                <h2>Verificação em duas etapas</h2>
+                <p>
+                  {factor
+                    ? JSON.parse(factor.data).length + " códigos restantes. Renove antes do último login."
+                    : "Desativada"}
+                </p>
+                <Codes tenant={tenant} />
+              </section>
+            </>
+          )}
+          <section>
+            <h2>Atividade recente</h2>
+            {owner && <a href={base + "/grupos-acesso"}>Permissões da equipe</a>}
+            {logs.map((l) => (
+              <article key={l.id}>
+                {date(l.createdAt)} · {clock(l.createdAt)} ·{" "}
+                {l.action === "SECOND_FACTOR_DENIED" ? "Alerta de acesso com código inválido" : l.action}
+              </article>
+            ))}
+          </section>
+        </>
+      );
+    }
+    if (area === "academy") {
+      const courses = await prisma.centralItem.findMany({
+        where: { shop, kind: "course" },
+        orderBy: { created: "asc" },
+      });
+      const passes = await prisma.centralItem.findMany({ where: { shop, kind: "pass", actor } });
+      const user = await prisma.shopUser.findFirst({
+        where: { ...scope, id: actor },
+        select: { name: true },
+      });
+      return (
+        <>
+          <section>
+            <h2>
+              Biblioteca · {passes.length}/{courses.length} concluídos
+            </h2>
+            {ws.training
+              .filter((t) => t.active && safeUrl(t.url))
+              .map((t) => (
+                <p key={t.id}>
+                  <a href={safeUrl(t.url)}>{t.title}</a>
+                </p>
+              ))}
+            {!courses.length && <p>Nenhuma prova publicada.</p>}
+          </section>
+          {courses.map((c) => {
+            const item = JSON.parse(c.data),
+              pass = passes.find((p) => p.subject === actor + "/" + c.subject);
+            return (
+              <section key={c.id}>
+                <small>{item.track}</small>
+                <h2>{item.title}</h2>
+                <p>{item.manual}</p>
+                {item.url && <a href={item.url}>Abrir aula</a>}
+                {pass ? (
+                  <article data-certificate="">
+                    <h2>Certificado de conclusão</h2>
+                    <p>
+                      {business} certifica que {user?.name || session.email} concluiu {item.title} em{" "}
+                      {date(pass.created)}.
+                    </p>
+                    <small>{pass.id}</small>
+                    <Print />
+                  </article>
+                ) : (
+                  <form action={action}>
+                    <input type="hidden" name="id" value={c.subject} />
+                    <label>
+                      {item.question}
+                      <select name="answer" required defaultValue="">
+                        <option disabled value="">
+                          Escolher
+                        </option>
+                        <option value="a">{item.a}</option>
+                        <option value="b">{item.b}</option>
+                      </select>
+                    </label>
+                    <button value="answer" name="op">
+                      Enviar resposta
+                    </button>
+                  </form>
+                )}
+              </section>
+            );
+          })}
+          {owner && (
+            <section>
+              <h2>Publicar curso</h2>
+              <form action={action}>
+                <input name="track" placeholder="Trilha" defaultValue="Integração" />
+                <input name="title" placeholder="Título" required />
+                <input name="url" type="url" placeholder="Link do vídeo (HTTPS)" />
+                <textarea name="manual" placeholder="Manual" maxLength={1000} required />
+                <input name="question" placeholder="Pergunta da prova" required />
+                <input name="a" placeholder="Alternativa A" required />
+                <input name="b" placeholder="Alternativa B" required />
+                <label>
+                  Gabarito
+                  <select name="answer">
+                    <option value="a">A</option>
+                    <option value="b">B</option>
+                  </select>
+                </label>
+                <button value="course" name="op">
+                  Publicar
+                </button>
+              </form>
+            </section>
+          )}
+        </>
+      );
+    }
+    if (area === "profissional" && session.type === "TENANT") {
+      const can = hasStaffPermission(session.role, ws.rolePermissions, "VIEW_COMMISSIONS");
+      const appointments = await prisma.appointment.findMany({
+        where: {
+          ...scope,
+          barberId: actor,
+          startsAt: { gte: start, lt: end },
+          status: { not: "CANCELED" },
+        },
+        orderBy: { startsAt: "asc" },
+        select: {
+          id: true,
+          startsAt: true,
+          service: { select: { name: true } },
+          customer: { select: { name: true } },
+          status: true,
+        },
+      });
+      const first = new Date(today.slice(0, 7) + "-01T00:00:00-03:00");
+      const rate =
+        ws.commissionRules.find((r) => r.userId === actor)?.percent ?? ws.settings.defaultCommissionPercent;
+      const commission = can
+        ? await calculateCommission(
+            prisma,
+            shop,
+            actor,
+            first,
+            now,
+            ws.settings.defaultCommissionPercent,
+            rate,
+            ws.serviceCommissionOverrides,
+            ws.deductions,
+            { workspace: ws },
+          )
+        : null;
+      const payments = can
+        ? await prisma.commissionPayment.findMany({
+            where: { ...scope, userId: actor },
+            orderBy: { paidAt: "desc" },
+            take: 12,
+          })
+        : [];
+      const ratings = await prisma.centralItem.findMany({
+        where: { shop, kind: "rating", actor },
+        orderBy: { created: "desc" },
+        take: 6,
+      });
+      const board = hasStaffPermission(session.role, ws.rolePermissions, "VIEW_REPORTS")
+        ? await prisma.appointment.groupBy({
+            by: ["barberId"],
+            where: {
+              ...scope,
+              status: "COMPLETED",
+              startsAt: { gte: first, lte: now },
+              barberId: { not: null },
+            },
+            _count: true,
+          })
+        : [];
+      const rank = board.find((r) => r.barberId === actor);
+      const reviews = [
+        ...ws.reviews.filter((r) => r.barberId === actor),
+        ...ratings.map((r) => ({
+          id: r.id,
+          score: JSON.parse(r.data).score,
+          comment: "Totem · " + date(r.created),
+        })),
+      ];
+      const leaves = await prisma.centralItem.findMany({
+        where: { shop, kind: "leave", actor },
+        orderBy: { created: "desc" },
+        take: 6,
+      });
+      return (
+        <>
+          <section>
+            <h2>Minha agenda · {appointments.length}</h2>
+            <Refresh ids={appointments.map((a) => a.id)} />
+            {appointments.map((a) => (
+              <article key={a.id}>
+                {clock(a.startsAt)} · {a.customer?.name}{" "}
+                <p>
+                  {a.service?.name} · {APPOINTMENT_LABELS[a.status]}
+                </p>
+              </article>
+            ))}
+          </section>
+          <section>
+            {rank && (
+              <p>
+                Minha posição em atendimentos no mês ·{" "}
+                {board.filter((r) => r._count > rank._count).length + 1}º de {board.length}
+              </p>
+            )}
+            <h2>Avaliações recentes</h2>
+            {reviews.slice(-6).map((r) => (
+              <article key={r.id}>
+                {r.score}/5 · {r.comment}
+              </article>
+            ))}
+            <h2>Solicitar folga</h2>
+            <form action={action}>
+              <input aria-label="Dia da folga" name="id" type="date" required min={today} />
+              <input name="note" placeholder="Observação" />
+              <button name="op" value="leave">
+                Enviar ao proprietário
+              </button>
+            </form>
+            {leaves.map((l) => (
+              <p key={l.id}>{JSON.parse(l.data).date} · Solicitada</p>
+            ))}
+          </section>
+          {can && (
+            <section data-money="">
+              <h2>Apuração do mês</h2>
+              <p>
+                {money(Number(commission?.net || 0))} · antes do pote de assinaturas e dos pagamentos
+                anteriores
+              </p>
+              <h2>Comissões pagas</h2>
+              <a href={base + "/comissoes"}>Consultar apuração</a>
+              {payments.map((p) => (
+                <article key={p.id}>
+                  {date(p.paidAt)} · {money(+p.net)}
+                </article>
+              ))}
+            </section>
+          )}
+          {can && (
+            <div data-money="" style={{ gridColumn: "1/-1" }}>
+              <PersonalPerformance
+                shopId={shop}
+                professionalId={actor}
+                workspace={ws}
+                features={features}
+              />
+            </div>
+          )}
+        </>
+      );
+    }
+    if (!owner) return null;
+    if (area === "totem" && pro) {
+      const units = await prisma.barberShopUnit.findMany({
+        where: { ...scope, active: true },
+        select: { id: true, name: true },
+      });
+      const configs = readTotems(features);
+      return Promise.all(
+        units.map(async (u) => {
+          const config = configs[u.id],
+            d = await display(shop, u.id),
+            url = config?.enabled ? totemPath(tenant, u.id, config.token) : "";
+          return (
+            <section key={u.id}>
+              <h2>{u.name}</h2>
+              <a href={base + "/totem"}>Escolher layout e identidade</a>
+              {url ? (
+                <nav>
+                  <a href={url}>Totem</a>
+                  <a href={url + "/tv"}>Abrir TV</a>
+                </nav>
+              ) : (
+                <p>Ative o totem desta unidade.</p>
+              )}
+              <form action={action}>
+                <input type="hidden" name="id" value={u.id} />
+                <label>
+                  Mensagem da tela de descanso
+                  <input name="headline" defaultValue={d.headline} />
+                </label>
+                <label>
+                  Imagens ou vídeos MP4 e WebM · até seis links HTTPS, um por linha
+                  <textarea name="media" defaultValue={d.media.join("\n")} maxLength={1000} />
+                </label>
+                <label>
+                  Fonte
+                  <select name="font" defaultValue={d.font}>
+                    <option value="inherit">Original</option>
+                    <option value="sans-serif">Sem serifa</option>
+                    <option value="serif">Clássica</option>
+                    <option value="monospace">Monoespaçada</option>
+                  </select>
+                </label>
+                <label>
+                  QR de agendamento · página pública
+                  <input name="booking" type="url" pattern="https://.*" defaultValue={d.booking} />
+                </label>
+                <label>
+                  QR de assinatura
+                  <input name="club" type="url" pattern="https://.*" defaultValue={d.club} />
+                </label>
+                <button name="op" value="display">
+                  Salvar nesta filial
+                </button>
+              </form>
+            </section>
+          );
+        }),
+      );
+    }
+    if (area === "agenda") {
+      const apps = await prisma.appointment.findMany({
+        where: { ...scope, startsAt: { gte: start, lt: end } },
+        orderBy: { startsAt: "asc" },
+        include: {
+          barber: { select: { name: true } },
+          customer: { select: { name: true } },
+          service: { select: { name: true } },
+        },
+      });
+      const leaves = await prisma.centralItem.findMany({
+        where: { shop, kind: "leave" },
+        orderBy: { created: "desc" },
+        take: 20,
+      });
+      const users = await prisma.shopUser.findMany({ where: scope, select: { id: true, name: true } });
+      return (
+        <>
+          <section>
+            <h2>Hoje · {apps.filter((a) => a.status === "NO_SHOW").length} faltas</h2>
+            {apps.map((a) => {
+              const delay = Math.max(0, Math.floor((+now - +a.startsAt) / 60000));
+              return (
+                <article key={a.id}>
+                  {clock(a.startsAt)} · {a.customer?.name} · {a.service?.name}
+                  <p>
+                    {a.barber?.name} · {APPOINTMENT_LABELS[a.status]}
+                  </p>
+                  {delay > 0 && ["CHECKED_IN", "CONFIRMED", "SCHEDULED"].includes(a.status) && (
+                    <small>{delay} min após o horário previsto</small>
+                  )}
+                  {pro && a.status === "CHECKED_IN" && (
+                    <form action={action}>
+                      <input name="id" type="hidden" value={a.id} />
+                      <button name="op" value="call">
+                        Chamar na TV · {ticket(a.id)}
+                      </button>
+                    </form>
+                  )}
+                  {pro && a.customerId && ["SCHEDULED", "CONFIRMED", "COMPLETED"].includes(a.status) && (
+                    <details>
+                      <summary>Repetir serviço principal</summary>
+                      <form action={action}>
+                        <input name="id" type="hidden" value={a.id} />
+                        <label>
+                          Semanas seguintes · requer totem ativo
+                          <select name="count">
+                            {[1, 2, 3, 4].map((i) => (
+                              <option key={i}>{i}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <button name="op" value="repeat">
+                          Confirmar reservas
+                        </button>
+                      </form>
+                    </details>
+                  )}
+                  {a.status === "CANCELED" &&
+                    a.startsAt > now &&
+                    ws.waitlist
+                      .filter(
+                        (w) =>
+                          w.requestedDate === today &&
+                          (!w.serviceId || w.serviceId === a.serviceId) &&
+                          (!w.barberId || w.barberId === a.barberId) &&
+                          (!w.unitId || w.unitId === a.unitId),
+                      )
+                      .map((w) => (
+                        <details key={w.id}>
+                          <summary>
+                            Possível encaixe · {w.customerName} · {w.phone}
+                          </summary>
+                          {pro && (
+                            <form action={action}>
+                              <input type="hidden" name="id" value={a.id} />
+                              <input type="hidden" name="waiting" value={w.id} />
+                              <label>
+                                <input type="checkbox" name="approved" required />
+                                Cliente confirmou o horário e o profissional
+                              </label>
+                              <button name="op" value="fill">
+                                Reservar e retirar da fila
+                              </button>
+                            </form>
+                          )}
+                        </details>
+                      ))}
+                </article>
+              );
+            })}
+            <a href={base + "/agenda"}>Abrir agenda</a>
+          </section>
+          <section>
+            <h2>Folgas solicitadas</h2>
+            {leaves.map((l) => (
+              <article key={l.id}>
+                {users.find((u) => u.id === l.actor)?.name} · {JSON.parse(l.data).date}
+                <p>{JSON.parse(l.data).note}</p>
+              </article>
+            ))}
+          </section>
+        </>
+      );
+    }
+    if (area === "clientes") {
+      const customers = await prisma.customer.findMany({
+        where: {
+          ...scope,
+          active: true,
+          name: { contains: String(q.q ?? "").slice(0, 80), mode: "insensitive" },
+        },
+        orderBy: { name: "asc" },
+        take: 100,
+        select: { id: true, name: true },
+      });
+      const ids = customers.map((c) => c.id),
+        stats = await prisma.serviceCommand.groupBy({
+          by: ["customerId"],
+          where: { ...scope, customerId: { in: ids }, status: "CLOSED" },
+          _count: true,
+          _sum: { total: true },
+          _max: { closedAt: true },
+        });
+      const selected = customers.find((c) => c.id === q.id);
+      const profile =
+        selected &&
+        (await prisma.centralItem.findUnique({
+          where: { shop_kind_subject: { shop, kind: "profile", subject: selected.id } },
+        }));
+      const data = profile ? JSON.parse(profile.data) : {};
+      const history = selected
+        ? await prisma.appointment.findMany({
+            where: { ...scope, customerId: selected.id },
+            orderBy: { startsAt: "desc" },
+            take: 15,
+            select: { id: true, status: true, startsAt: true, service: { select: { name: true } } },
+          })
+        : [];
+      return (
+        <>
+          <section>
+            <h2>Carteira · até 100 por busca</h2>
+            <form>
+              <input type="hidden" name="area" value="clientes" />
+              <input name="q" placeholder="Nome" defaultValue={q.q} />
+              <select name="filter" aria-label="Segmento" defaultValue={q.filter}>
+                <option value="">Todos</option>
+                {["VIP", "Recorrente", "Novo", "Inativo"].map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+              <button>Filtrar</button>
+            </form>
+            <p>VIP a partir de seis comandas fechadas. Inativo após 60 dias sem retorno.</p>
+            {customers.map((c) => {
+              const row = stats.find((r) => r.customerId === c.id),
+                count = row?._count ?? 0,
+                tag = segment(count, (+now - +(row?._max.closedAt ?? now)) / day);
+              return q.filter && tag !== q.filter ? null : (
+                <article key={c.id}>
+                  <a href={"?area=clientes&id=" + c.id + "&q=" + encodeURIComponent(q.q || "")}>{c.name}</a>{" "}
+                  · {tag}
+                  <p>
+                    {count} comandas · <span data-money="">{money(Number(row?._sum.total || 0))}</span>
+                  </p>
+                </article>
+              );
+            })}
+          </section>
+          {pro && (
+            <section>
+              <h2>Campanhas segmentadas</h2>
+              <form action={saveCampaign}>
+                <input type="hidden" name="tenantCode" value={tenant} />
+                <input name="title" placeholder="Nome da campanha" required minLength={2} />
+                <select name="audience" aria-label="Público">
+                  <option value="INACTIVE_60">Inativos há 60 dias</option>
+                  <option value="INACTIVE_30">Inativos há 30 dias</option>
+                  <option value="INACTIVE_90">Inativos há 90 dias</option>
+                  <option value="CLUB">Clube</option>
+                  <option value="BIRTHDAY">Aniversariantes</option>
+                </select>
+                <textarea name="message" required minLength={2} maxLength={1200} placeholder="Mensagem" />
+                <button>Criar campanha ativa</button>
+              </form>
+            </section>
+          )}
+          {selected && (
+            <section>
+              <h2>{selected.name}</h2>
+              {data.photo && (
+                <img src={data.photo} width="100" referrerPolicy="no-referrer" alt="Referência de corte" />
+              )}
+              <form action={action}>
+                <input name="id" type="hidden" value={selected.id} />
+                <label>
+                  Foto autorizada · HTTPS
+                  <input type="url" name="photo" defaultValue={data.photo} />
+                </label>
+                <label>
+                  Preferências
+                  <textarea name="notes" maxLength={1000} defaultValue={data.notes} />
+                </label>
+                <button name="op" value="profile">
+                  Salvar preferências
+                </button>
+              </form>
+              <p>
+                Indicações recompensadas ·{" "}
+                {
+                  ws.loyaltyReferrals.filter((r) => r.referrerId === selected.id && r.status === "REWARDED")
+                    .length
+                }
+              </p>
+              {history.map((a) => (
+                <article key={a.id}>
+                  {date(a.startsAt)} · {a.service?.name} · {APPOINTMENT_LABELS[a.status]}
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      );
+    }
+    if (area === "clube") {
+      const members = ws.clubMembers.map((m) => effectiveClubMember(m, now)),
+        active = members.filter((m) => m.status === "ACTIVE"),
+        due = members.filter((m) => m.status === "PAST_DUE");
+      const cohort = members.filter(
+        (m) =>
+          new Date(m.startedAt) < since &&
+          (!m.canceledAt || new Date(m.canceledAt) >= since) &&
+          !(m.status === "CANCELED" && !m.canceledAt),
+      );
+      const lost = cohort.filter((m) => m.status === "CANCELED").length;
+      const groups = await prisma.centralItem.findMany({
+        where: { shop, kind: "clubGroup" },
+        orderBy: { created: "desc" },
+      });
+      const people = await prisma.customer.findMany({
+        where: { ...scope, id: { in: ws.clubMembers.map((m) => m.customerId) } },
+        select: { id: true, name: true },
+      });
+      return (
+        <>
+          <section>
+            <h2>Clube · {active.length} ativos</h2>
+            <p data-money="">
+              Mensalidades previstas ·{" "}
+              {money(
+                active.reduce(
+                  (s, m) => s + (ws.clubPlans.find((p) => p.id === m.planId)?.monthlyAmount ?? 0),
+                  0,
+                ),
+              )}
+            </p>
+            <p>
+              {due.length} em atraso · {ws.clubMembers.filter((m) => m.status === "PAUSED").length} pausados
+              · {members.filter((m) => m.status === "CANCELED").length} cancelados
+            </p>
+            <p>
+              Retenção em 30 dias ·{" "}
+              {cohort.length ? ((1 - lost / cohort.length) * 100).toFixed(1) + "%" : "Sem base"} · {lost}{" "}
+              cancelamentos entre {cohort.length} contratos anteriores com histórico
+            </p>
+            <a href={base + "/assinantes"}>Gerenciar assinantes</a>
+            {due.map((m) => (
+              <article key={m.id}>
+                {people.find((c) => c.id === m.customerId)?.name} · {m.nextBillingAt}
+              </article>
+            ))}
+          </section>
+          <section>
+            <h2>Famílias e empresas</h2>
+            <p>
+              Reúna assinaturas para acompanhar o grupo. As cobranças e os benefícios continuam individuais.
+            </p>
+            {groups.map((g) => {
+              const group = JSON.parse(g.data) as { name: string; mode: string; ids: string[] };
+              const linked = members.filter((m) => group.ids.includes(m.id));
+              return (
+                <details key={g.id}>
+                  <summary>
+                    {group.name} · {linked.length} pessoas
+                  </summary>
+                  <p>{group.mode}</p>
+                  {linked.map((m) => (
+                    <p key={m.id}>
+                      {people.find((p) => p.id === m.customerId)?.name} ·{" "}
+                      {ws.clubPlans.find((p) => p.id === m.planId)?.name}
+                    </p>
+                  ))}
+                  <p data-money="">
+                    Mensalidades ativas ·{" "}
+                    {money(
+                      linked
+                        .filter((m) => m.status === "ACTIVE")
+                        .reduce(
+                          (t, m) => t + (ws.clubPlans.find((p) => p.id === m.planId)?.monthlyAmount ?? 0),
+                          0,
+                        ),
+                    )}
+                  </p>
+                  <form action={action}>
+                    <input type="hidden" name="id" value={g.subject} />
+                    <button name="op" value="ungroup">
+                      Desfazer grupo e manter assinaturas
+                    </button>
+                  </form>
+                </details>
+              );
+            })}
+            <form action={action}>
+              <input name="name" required placeholder="Família ou empresa" />
+              <select name="mode" aria-label="Tipo de grupo">
+                <option>Familiar</option>
+                <option>Empresarial</option>
+              </select>
+              <label>
+                Selecione pelo menos dois contratos
+                <select multiple name="members" required>
+                  {active.map((m) => (
+                    <option value={m.id} key={m.id}>
+                      {people.find((p) => p.id === m.customerId)?.name} ·{" "}
+                      {ws.clubPlans.find((p) => p.id === m.planId)?.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button name="op" value="group">
+                Agrupar
+              </button>
+            </form>
+          </section>
+          <section>
+            <h2>Carteirinhas e planos</h2>
+            {members
+              .filter((m) => ["PAUSED", "ACTIVE"].includes(m.status))
+              .map((m) => (
+                <details key={m.id}>
+                  <summary>{people.find((c) => c.id === m.customerId)?.name}</summary>
+                  {m.status === "ACTIVE" ? (
+                    <QR
+                      label={ws.clubPlans.find((p) => p.id === m.planId)?.name || "Clube"}
+                      value={"GROMMA:" + m.id}
+                    />
+                  ) : (
+                    "Plano pausado"
+                  )}
+                  <small>Identificador para conferência. Verifique o status antes do resgate.</small>
+                  <form action={updateClubMemberStatus}>
+                    <input type="hidden" name="tenantCode" value={tenant} />
+                    <input type="hidden" name="memberId" value={m.id} />
+                    <input required minLength={5} placeholder="Motivo" name="reason" />
+                    <button name="action" value={m.status === "PAUSED" ? "activate" : "pause"}>
+                      {m.status === "PAUSED" ? "Reativar" : "Congelar"}
+                    </button>
+                  </form>
+                  <form action={changeClubMemberPlan}>
+                    <input type="hidden" name="tenantCode" value={tenant} />
+                    <input type="hidden" name="memberId" value={m.id} />
+                    <select name="planId" aria-label="Novo plano" defaultValue="" required>
+                      <option value="">Escolha o plano</option>
+                      {ws.clubPlans
+                        .filter((p) => p.active && p.id !== m.planId)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                    </select>
+                    <input required minLength={5} placeholder="Motivo da troca" name="reason" />
+                    <button>Solicitar troca de plano</button>
+                  </form>
+                </details>
+              ))}
+          </section>
+        </>
+      );
+    }
+    const entries = await prisma.financialEntry.findMany({
+      where: { ...scope, status: "PAID", paidAt: { gte: since, lte: now } },
+      select: { type: true, amount: true, paidAt: true, category: true },
+    });
+    const ledger = entries.map((e) => ({
+      day: dayKey(e.paidAt!),
+      value: (e.type === "RECEIVABLE" ? 1 : -1) * Number(e.amount),
+    }));
+    const income = ledger.reduce((s, e) => s + Math.max(0, e.value), 0),
+      cost = ledger.reduce((s, e) => s - Math.min(0, e.value), 0);
+    const monday = dayKey(new Date(+start - ((start.getUTCDay() + 6) % 7) * day));
+    const week = ledger.filter((e) => e.day >= monday).reduce((s, e) => s + e.value, 0),
+      received = ledger.filter((e) => e.day === today && e.value > 0).reduce((s, e) => s + e.value, 0);
+    if (area === "financeiro") {
+      const groups = new Map(
+        ws.financialCategories
+          .filter((c) => c.type !== "RECEIVABLE")
+          .flatMap(
+            (c) =>
+              [
+                [c.name, c.classification],
+                [c.id, c.classification],
+              ] as const,
+          ),
+      );
+      const totals = statement(
+        ledger.map((r, i) => ({ ...r, group: groups.get(entries[i].category) || "GENERAL" })),
+      );
+      const services = await prisma.service.findMany({
+        where: { ...scope, active: true },
+        select: { id: true, name: true, price: true },
+        orderBy: { name: "asc" },
+      });
+      return (
+        <div data-money="" className={styles.grid} style={{ gridColumn: "1/-1" }}>
+          <section>
+            <h2>Caixa realizado · 30 dias</h2>
+            <p>Entradas · {money(income)}</p>
+            <p>Saídas · {money(cost)}</p>
+            <p>Saldo · {money(income - cost)}</p>
+            <h2>Projeção de saldo</h2>
+            <small>Média diária dos lançamentos pagos, mantida constante.</small>
+            {projection(income, cost, 30).map((p) => (
+              <article key={p.period}>
+                {p.period} dias · {money(p.total)}
+              </article>
+            ))}
+          </section>
+          <section>
+            <h2>Resultado gerencial · 30 dias</h2>
+            <p>Regime de caixa, por classificação dos lançamentos pagos.</p>
+            {(
+              [
+                ["Entradas", totals.income],
+                ["Operação", -totals.operating],
+                ["Comissões", -totals.commissions],
+                ["Custos fixos", -totals.fixed],
+                ["Demais saídas", -totals.other],
+                ["Resultado", totals.result],
+              ] as const
+            ).map(([label, value]) => (
+              <article key={label}>
+                {label} · {money(value / 100)}
+              </article>
+            ))}
+          </section>
+          <section>
+            <h2>Margem estimada por serviço</h2>
+            <p>Preço de tabela menos custo direto e comissão de referência. Exclui impostos e descontos.</p>
+            {services.map((service) => {
+              const cost = ws.serviceCatalogSettings[service.id]?.costPrice,
+                rate = ws.serviceCommissionOverrides[service.id] ?? ws.settings.defaultCommissionPercent;
+              return (
+                <article key={service.id}>
+                  {service.name} ·{" "}
+                  {cost == null
+                    ? "Cadastre o custo direto"
+                    : money(Number(service.price) * (1 - rate / 100) - cost)}
+                  <small> · {rate}% de comissão</small>
+                </article>
+              );
+            })}
+          </section>
+          <Sim ledger={ledger} />
+        </div>
+      );
+    }
+    const visits = await prisma.appointment.findMany({
+      where: { ...scope, startsAt: { gte: since, lt: end }, status: { not: "CANCELED" } },
+      select: { startsAt: true, status: true },
+    });
+    const hours = new Map<string, number>();
+    for (const a of visits) {
+      const h = clock(a.startsAt).slice(0, 2);
+      hours.set(h, (hours.get(h) || 0) + 1);
+    }
+    const sorted = [...hours].sort((a, b) => a[1] - b[1]),
+      risk = ws.clubMembers.filter(
+        (m) => m.status === "PAST_DUE" || (m.cancelRequestedAt && m.status === "ACTIVE"),
+      ).length;
+    const quiet =
+      sorted.length > 1
+        ? "Teste uma oferta às " + sorted[0][0] + "h, a menor demanda entre horários registrados."
+        : "Histórico insuficiente para recomendar um horário.";
+    return (
+      <>
+        <section data-money="">
+          <h2>Hoje · {date(now)}</h2>
+          <p>Entradas · {money(received)}</p>
+          <p>Saldo desde segunda · {money(week)}</p>
+          <p>Caixa calculado pelos lançamentos pagos.</p>
+        </section>
+        <section>
+          <h2>Atenção</h2>
+          <p>{risk} assinaturas com atraso ou pedido de cancelamento</p>
+          <p>{ws.waitlist.length} na lista de espera</p>
+          <p>{quiet}</p>
+          {sorted
+            .reverse()
+            .slice(0, 4)
+            .map(([h, n]) => (
+              <article key={h}>
+                {h}h · {n} reservas nos últimos 30 dias até hoje
+              </article>
+            ))}
+        </section>
+        <div data-money="">
+          <Ask week={week} today={received} forecast={income} risk={risk} quiet={quiet} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <main className={styles.central} data-private={prefs.private ? "" : undefined}>
+      <header>
+        <a href={base}>← Voltar ao ERP</a>
+        <span>{business}</span>
+      </header>
+      <h1>Central Gromma</h1>
+      <Shortcuts
+        area={area}
+        tabs={tabs}
+        base={base}
+        user={session.email}
+        hiddenInitially={!!prefs.private}
+      />
+      {session.type === "TENANT" && (
+        <details>
+          <summary>Personalizar meu painel</summary>
+          <form action={action}>
+            <input type="hidden" name="id" value={area} />
+            <label>
+              Ao entrar, abrir
+              <select name="home" defaultValue={prefs.home || ""}>
+                <option value="">ERP padrão</option>
+                {tabs.map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" name="private" defaultChecked={!!prefs.private} />
+              Iniciar a Central com valores ocultos
+            </label>
+            <button name="op" value="home">
+              Salvar preferências
+            </button>
+          </form>
+        </details>
+      )}
+      {q.status && (
+        <p role="status">
+          {q.status === "salvo"
+            ? "Operação concluída."
+            : q.status === "rever"
+              ? "Revise a aula e tente novamente."
+              : "Não foi possível salvar. Confira os dados, a disponibilidade e as permissões."}
+        </p>
+      )}
+      <div className={styles.grid}>{await content()}</div>
+    </main>
+  );
 }

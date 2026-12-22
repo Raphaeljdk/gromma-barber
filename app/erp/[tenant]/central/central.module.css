@@ -1,17 +1,124 @@
-.central{max-width:1320px;margin:auto;padding:clamp(16px,4vw,56px);min-height:100dvh;overflow-wrap:anywhere;--rule:color-mix(in srgb,currentColor 25%,transparent)}
-.central :is(h1,h2,h3,p){margin:0 0 12px;color:inherit}
-.central h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.025em}
-.central h2{font-size:20px;font-weight:500}
-.central nav,.central header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
-.central header{justify-content:space-between}
-.central :is(button,nav a){border:1px solid var(--rule);background:transparent;color:inherit;font:inherit;border-radius:1440px;padding:9px 16px;cursor:pointer;text-decoration:none}
-.central :is(button,nav a):hover,.central [aria-current=page]{border-color:currentColor;text-decoration:underline;text-underline-offset:4px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
-.central section{border:1px solid var(--rule);padding:clamp(16px,2vw,28px);border-radius:10px;min-width:0}
-.central :is(input,select,textarea){border:1px solid var(--rule);border-radius:10px;padding:10px;width:100%;font:inherit;color:inherit;background:transparent;min-width:0}
-.central option{color:CanvasText;background:Canvas}
-.central label,.central form{display:grid;gap:8px;margin-block:10px}
-.central summary{cursor:pointer;padding:9px 0}
-.central article{border-top:1px solid var(--rule);padding:12px 0}
-.central[data-private] [data-money]{visibility:hidden}
-@media print{.central :is(header,nav,form,button,h1),.central section:not(:has([data-certificate])){display:none}.central section>*:not([data-certificate]){display:none}.grid{display:block}.central [data-certificate]{break-inside:avoid}}
+.central {
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 56px);
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+  --rule: color-mix(in srgb, currentColor 25%, transparent);
+}
+.central :is(h1, h2, h3, p) {
+  margin: 0 0 12px;
+  color: inherit;
+}
+.central h1 {
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -0.025em;
+}
+.central h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+.central nav,
+.central header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.central header {
+  justify-content: space-between;
+}
+.central :is(button, nav a) {
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border-radius: 1440px;
+  padding: 9px 16px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.central :is(button, nav a):hover,
+.central [aria-current="page"] {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+.central section {
+  border: 1px solid var(--rule);
+  padding: clamp(16px, 2vw, 28px);
+  border-radius: 10px;
+  min-width: 0;
+}
+.central :is(input, select, textarea) {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 10px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  min-width: 0;
+}
+.central option {
+  color: CanvasText;
+  background: Canvas;
+}
+.central label,
+.central form {
+  display: grid;
+  gap: 8px;
+  margin-block: 10px;
+}
+.central summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.central article {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.central[data-private] [data-money] {
+  visibility: hidden;
+}
+@media print {
+  .central :is(header, nav, form, button, h1),
+  .central section:not(:has([data-certificate])) {
+    display: none;
+  }
+  .central section > *:not([data-certificate]) {
+    display: none;
+  }
+  .grid {
+    display: block;
+  }
+  .central [data-certificate] {
+    break-inside: avoid;
+  }
+}
+
+.central :is(button, a, select, input, textarea, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.central input[type="checkbox"] {
+  width: auto;
+  justify-self: start;
+}
+.central [aria-live] {
+  margin-block: 16px;
+}
+.central input,
+.central textarea {
+  font-size: 16px;
+}
+.central summary {
+  list-style-position: inside;
+}
