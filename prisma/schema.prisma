@@ -157,6 +157,14 @@ model BarberShopUnit {
   @@index([barberShopId, active])
 }
 
+// Private account avatar, stored separately so normal ERP/user queries never load image bytes.
+model AccountProfilePhoto {
+  userId    String   @id
+  bytes     Bytes
+  updatedAt DateTime @updatedAt
+  user      ShopUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model ShopUser {
   id           String       @id @default(cuid())
   barberShopId String
@@ -174,6 +182,7 @@ model ShopUser {
   unit         BarberShopUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
   appointments Appointment[]   @relation("BarberAppointments")
   commissionPayments CommissionPayment[]
+  accountPhoto AccountProfilePhoto?
 
   @@unique([barberShopId, email])
   @@index([barberShopId, role, active])
