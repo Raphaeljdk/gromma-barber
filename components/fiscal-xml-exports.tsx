@@ -1,8 +1,9 @@
+import styles from "./wlg-fiscal.module.css";
 import Link from "next/link";
 
 export function FiscalXmlExports({ tenantCode, units, today, restrictedUnit }: { tenantCode:string; units:{id:string;name:string}[]; today:string; restrictedUnit?:string|null }) {
  const base="/erp/"+encodeURIComponent(tenantCode);
- return <div className="card" style={{padding:16,margin:"12px 0"}}>
+ return <div className={"card "+styles.legacy} style={{padding:16,margin:"12px 0"}}>
   <div className="section-head"><div><h3>Exportação de XML</h3><p className="small muted">Baixe os XMLs fiscais arquivados em ZIP, separados por entrada e saída. Período pela data de emissão.</p></div><Link className="btn secondary" href={base+"/financeiro-portal-contador"}>Importar XML no Portal do Contador</Link></div>
   <div className="grid grid-2">{(["entrada","saida"] as const).map(type=><article className="card" key={type}>
    <h3>XML de {type==="entrada"?"entrada":"saída"}</h3>
