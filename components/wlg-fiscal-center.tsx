@@ -29,18 +29,17 @@ export async function WlgFiscalCenter({tenantCode,shopId,units,canEdit,canView,r
  // Read-only: no API call, transmission, or fabricated protocol. Scope to selected shop and commands.
  const protocolItems=commands.length?await prisma.centralItem.findMany({where:{shop:shopId,kind:WLG_PROTOCOL_KIND,subject:{in:commands.map(command=>command.id)}},select:{subject:true,data:true}}):[];
  const protocolByCommand=new Map(protocolItems.map(record=>[record.subject,record.data]));
- const table=<div className={styles.tableScroll}><table className={styles.protocolTable}><thead><tr><th>Comanda</th><th>Fechamento</th><th>Total registrado</th><th>Documento sugerido</th><th>Protocolo</th><th>Situação</th></tr></thead><tbody>
+ const table=<div className={styles.tableScroll}><table className={styles.protocolTable}><thead><tr><th>Comanda</th><th>Fechamento</th><th>Total registrado</th><th>Documento sugerido</th><th>Situação do protocolo</th></tr></thead><tbody>
  {commands.map(command=>{
   const candidate=documentCandidates(command.items.map(line=>line.kind));
   const types:WlgDocumentType[]=[]; if(candidate.nfse)types.push("NFS-e");if(candidate.nfce)types.push("NFC-e");
   const records=readWlgProtocols(protocolByCommand.get(command.id),chosen.id,command.id);
   return <tr key={command.id}><td>{command.id.slice(-6).toUpperCase()}</td><td>{date(command.closedAt)}</td><td>{brl(Number(command.total))}</td>
    <td>{[...types,...(candidate.requiresReview?["Revisar itens"]:[])].join(" · ")}</td>
-   <td>{types.length?<div className={styles.protocolStack}>{types.map(type=>{const record=records.find(x=>x.type===type);return <div key={type}><strong>{type}</strong><span className={styles.protocolNumber}>{record?.protocol??"Sem protocolo"}</span>{record&&<small className={styles.muted}>{record.environment==="homologation"?"Homologação · ":""}{date(new Date(record.updatedAt))}</small>}</div>})}</div>:"—"}</td>
-   <td>{types.length?<div className={styles.protocolStack}>{types.map(type=>{const record=records.find(x=>x.type===type);const negative=record?.status==="REJECTED"||record?.status==="DENIED";return <div key={type}><strong>{type}</strong><span className={styles.protocolStatus} data-status={record?.status??"NOT_SENT"}>{record?WLG_PROTOCOL_LABELS[record.status]:"Sem transmissão registrada"}</span>{record?.environment==="homologation"&&<small className={styles.muted}>Teste — sem validade fiscal</small>}{negative&&<p className={styles.protocolReason}>{record?.code?"Código "+record.code+" · ":""}{record?.reason??"Motivo não informado pelo autorizador."}</p>}</div>})}</div>:<span className={styles.pill}>Revisar itens</span>}</td>
+   <td>{types.length?<div className={styles.protocolStack}>{types.map(type=>{const record=records.find(x=>x.type===type);const negative=record?.status==="REJECTED"||record?.status==="DENIED";return <div key={type}><strong>{type}</strong><span className={styles.protocolStatus} data-status={record?.status??"NOT_SENT"}>{record?WLG_PROTOCOL_LABELS[record.status]:"Sem transmissão registrada"}</span><span className={styles.protocolNumber}>{record?.protocol?"Protocolo: "+record.protocol:"Sem protocolo"}</span>{record&&<small className={styles.muted}>Atualizado em {date(new Date(record.updatedAt))}</small>}{record?.environment==="homologation"&&<small className={styles.muted}>Teste — sem validade fiscal</small>}{negative&&<p className={styles.protocolReason}>{record?.code?"Código "+record.code+" · ":""}{record?.reason??"Motivo não informado pelo autorizador."}</p>}</div>})}</div>:<span className={styles.pill}>Revisar itens</span>}</td>
   </tr>;
  })}
- {!commands.length&&<tr><td colSpan={6}>Nenhuma comanda fechada nesta filial.</td></tr>}</tbody></table></div>;
+ {!commands.length&&<tr><td colSpan={5}>Nenhuma comanda fechada nesta filial.</td></tr>}</tbody></table></div>;
  const days=new Map<string,number>();for(const c of [...commands].reverse()){const key=date(c.closedAt);days.set(key,(days.get(key)??0)+1);}
  const max=Math.max(1,...days.values());
  return <div className={styles.shell}>
