@@ -1,0 +1,19 @@
+const test=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
+function load(name){
+  const filename=path.join(__dirname,"../lib",name+".ts");
+  // Node 22/24 can load the isolated types directly; older CI uses the project's TypeScript.
+  if(process.features.typescript)return require(filename);
+  const ts=require("typescript"),mod={exports:{}};
+  new Function("require","module","exports",ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,mod,mod.exports);
+  return mod.exports;
+}
+const {parseFiscalDraft,readFiscalDraft,documentCandidates}=load("wlg-fiscal-config");
+const {createWlgHomologationClient,wlgCredentialState}=load("wlg-fiscal-client");
+function profile(){const f=new FormData();for(const [k,v] of Object.entries({cnpj:"12.345.678/0001-90",legalName:"Empresa de teste",municipalRegistration:"",stateRegistration:"",municipalityCode:"3550308",state:"SP",zip:"01001-000",street:"Rua de teste",number:"1",district:"Centro",regime:"SIMPLES",serviceCode:"",nbs:"",wantsNfse:"on"})) f.set(k,v);return f;}
+test("draft round-trips without storing arbitrary fields or activating emission",()=>{const f=profile();f.set("certificatePassword","secret");f.set("productionEnabled","true");f.set("wantsAutomation","on"); const x=parseFiscalDraft(f);assert.equal(x.cnpj,"12345678000190");assert.equal(x.wantsAutomation,true);assert.equal(x.productionEnabled,undefined);assert.equal(x.certificatePassword,undefined);assert.deepEqual(readFiscalDraft(JSON.stringify(x)),x);});
+test("invalid and malformed drafts fail closed",()=>{const f=profile();f.set("municipalityCode","123");assert.throws(()=>parseFiscalDraft(f));assert.equal(readFiscalDraft("{"),null);f.set("municipalityCode","3550308");f.delete("wantsNfse");assert.throws(()=>parseFiscalDraft(f));});
+test("mixed command candidate does not invent taxes or authorization",()=>{assert.deepEqual(documentCandidates(["SERVICE","PRODUCT"]),{nfse:true,nfce:true,requiresReview:false});assert.equal(documentCandidates(["OTHER"]).requiresReview,true);assert.equal(documentCandidates([]).requiresReview,true);});
+test("credentials alone cannot enable authentication",()=>{let called=false;const fake=()=>{called=true;};assert.equal(wlgCredentialState({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b"}),true);assert.throws(()=>createWlgHomologationClient({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b"},fake),/BLOCKED/);assert.equal(called,false);});
+test("opt-in auth only uses the fixed WLG endpoint and prohibits redirects",async()=>{const client=createWlgHomologationClient({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b",WLG_HOMOLOGATION_ENABLED:"true"},async(url,opts)=>{assert.equal(url,"https://fiscal.wlgsistemas.com.br/api/v1/auth/token");assert.equal(opts.method,"POST");assert.equal(opts.redirect,"error");assert.deepEqual(JSON.parse(opts.body),{clientId:"a",clientSecret:"b"});return new Response(JSON.stringify({accessToken:"fake"}),{status:200});});assert.deepEqual(Object.keys(client),["authenticate"]);assert.equal(await client.authenticate(),"fake");});
+test("failed auth does not expose response body",async()=>{const client=createWlgHomologationClient({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b",WLG_HOMOLOGATION_ENABLED:"true"},async()=>new Response("sensitive data",{status:401}));await assert.rejects(client.authenticate(),{message:"WLG_AUTH_FAILED"});});
+test("draft write uses tenant and active unit scope, and no provider calls",()=>{const src=fs.readFileSync(path.join(__dirname,"../app/erp/[tenant]/fiscal-wlg-actions.ts"),"utf8");assert.match(src,/requireTenantAccess\(tenant\)/);assert.match(src,/actor\.barberShopId !== shop\.id/);assert.match(src,/actor\.role !== "OWNER"/);assert.match(src,/id: unitId, barberShopId: shop\.id, active: true/);assert.doesNotMatch(src,/fetch\(|authenticate\(/);});

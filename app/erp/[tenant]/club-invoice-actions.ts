@@ -44,6 +44,10 @@ export async function attachSubscriptionNfse(form:FormData){
   const ws=readWorkspace(fresh.enabledFeatures),charge=ws.clubCharges.find(c=>c.entryId===entryId);
   const entry=await tx.financialEntry.findFirst({where:{barberShopId:shop.id,id:entryId,type:"RECEIVABLE",status:{in:["PAID","PENDING"]}}});
   if(!charge||!entry)throw Error("Fatura inexistente");
+  if(actor.type==="TENANT"&&actor.role==="ACCOUNTANT"){
+   const current=await tx.shopUser.findFirst({where:{id:actor.userId,barberShopId:shop.id,active:true,role:"ACCOUNTANT"},select:{unitId:true}});
+   if(!current||(current.unitId&&current.unitId!==entry.unitId))throw Error("Filial não autorizada");
+  }
   const reserved=await tx.adminAuditLog.findFirst({where:{barberShopId:shop.id,action:"CLUB_NFSE_AUTO_REQUESTED",details:{path:["entryId"],equals:entryId}},select:{id:true}});
   if(reserved)throw Error("Emissão automática iniciada");
   const existing=await tx.adminAuditLog.findFirst({where:{barberShopId:shop.id,action:"CLUB_NFSE_ATTACHED",OR:[{details:{path:["entryId"],equals:entryId}},{details:{path:["hash"],equals:hash}},...(verificationKey?[{details:{path:["verificationKey"],equals:verificationKey}}]:[])]},select:{id:true}});

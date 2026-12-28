@@ -19,6 +19,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ tena
   if (viewer.type === "TENANT" && !hasStaffPermission(viewer.role, ws.rolePermissions, "VIEW_FINANCE")) return reply("Sem permissão",403);
   const q = new URL(request.url).searchParams;
   const direction = q.get("tipo"), from = q.get("de") ?? "", to = q.get("ate") ?? "", unitId = q.get("filial") ?? "";
+  if(viewer.type==="TENANT"&&viewer.role!=="OWNER"){
+    const staff=await prisma.shopUser.findFirst({where:{id:viewer.userId,barberShopId:shop.id,active:true},select:{unitId:true}});
+    if(!staff||(staff.unitId&&unitId!==staff.unitId))return reply("Filial não autorizada.",403);
+  }
   if ((direction !== "entrada" && direction !== "saida") || !validFiscalDate(from) || !validFiscalDate(to) || from > to || (unitId && !shop.units.some(u => u.id === unitId))) return reply("Confira o período, o tipo e a filial.",400);
   const docs = unitId ? [ws.unitPolicies[unitId]?.legalDocument || (shop.units.length === 1 ? shop.document : "")] : [shop.document, ...shop.units.map(u => ws.unitPolicies[u.id]?.legalDocument ?? "")];
   if (!docs.some(d => /^\d{14}$/.test(d.replace(/\D/g,"")))) return reply("Configure o CNPJ da filial antes de exportar.",422);
