@@ -1,10 +1,8 @@
 const test=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 function load(name){
   const filename=path.join(__dirname,"../lib",name+".ts");
-  // Node 22/24 can load the isolated types directly; older CI uses the project's TypeScript.
-  if(process.features.typescript)return require(filename);
   const ts=require("typescript"),mod={exports:{}};
-  new Function("require","module","exports",ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,mod,mod.exports);
+  new Function("require","module","exports",ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)((id)=>id.startsWith("./")?load(id.slice(2)):require(id),mod,mod.exports);
   return mod.exports;
 }
 const {parseFiscalDraft,readFiscalDraft,documentCandidates}=load("wlg-fiscal-config");
@@ -17,3 +15,5 @@ test("credentials alone cannot enable authentication",()=>{let called=false;cons
 test("opt-in auth only uses the fixed WLG endpoint and prohibits redirects",async()=>{const client=createWlgHomologationClient({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b",WLG_HOMOLOGATION_ENABLED:"true"},async(url,opts)=>{assert.equal(url,"https://fiscal.wlgsistemas.com.br/api/v1/auth/token");assert.equal(opts.method,"POST");assert.equal(opts.redirect,"error");assert.deepEqual(JSON.parse(opts.body),{clientId:"a",clientSecret:"b"});return new Response(JSON.stringify({accessToken:"fake"}),{status:200});});assert.deepEqual(Object.keys(client),["authenticate"]);assert.equal(await client.authenticate(),"fake");});
 test("failed auth does not expose response body",async()=>{const client=createWlgHomologationClient({WLG_CLIENT_ID:"a",WLG_CLIENT_SECRET:"b",WLG_HOMOLOGATION_ENABLED:"true"},async()=>new Response("sensitive data",{status:401}));await assert.rejects(client.authenticate(),{message:"WLG_AUTH_FAILED"});});
 test("draft write uses tenant and active unit scope, and no provider calls",()=>{const src=fs.readFileSync(path.join(__dirname,"../app/erp/[tenant]/fiscal-wlg-actions.ts"),"utf8");assert.match(src,/requireTenantAccess\(tenant\)/);assert.match(src,/actor\.barberShopId !== shop\.id/);assert.match(src,/actor\.role !== "OWNER"/);assert.match(src,/id: unitId, barberShopId: shop\.id, active: true/);assert.doesNotMatch(src,/fetch\(|authenticate\(/);});
+
+test("tax draft round-trips and preserves old profiles without imaginary tax defaults",()=>{const form=profile();form.set("tax_cfop","5102");form.set("tax_issRate","2,50");form.set("tax_cClassTrib","000001");form.set("tax_certificatePassword","secret");const draft=parseFiscalDraft(form);assert.deepEqual(draft.tax,{cfop:"5102",issRate:"2,50",cClassTrib:"000001"});assert.deepEqual(readFiscalDraft(JSON.stringify(draft)),draft);const {tax,...old}=draft;assert.deepEqual(readFiscalDraft(JSON.stringify(old)).tax,{});form.set("tax_cfop","invalid");assert.throws(()=>parseFiscalDraft(form));});

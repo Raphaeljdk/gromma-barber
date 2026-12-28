@@ -66,3 +66,22 @@
 :global(html[data-theme="dark"]) .protocolStatus:is([data-status=REJECTED],[data-status=DENIED]){background:#48282d;border-color:#71434a;color:#ffb4b4;}
 :global(html[data-theme="dark"]) .protocolStatus[data-status=PROCESSING]{background:#243855;border-color:#405b80;color:#bed5ff;}
 :global(html) :global(.tenant-erp) .shell .protocolStack p.protocolReason{color:var(--erp-text,#17212e);font-size:13px;line-height:1.45;margin:0;max-width:32ch;overflow-wrap:anywhere;}
+
+/* Tax preparation and owner alerts use the existing ERP design language. */
+.lockedTab{display:flex;gap:9px;align-items:center;padding:10px 12px;font-size:15px;color:var(--f-muted);opacity:.8;cursor:not-allowed;white-space:nowrap;}
+.lockedTab svg:last-child{margin-left:auto;flex-shrink:0;}
+.taxGroups{display:grid;gap:10px;margin-top:16px;}
+.taxGroup{border:1px solid var(--f-line);border-radius:9px;padding:13px;background:var(--f-panel);min-width:0;}
+.taxGroup summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--f-text);}
+.xmlList{padding-left:20px;color:var(--f-text);font-size:14px;line-height:1.5;display:grid;gap:8px;}
+.rejectionAlert{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid #ecc0c0;border-radius:9px;padding:12px;background:#fce9e9;color:#992d2d;}
+.rejectionAlert>div{flex:1;min-width:180px;}
+.rejectionAlert p{margin:4px 0 0!important;color:inherit!important;}
+.ownerAlert{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;border-radius:8px;padding:6px 9px;font-size:13px;font-weight:700;white-space:nowrap;background:#fce9e9;color:#992d2d;border:1px solid #ecc0c0;}
+:global(html[data-theme="dark"]) :is(.rejectionAlert,.ownerAlert){background:#48282d;border-color:#71434a;color:#ffb4b4;}
+.cpfLookup{display:grid;gap:6px;align-items:start;justify-items:start;min-width:0;grid-column:1/-1;border:1px solid var(--erp-border,#e3e7ee);border-radius:8px;padding:10px;background:var(--erp-panel-2,#f6f8fc);color:var(--erp-text,#17212e);}
+.cpfLookup label{display:flex;align-items:center;gap:8px;font-size:13px}
+.cpfLookup small{font-size:13px;color:var(--erp-muted,#536174);}
+.cpfLookup p{margin:3px 0;font-size:13px;}
+.tableScroll .protocolTable{min-width:900px;}
+@media(max-width:640px){.ownerAlert span{display:none;}.ownerAlert{min-width:35px;}.lockedTab{padding:10px 9px;}.taxGroup{padding:10px;}}

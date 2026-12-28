@@ -32,8 +32,10 @@ test("ERP reads scoped protocol records, displays return codes and does not tran
  const s=read("components/wlg-fiscal-center.tsx");
  assert.match(s,/shop:shopId,kind:WLG_PROTOCOL_KIND,subject:\{in:commands.map/);
  assert.match(s,/readWlgProtocols\(protocolByCommand.get\(command.id\),chosen.id,command.id\)/);
- assert.match(s,/<th>Situação do protocolo<\/th>/);assert.doesNotMatch(s,/<th>Protocolo<\/th>/);
+ assert.match(s,/<th>Situação do protocolo<\/th><th>Motivo<\/th>/);assert.doesNotMatch(s,/<th>Protocolo<\/th>/);
  assert.match(s,/Sem transmissão registrada/);assert.match(s,/Motivo não informado pelo autorizador/);
  assert.match(s,/Teste — sem validade fiscal/);assert.match(s,/Emissão bloqueada/);
  assert.doesNotMatch(s,/centralItem\.(?:create|update|upsert)|fetch\(/);
 });
+
+test("owner rejection alerts filter production records by shop and unit and lock partner tab",()=>{const source=read("lib/wlg-fiscal-alerts.ts");assert.match(source,/shop:shopId,kind:WLG_PROTOCOL_KIND/);assert.match(source,/barberShopId:shopId,unitId:\{in:unitIds\}/);assert.match(source,/d.environment==="production"/);assert.match(source,/d.status==="REJECTED"\|\|d.status==="DENIED"/);const center=read("components/wlg-fiscal-center.tsx");assert.match(center,/id==="parceiro"\?<span/);assert.match(center,/aria-disabled="true"/);assert.match(center,/fiscalAlert=1/);assert.match(read("app/erp/[tenant]/page.tsx"),/isOwner && <Suspense fallback=\{null\}><WlgFiscalRejectionAlert/);});
