@@ -44,11 +44,23 @@ async function create(page, account) {
   assert.equal(res.status(), 200);
   assert.equal(page.url(), route);
   await page.goto(route + "/plano");
-  assert.equal(await page.getByRole("button",{name:/contratação em breve/i}).count(),2);
-  for (const button of await page.getByRole("button",{name:/contratação em breve/i}).all()) assert.equal(await button.isEnabled(),false);
+  const contractButtons = page.getByRole("button",{name:/contratação em breve/i});
+  // The workspace is streamed behind Suspense. Wait for the actual plan UI.
+  try {
+    await contractButtons.first().waitFor({state:"visible",timeout:30000});
+    await contractButtons.nth(1).waitFor({state:"visible",timeout:30000});
+  } catch (error) {
+    console.error("Tela de planos:",page.url(),(await page.locator("body").innerText()).slice(-4000));
+    throw error;
+  }
+  assert.equal(await contractButtons.count(),2);
+  for (const button of await contractButtons.all()) assert.equal(await button.isEnabled(),false);
   await page.goto(route + "/fatura");
   await page.getByText("Nenhum plano contratado.",{exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:/solicitar regularização/i}).count(),0);
+  const ai = await page.request.post(origin + "/api/erp/" + shop.tenantCode + "/gromma-ai", {data:{message:"QA"}});
+  assert.equal(ai.status(),403);
+  assert.match(await ai.text(),/após a contratação/i);
   await page.goto(route);
   assert.equal(await db.tenantDevice.count({where:{userId:shop.users[0].id,revoked:false}}), 1);
   return route;
