@@ -20,3 +20,15 @@ test("legacy subscription and export paths respect assigned unit",()=>{
  assert.match(read("app/erp/[tenant]/club-invoice-actions.ts"),/current.unitId&&current.unitId!==entry.unitId/);
  assert.match(read("components/subscription-fiscal-center.tsx"),/r.entry.unitId===restrictedUnit/);
 });
+
+test("fiscal panels inherit ERP palette and legacy XML and subscription panels share readable typography",()=>{
+ const css=read("components/wlg-fiscal.module.css");
+ assert.match(css,/--f-bg:var\(--erp-panel-2/);
+ assert.match(css,/--f-panel:var\(--erp-panel/);
+ assert.match(css,/--f-text:var\(--erp-text/);
+ assert.match(css,/color-scheme:inherit/);
+ assert.doesNotMatch(css,/color-scheme:dark|--f-bg:#101114|--f-panel:#18191d/);
+ assert.match(css,/:is\(\.shell,\.legacy\) :is\(h2,h3,legend\)/);
+ for(const file of ["components/fiscal-xml-exports.tsx","components/subscription-fiscal-center.tsx"])
+  assert.match(read(file),/styles\.legacy/);
+});
