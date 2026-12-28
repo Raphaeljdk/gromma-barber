@@ -32,6 +32,7 @@ test("ERP reads scoped protocol records, displays return codes and does not tran
  const s=read("components/wlg-fiscal-center.tsx");
  assert.match(s,/shop:shopId,kind:WLG_PROTOCOL_KIND,subject:\{in:commands.map/);
  assert.match(s,/readWlgProtocols\(protocolByCommand.get\(command.id\),chosen.id,command.id\)/);
+ assert.match(s,/<th>Situação do protocolo<\/th>/);assert.doesNotMatch(s,/<th>Protocolo<\/th>/);
  assert.match(s,/Sem transmissão registrada/);assert.match(s,/Motivo não informado pelo autorizador/);
  assert.match(s,/Teste — sem validade fiscal/);assert.match(s,/Emissão bloqueada/);
  assert.doesNotMatch(s,/centralItem\.(?:create|update|upsert)|fetch\(/);
