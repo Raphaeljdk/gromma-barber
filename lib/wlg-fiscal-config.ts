@@ -1,3 +1,4 @@
+import { parseFiscalTaxDraft, TAX_GROUPS, type FiscalTaxDraft } from "./wlg-fiscal-tax";
 // Draft fiscal profile only. Never stores passwords, CSC or certificates.
 export const WLG_PROFILE_KIND = "wlg-fiscal-draft";
 export const FISCAL_REGIMES = ["MEI", "SIMPLES", "PRESUMIDO", "REAL"] as const;
@@ -7,7 +8,7 @@ export type FiscalDraft = {
   zip: string; street: string; number: string; district: string;
   regime: typeof FISCAL_REGIMES[number]; serviceCode: string; nbs: string;
   wantsNfse: boolean; wantsNfce: boolean; wantsAutomation: boolean;
-  wantsPartner: boolean; savedAt: string;
+  wantsPartner: boolean; savedAt: string; tax: FiscalTaxDraft;
 };
 const states = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
 const field = (form: FormData, key: string, max: number) => {
@@ -34,7 +35,7 @@ export function parseFiscalDraft(form: FormData): FiscalDraft {
     municipalRegistration: field(form, "municipalRegistration", 30), stateRegistration: field(form, "stateRegistration", 30),
     serviceCode: field(form, "serviceCode", 30), nbs: field(form, "nbs", 20),
     wantsNfse, wantsNfce, wantsAutomation: form.get("wantsAutomation") === "on",
-    wantsPartner: form.get("wantsPartner") === "on", savedAt: new Date().toISOString() };
+    wantsPartner: form.get("wantsPartner") === "on", tax:parseFiscalTaxDraft(form), savedAt: new Date().toISOString() };
 }
 export function readFiscalDraft(raw?: string | null): FiscalDraft | null {
   if (!raw) return null;
@@ -46,6 +47,10 @@ export function readFiscalDraft(raw?: string | null): FiscalDraft | null {
       form.set(key, parsed[key] as string);
     }
     for (const key of ["wantsNfse","wantsNfce","wantsAutomation","wantsPartner"]) if (parsed[key] === true) form.set(key, "on");
+    if (parsed.tax && typeof parsed.tax === "object" && !Array.isArray(parsed.tax)) {
+      const tax=parsed.tax as Record<string,unknown>;
+      for(const group of TAX_GROUPS)for(const f of group.fields){if(typeof tax[f.key]==="string")form.set("tax_"+f.key,tax[f.key] as string);}
+    }
     if (typeof parsed.savedAt !== "string" || !Number.isFinite(Date.parse(parsed.savedAt))) return null;
     return { ...parseFiscalDraft(form), savedAt: parsed.savedAt };
   } catch { return null; }
