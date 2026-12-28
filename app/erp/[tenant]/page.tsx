@@ -1281,9 +1281,9 @@ export async function TenantERPView({
           <section className="demo-section gromma-financial-subpage" aria-label="Gromma NF">
             <div className="section-head"><h2>Central de notas fiscais</h2><span className="badge">WLG · Preparação</span></div>
             <WlgFiscalCenter tenantCode={tenantCode} shopId={shop.id} units={shop.units} canEdit={isOwner}
-              canView={isOwner||viewerRole==="ACCOUNTANT"} restrictedUnit={reportUnit} query={qs}/>
-            <SubscriptionFiscalCenter tenantCode={tenantCode} shopId={shop.id} ws={workspace} canAttach={isOwner||viewerRole==="ACCOUNTANT"} query={qs}/>
-            <FiscalXmlExports tenantCode={tenantCode} units={shop.units.map(unit=>({id:unit.id,name:unit.name}))} today={todayDate}/>
+              canView={isOwner||viewerRole==="ACCOUNTANT"} restrictedUnit={reportUnit} query={qs}
+              legacyNotes={<SubscriptionFiscalCenter tenantCode={tenantCode} shopId={shop.id} ws={workspace} canAttach={isOwner||viewerRole==="ACCOUNTANT"} query={qs} restrictedUnit={reportUnit}/>}
+              legacyXml={<FiscalXmlExports tenantCode={tenantCode} units={shop.units.filter(unit=>!reportUnit||unit.id===reportUnit).map(unit=>({id:unit.id,name:unit.name}))} today={todayDate} restrictedUnit={reportUnit}/>}/>
           </section>
         )}
 
