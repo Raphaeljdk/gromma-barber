@@ -3,6 +3,7 @@ import type {ErpWorkspace} from "@/lib/erp-workspace";
 import {loadManagementFinanceReport} from "@/lib/management-finance-report";
 import styles from "./management-finance-report.module.css";
 import {FinanceCategoryFilter} from "./finance-category-filter";
+import {ExpenseTrendDashboard} from "./expense-trend-dashboard";
 type Query=Record<string,string|string[]|undefined>;
 export async function ManagementFinanceReport({view,shopId,tenantCode,workspace,query}:{view:string;shopId:string;tenantCode:string;workspace:ErpWorkspace;query:Query}){
  const r=await loadManagementFinanceReport(shopId,workspace,view,query),f=r.filters,base="/erp/"+encodeURIComponent(tenantCode)+"/"+view;
@@ -27,6 +28,10 @@ export async function ManagementFinanceReport({view,shopId,tenantCode,workspace,
   </div><nav className={styles.actions}>{presets.map(([name,de,ate])=><Link className="btn secondary" key={name} href={base+"?"+new URLSearchParams({...params,de,ate})}>{name}</Link>)}</nav></form>
   {r.error?<p className="notice error-notice">{r.error}</p>:<>
   
+  {r.expenseTrend&&<ExpenseTrendDashboard trend={r.expenseTrend} rows={r.expenseRows} columns={r.expenseColumns}
+   page={Math.max(1,Math.floor(Number(typeof query.expPagina==="string"?query.expPagina:"1")||1))} expanded={query.expDetalhar==="1"}
+   link={p=>base+"?"+new URLSearchParams({...params,pagina:String(page),expPagina:String(p),expDetalhar:"1"})}
+   exportUrl={"/api/erp/"+encodeURIComponent(tenantCode)+"/management-finance?"+new URLSearchParams({...params,view,tipo:"despesas"})}/>}
   <div className={styles.charts}>{r.groups.length>0&&bars("Por categoria",r.groups)}{bars("Por filial",r.byUnit)}{itemView&&bars(f.professional?"Profissional selecionado":"Por profissional",r.byProfessional)}</div>
   <article className={styles.panel}><div className={styles.heading}><div><h3>Resultados</h3><p className="muted small">{r.rows.length} registros</p></div><a className="btn secondary" href={"/api/erp/"+encodeURIComponent(tenantCode)+"/management-finance?"+new URLSearchParams({...params,view})}>Exportar CSV</a></div>
    <div className="table-wrap"><table className={styles.table}><thead><tr>{r.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{r.rows.slice((page-1)*size,page*size).map(row=><tr key={row.id}>{row.cells.map((c,i)=><td key={i}>{c}</td>)}</tr>)}{!r.rows.length&&<tr><td colSpan={r.columns.length}>Nenhum registro encontrado.</td></tr>}</tbody></table></div>

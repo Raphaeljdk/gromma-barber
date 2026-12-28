@@ -6,6 +6,7 @@ import {classifyFinanceExpense} from "@/lib/finance-overview";
 import {categoryName} from "@/lib/product-commission-rules";
 import {PAYMENT_LABELS,type PaymentMethod} from "@/lib/checkout";
 import {FINANCIAL_MANAGEMENT_REPORTS,moneyCents,sum,distributeCents,estimatePaymentFees,contribution,validManagementDate} from "./management-finance-model";
+import {expenseTrend} from "./expense-trend";
 type Query=Record<string,string|string[]|undefined>;
 type Row={id:string;cells:string[];amount:number;unit:string;professional:string};
 const brl=(c:number|null)=>c===null?"Não informado":(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -20,7 +21,9 @@ export async function loadManagementFinanceReport(shopId:string,ws:ErpWorkspace,
  const [units,users]=await Promise.all([prisma.barberShopUnit.findMany({where:{barberShopId:shopId},select:{id:true,name:true},orderBy:{name:"asc"}}),prisma.shopUser.findMany({where:{barberShopId:shopId,role:{in:["OWNER","MANAGER","BARBER"]}},select:{id:true,name:true},orderBy:{name:"asc"}})]);
  const unitNames=new Map(units.map(u=>[u.id,u.name])),userNames=new Map(users.map(u=>[u.id,u.name]));
  const metrics:{label:string;value:string;note?:string}[]=[],rows:Row[]=[],categories:string[]=[],items:{id:string;name:string;category:string}[]=[],columns:string[]=[],notes:string[]=[],groups:{name:string;amount:number}[]=[],byUnit:{name:string;amount:number}[]=[],byProfessional:{name:string;amount:number}[]=[];
- const result={title:FINANCIAL_MANAGEMENT_REPORTS[view],filters:{from,to,unit,professional,category,item,customer},units,users,metrics,rows,categories,items,columns,notes,groups,byUnit,byProfessional,error:""};
+ const expenseRows:Row[]=[];
+ const expenseColumns=["Data da baixa","Descrição","Categoria","Subcategoria","Filial","Forma de pagamento","Situação","Valor"];
+ const result={expenseRows,expenseColumns,expenseTrend:null as ReturnType<typeof expenseTrend>|null,title:FINANCIAL_MANAGEMENT_REPORTS[view],filters:{from,to,unit,professional,category,item,customer},units,users,metrics,rows,categories,items,columns,notes,groups,byUnit,byProfessional,error:""};
  if(!Object.hasOwn(FINANCIAL_MANAGEMENT_REPORTS,view)||!validManagementDate(from)||!validManagementDate(to)||from>to||(unit&&!unitNames.has(unit))||(professional&&!userNames.has(professional))){result.error="Confira o período e os filtros.";return result;}
  const unitWhere=unit?{unitId:unit}:{};
  const group=(list:{name:string;amount:number}[])=>{const map=new Map<string,number>();for(const r of list)map.set(r.name,(map.get(r.name)??0)+r.amount);return [...map].map(([name,amount])=>({name,amount})).sort((a,b)=>b.amount-a.amount)};
@@ -33,7 +36,16 @@ export async function loadManagementFinanceReport(shopId:string,ws:ErpWorkspace,
   const gross=sum(incoming.map(e=>moneyCents(e.amount))),expense=sum(outgoing.map(e=>moneyCents(e.amount))),refund=sum(refunds.map(e=>moneyCents(e.amount)));
   const list=view==="rel-fin-faturamento"?incoming:outgoing;
   categories.push(...new Set(list.map(e=>e.category)));const visible=list.filter(e=>!category||e.category===category);
-  if(view==="rel-fin-faturamento"){metric("Faturamento bruto recebido",gross);metric("Receita após estornos registrados",gross-refund);metric("Despesas pagas",expense);metric("Resultado de caixa",gross-expense,"Não é lucro contábil.");}
+  if(view==="rel-fin-faturamento"){
+   metric("Faturamento bruto recebido",gross);metric("Receita após estornos registrados",gross-refund);metric("Despesas pagas",expense);metric("Resultado de caixa",gross-expense,"Não é lucro contábil.");
+   result.expenseTrend=expenseTrend(outgoing.map(e=>({category:e.category,paidAt:e.paidAt!,amount:moneyCents(e.amount)})),from,to);
+   for(const e of outgoing){
+    const amount=moneyCents(e.amount),name=unitNames.get(e.unitId??"")??"Geral",meta=ws.financialEntryMetadata[e.id];
+    const custom=meta?.customPaymentMethodId?ws.customPaymentMethods.find(m=>m.id===meta.customPaymentMethodId)?.name:undefined;
+    const method=custom||(meta?.paymentMethod?PAYMENT_LABELS[meta.paymentMethod]:"Não informado");
+    expenseRows.push({id:e.id,cells:[date(e.paidAt!),e.description,e.category.trim()||"Sem categoria",meta?.subcategory||"—",name,method,"Pago",brl(amount)],amount,unit:name,professional:""});
+   }
+  }
   else{metric("Total de despesas pagas",expense);metric("Estornos registrados",refund);metric("Demais despesas pagas",expense-refund);}
   if(category)metric("Total da categoria selecionada",sum(visible.map(e=>moneyCents(e.amount))));
   columns.push("Data","Descrição","Categoria","Filial","Valor");

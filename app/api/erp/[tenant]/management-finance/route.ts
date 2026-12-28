@@ -14,5 +14,6 @@ export async function GET(request:Request,{params}:{params:Promise<{tenant:strin
  const q=Object.fromEntries(new URL(request.url).searchParams),r=await loadManagementFinanceReport(shop.id,ws,q.view??"",q);
  if(r.error)return new Response(r.error,{status:422});
  const cell=(value:string)=>'"'+(/^[\s]*[=+@-]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
- return new Response("\uFEFF"+[r.columns,...r.rows.map(row=>row.cells)].map(row=>row.map(cell).join(";")).join("\r\n"),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="gromma-relatorio.csv"',"Cache-Control":"private, no-store"}});
+ const expenses=q.tipo==="despesas"&&q.view==="rel-fin-faturamento";
+ return new Response("\uFEFF"+[expenses?r.expenseColumns:r.columns,...(expenses?r.expenseRows:r.rows).map(row=>row.cells)].map(row=>row.map(cell).join(";")).join("\r\n"),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":expenses?'attachment; filename="gromma-despesas.csv"':'attachment; filename="gromma-relatorio.csv"',"Cache-Control":"private, no-store"}});
 }
