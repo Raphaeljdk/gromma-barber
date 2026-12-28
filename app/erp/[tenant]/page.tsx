@@ -114,6 +114,8 @@ import { StockProductCategoryForm } from "@/components/stock-product-category-fo
 import { calculateSubscriptionPot } from "@/lib/subscription-commission-pool";
 import { addAgendaDays, agendaDateKey, agendaMonthDays, isAgendaDate, type AgendaClientFilter } from "@/lib/agenda";
 import { createCustomer, updateCustomer, deactivateCustomer, createFinancialEntry, createService, updateService, createStockMovement, markFinancialPaid, updateAppointmentStatus } from "./actions";
+import { isPendingGrommaContract } from "@/lib/contract-status";
+import { GrommaPlanCatalog } from "@/components/gromma-plan-catalog";
 import { addClubMember, addDeduction, generateClubCharge, processClubBilling, saveCampaign, saveClubPlan, editClubPlan, changeClubMemberPlan, saveCommissionRule, saveServiceCommissionOverride, payCommission, saveCoupon, saveCustomerGroup, saveDocument, saveOperationalSettings, savePromotion, saveTrainingItem, updateClubMemberStatus, saveRolePermissions, changeClubBillingDay, saveSubscriptionPotRate, requestBillingRegularization } from "./module-actions";
 
 function StatusPill({
@@ -465,6 +467,7 @@ export async function TenantERPView({
   if (viewer.type === "TENANT" && controlledModulePermission &&
       !hasStaffPermission(viewer.role, workspace.rolePermissions, controlledModulePermission)) notFound();
   const planKey = shop.activePlan ?? shop.requestedPlan;
+  const pendingContract = isPendingGrommaContract(shop.enabledFeatures);
   const plan = PLAN_CONFIG[planKey];
   const activeModuleTitle = MODULE_TITLES[moduleId ?? "dashboard"] ?? "Dashboard";
   const isPro = planKey === "PRO";
@@ -2920,7 +2923,12 @@ export async function TenantERPView({
         )}
 
 
-        {activeModule === "plano" && <section id="plano" className="demo-section gromma-company-plan">
+        {activeModule === "plano" && pendingContract && <section id="plano" className="demo-section gromma-company-plan">
+          <div className="section-head"><div><h2>Planos Gromma</h2><p>Sua conta está criada, mas ainda não há plano contratado.</p></div><StatusPill tone="ready">Configuração liberada</StatusPill></div>
+          <p className="notice">A contratação e o pagamento online serão disponibilizados quando a integração financeira estiver ativa.</p>
+          <GrommaPlanCatalog />
+        </section>}
+        {activeModule === "plano" && !pendingContract && <section id="plano" className="demo-section gromma-company-plan">
           <div className="section-head"><div><div className="eyebrow">Empresa / Contrato</div><h2>Meu plano</h2></div><StatusPill tone="ready">{plan.name}</StatusPill></div>
           <p className="small muted">Informações do plano contratado e recursos previstos. A disponibilidade de algumas funções depende de integrações e configurações externas.</p>
           <div className="gromma-plan-summary">
@@ -2936,7 +2944,11 @@ export async function TenantERPView({
           </details>
         </section>}
 
-        {activeModule === "fatura" && <section id="fatura" className="demo-section gromma-company-billing">
+        {activeModule === "fatura" && pendingContract && <section id="fatura" className="demo-section gromma-company-billing">
+          <div className="section-head"><div><h2>Faturas</h2><p>Nenhum plano contratado.</p></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/plano`}>Conhecer planos</Link></div>
+          <div className="card"><p>Não há mensalidade, vencimento ou fatura emitida para esta conta. A contratação estará disponível quando o gateway de pagamento estiver ativo.</p></div>
+        </section>}
+        {activeModule === "fatura" && !pendingContract && <section id="fatura" className="demo-section gromma-company-billing">
           <div className="section-head"><div><div className="eyebrow">Empresa / Financeiro do contrato</div><h2>Fatura</h2></div><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/plano`}>Voltar ao plano</Link></div>
           <div className="gromma-billing-summary"><div><span>Plano vinculado</span><strong>{plan.name}</strong></div><div><span>Mensalidade contratada de referência</span><strong>{brl(plan.monthlyFee)}</strong></div></div>
           {actionOk==="solicitacao"&&<p role="status" className="notice success">Solicitação registrada. A mensalidade não foi marcada como paga; o suporte precisa conferir a cobrança.</p>}
@@ -2984,8 +2996,8 @@ export async function TenantERPView({
         units={shop.units.length}
         users={shop.users.length}
         planKey={planKey}
-        planName={plan.name}
-        planPrice={brl(plan.monthlyFee)}
+        planName={pendingContract ? "Sem plano contratado" : plan.name}
+        planPrice={pendingContract ? "" : brl(plan.monthlyFee)}
         email={viewer.email}
         viewerType={viewer.type}
         canManage={auditCanView}
@@ -3031,7 +3043,7 @@ export async function TenantERPView({
             <small>{shop.city}/{shop.state} · {shop.units.length} {shop.units.length===1?"filial":"filiais"}</small>
           </div>
           <div className="gromma-context-environment"><span className="erp-context-dot"/><span>{process.env.VERCEL_ENV === "production" ? "Produção" : "Prévia"}</span></div>
-          <div className="gromma-context-plan">Plano {plan.name}</div>
+          <div className="gromma-context-plan">{pendingContract ? "Sem plano contratado" : `Plano ${plan.name}`}</div>
         </div>
 
         {activeModule !== "agenda" && activeModule !== "auditoria" && <header className={`demo-header erp-hero-header gromma-module-header ${activeModule==="dashboard"?"":"compact"}`}>
@@ -3042,7 +3054,7 @@ export async function TenantERPView({
           </div>
           {activeModule==="dashboard" && <div className="demo-header-actions">
             <span className="badge approved">Operação ativa</span>
-            <span className="badge">Plano {plan.name}</span>
+            <span className="badge">{pendingContract ? "Configuração liberada" : `Plano ${plan.name}`}</span>
           </div>}
         </header>}
 

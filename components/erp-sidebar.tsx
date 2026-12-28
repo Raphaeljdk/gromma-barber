@@ -410,10 +410,10 @@ export function ErpSidebar({
               <span className="erp-plan-kicker">Plano atual</span>
               <strong>{planName}</strong>
             </div>
-            <span className={planKey === "PRO" ? "erp-plan-badge pro" : "erp-plan-badge"}>
-              {planKey}
-            </span>
-            <small>{planPrice}/mês</small>
+            {planPrice ? <>
+              <span className={planKey === "PRO" ? "erp-plan-badge pro" : "erp-plan-badge"}>{planKey}</span>
+              <small>{planPrice}/mês</small>
+            </> : <small>Contratação em breve</small>}
           </div>
 
           {!navigation && <div className="erp-user-card">

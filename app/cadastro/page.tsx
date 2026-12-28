@@ -14,9 +14,9 @@ export default async function CadastroPage({
     return <main className="container page-space">
       <PublicHeader />
       <section className="intro-block compact commercial-contact-intro">
-        <div className="eyebrow">Piloto de testes · Sem cobrança</div>
-        <h1>Crie sua barbearia na Gromma.</h1>
-        <p>Crie sua conta de proprietário e comece a configurar sua unidade imediatamente. Não é necessário aguardar aprovação nem informar dados de pagamento.</p>
+        <div className="eyebrow">Cadastro da barbearia</div>
+        <h1>Crie sua conta na Gromma.</h1>
+        <p>Cadastre sua barbearia e comece a configurar o ERP. A contratação dos planos será disponibilizada em uma etapa separada.</p>
       </section>
       <PilotForm />
     </main>;

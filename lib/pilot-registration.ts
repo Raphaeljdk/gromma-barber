@@ -1,4 +1,4 @@
-import { randomBytes, scrypt } from "node:crypto";
+import { createHmac, randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
@@ -8,8 +8,18 @@ const phonePattern = /^(55)?\d{10,11}$/;
 
 // Never turn this into a paid checkout through a client-supplied field.
 export function selfSignupPilotEnabled(env: NodeJS.ProcessEnv = process.env) {
-  return env.GROMMA_SELF_SIGNUP_PILOT === "true" &&
-    env.VERCEL_ENV !== "production";
+  return env.VERCEL_ENV === "production"
+    ? env.GROMMA_SELF_SIGNUP_ENABLED === "true"
+    : env.GROMMA_SELF_SIGNUP_ENABLED === "true" || env.GROMMA_SELF_SIGNUP_PILOT === "true";
+}
+
+// HMAC keyed by a server secret; never persist an address in an audit record.
+export function signupFingerprint(ip: string | null, env: NodeJS.ProcessEnv = process.env) {
+  const secret = env.SESSION_SECRET || env.ADMIN_PASSWORD;
+  const normalized = ip?.split(",")[0].trim();
+  if (!secret || !normalized || normalized.length > 64) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  return createHmac("sha256", secret).update("signup:" + day + ":" + normalized).digest("hex");
 }
 
 export function readPilotRegistration(form: FormData) {
@@ -45,7 +55,7 @@ export function readPilotRegistration(form: FormData) {
   if (password !== confirmation)
     return { error: "As senhas não coincidem." } as const;
   if (read("pilotConsent") !== "on")
-    return { error: "Confirme que deseja participar do piloto de testes." } as const;
+    return { error: "Confirme que a criação da conta não representa contratação de um plano." } as const;
 
   return { data: {
     tradeName, legalName: legalName || null, ownerName, document, email,
@@ -64,11 +74,9 @@ export class PilotRegistrationConflict extends Error {}
 export class PilotRegistrationLimit extends Error {}
 
 export async function provisionPilotShop(
-  db: PrismaClient, data: PilotData, plan: PilotPlan,
+  db: PrismaClient, data: PilotData, plan: PilotPlan, fingerprint: string | null = null,
 ) {
   const { password, ...profile } = data;
-  // Compatible with the existing tenant authentication contract.
-  const passwordHash = (await hashPassword(password, `gromma:${profile.email}`, 32) as Buffer).toString("hex");
   const suffix = randomBytes(12).toString("hex");
   const base = profile.tradeName.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -81,9 +89,13 @@ export async function provisionPilotShop(
     await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(73129041, 1)) AS pilot_lock`;
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const signups = await tx.adminAuditLog.count({
-      where: { action: "SELF_SIGNUP_PILOT", createdAt: { gte: since } },
+      where: { action: { in: ["SELF_SIGNUP_PILOT", "SELF_SIGNUP_ACCOUNT"] }, createdAt: { gte: since } },
     });
     if (signups >= 30) throw new PilotRegistrationLimit();
+    if (fingerprint && await tx.adminAuditLog.count({
+      where: { action: "SELF_SIGNUP_ACCOUNT", createdAt: { gte: since },
+        details: { path: ["signupFingerprint"], equals: fingerprint } },
+    }) >= 3) throw new PilotRegistrationLimit();
 
     const [existingShop, existingUser] = await Promise.all([
       tx.barberShop.findFirst({
@@ -99,17 +111,19 @@ export async function provisionPilotShop(
     ]);
     if (existingShop || existingUser) throw new PilotRegistrationConflict();
 
+    // Hash only after limits and duplicate checks. Match the existing login contract.
+    const passwordHash = (await hashPassword(password, `gromma:${profile.email}`, 32) as Buffer).toString("hex");
     const shop = await tx.barberShop.create({
       data: {
         ...profile, slug, tenantCode, isDemo: false,
-        requestedPlan: "PRO", activePlan: "PRO", status: "APPROVED",
+        // PRO is only the internal configuration capability profile, not a contract.
+        requestedPlan: "PRO", activePlan: null, status: "APPROVED",
         accessReleased: true, onboardingStage: "ACTIVE",
         enabledFeatures: {
-          version: 4, ownerPilot: true, selfSignupPilot: true, plan: "PRO",
+          version: 4, selfSignupPendingContract: true, plan: "PRO",
           features: [...plan.features],
           commercial: {
-            setupLabel: plan.setupLabel, setupFee: 0, monthlyFee: 0,
-            additionalUnitPercent: 0, maxUnits: plan.maxUnits,
+            pendingContract: true, checkoutEnabled: false, maxUnits: plan.maxUnits,
             personalizedBrand: plan.personalizedBrand,
           },
         },
@@ -126,14 +140,10 @@ export async function provisionPilotShop(
         name: profile.ownerName, email: profile.email, phone: profile.phone, passwordHash,
       }, select: { id: true },
     });
-    // Same fee-free owner pilot contract used by the existing ERP, no gateway or billing date.
-    await tx.platformSubscription.create({
-      data: { barberShopId: shop.id, plan: "PRO", status: "ACTIVE",
-        monthlyAmount: 0, setupAmount: 0, nextBillingAt: null },
-    });
+    // Registration is not contracting: never create a subscription, invoice, or payment.
     await tx.adminAuditLog.create({
-      data: { barberShopId: shop.id, action: "SELF_SIGNUP_PILOT",
-        adminEmail: "self-signup-pilot", details: { plan: "PRO", tenantCode, defaultUnit: "MATRIZ" } },
+      data: { barberShopId: shop.id, action: "SELF_SIGNUP_ACCOUNT",
+        adminEmail: "self-signup", details: { pendingContract: true, tenantCode, defaultUnit: "MATRIZ", ...(fingerprint ? { signupFingerprint: fingerprint } : {}) } },
     });
     return { userId: owner.id, barberShopId: shop.id, tenantCode,
       email: profile.email, role: "OWNER" as const };

@@ -1,5 +1,6 @@
 "use server";
 
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import { appendClubCharge, registerClubMember } from "@/lib/club-operations";
 import { movementKind } from "@/lib/subscription-reports";
 import { applyClubLifecycle } from "@/lib/club-lifecycle";
@@ -1003,6 +1004,7 @@ export async function saveOperationalSettings(formData: FormData) {
 export async function requestBillingRegularization(formData:FormData){
   const {tenantCode,viewer,shop}=await moduleContext(formData);
   const path=modulePath(tenantCode,"fatura");
+  if(isPendingGrommaContract(shop.enabledFeatures)) redirect(path);
   if(!allowed(viewer,["OWNER"]))redirect(`${path}?erro=permissao`);
   const month=value(formData,"month",7);
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))

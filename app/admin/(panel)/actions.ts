@@ -1,5 +1,6 @@
 "use server";
 
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import { scryptSync } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { clearAdminSession, requireAdmin } from "@/lib/auth";
@@ -37,6 +38,14 @@ export async function reviewBarberShop(formData: FormData) {
   const current = await prisma.barberShop.findUnique({ where: { id } });
   if (!current) redirect("/admin/barbearias");
 
+  const pendingContract = isPendingGrommaContract(current.enabledFeatures);
+  if (pendingContract && ["approve", "approve_owner_pilot"].includes(action)) {
+    redirect(`/admin/barbearias/${id}?erro=contratacao`);
+  }
+  if (action === "release_configuration" && !pendingContract) {
+    redirect(`/admin/barbearias/${id}?erro=contratacao`);
+  }
+
   const currentFeatureObject =
     current.enabledFeatures &&
     typeof current.enabledFeatures === "object" &&
@@ -56,6 +65,14 @@ export async function reviewBarberShop(formData: FormData) {
   }
 
   try {
+    if (action === "release_configuration") {
+      await prisma.$transaction(async tx => {
+        const fresh = await tx.barberShop.findUniqueOrThrow({where:{id}});
+        if (!isPendingGrommaContract(fresh.enabledFeatures) || fresh.isDemo) throw Error("Invalid account");
+        await tx.barberShop.update({where:{id},data:{status:"APPROVED",accessReleased:true,activePlan:null,onboardingStage:"ACTIVE",adminNotes:notes,reviewedAt:new Date(),reviewedBy:session.email}});
+        await tx.adminAuditLog.create({data:{barberShopId:id,action:"CONFIGURATION_ACCESS_RELEASED",adminEmail:session.email}});
+      });
+    }
     if (action === "approve" || action === "approve_owner_pilot") {
       // Administrative review preserves the fee-free pilot flag for existing pilot tenants.
       const ownerPilot = action === "approve_owner_pilot" || currentFeatureObject.ownerPilot === true;

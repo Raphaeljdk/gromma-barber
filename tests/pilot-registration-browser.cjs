@@ -25,7 +25,7 @@ async function fillRegistration(page, account) {
 }
 async function create(page, account) {
   await fillRegistration(page, account);
-  await page.getByRole("button", { name: /criar conta e acessar/i }).click();
+  await page.getByRole("button", { name: /^criar conta$/i }).click();
   await page.waitForURL(/\/erp\/GROMMA-[A-F0-9]{24}$/, { timeout: 45000 });
   const shop = await db.barberShop.findUnique({
     where: { document: account.doc }, include: { units:true, users:true, subscriptions:true },
@@ -36,14 +36,20 @@ async function create(page, account) {
   assert.equal(shop.units.length, 1);
   assert.equal(shop.units[0].code, "MATRIZ");
   assert.equal(shop.users[0].role, "OWNER");
-  assert.equal(shop.subscriptions.length, 1);
-  assert.equal(Number(shop.subscriptions[0].monthlyAmount), 0);
-  assert.equal(Number(shop.subscriptions[0].setupAmount), 0);
-  assert.equal(shop.subscriptions[0].nextBillingAt, null);
+  assert.equal(shop.activePlan, null);
+  assert.equal(shop.enabledFeatures.selfSignupPendingContract, true);
+  assert.equal(shop.subscriptions.length, 0);
   const route = origin + "/erp/" + shop.tenantCode;
   const res = await page.goto(route);
   assert.equal(res.status(), 200);
   assert.equal(page.url(), route);
+  await page.goto(route + "/plano");
+  assert.equal(await page.getByRole("button",{name:/contratação em breve/i}).count(),2);
+  for (const button of await page.getByRole("button",{name:/contratação em breve/i}).all()) assert.equal(await button.isEnabled(),false);
+  await page.goto(route + "/fatura");
+  await page.getByText("Nenhum plano contratado.",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:/solicitar regularização/i}).count(),0);
+  await page.goto(route);
   assert.equal(await db.tenantDevice.count({where:{userId:shop.users[0].id,revoked:false}}), 1);
   return route;
 }
@@ -79,11 +85,11 @@ async function create(page, account) {
 
     const duplicate = await browser.newPage();
     await fillRegistration(duplicate, {...accounts[0], name:"Duplicada", email:"qa-other@example.test"});
-    await duplicate.getByRole("button",{name:/criar conta e acessar/i}).click();
+    await duplicate.getByRole("button",{name:/^criar conta$/i}).click();
     await duplicate.getByRole("alert").filter({hasText:/já existe um cadastro/i}).waitFor({timeout:15000});
     assert.equal(await db.barberShop.count(), 2);
     await duplicate.close();
-    console.log("Cadastro, login, isolamento, duplicidade e cobrança zero validados em PostgreSQL real.");
+    console.log("Cadastro, login, isolamento, duplicidade, contratação bloqueada e ausência de assinatura/fatura validados em PostgreSQL real.");
   } finally {
     await browser.close();
     await db.$disconnect();

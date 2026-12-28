@@ -1,3 +1,4 @@
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
 import {
@@ -125,6 +126,7 @@ export default async function BarberiasPage({
           isDemo: true,
           requestedPlan: true,
           activePlan: true,
+          enabledFeatures: true,
           status: true,
           accessReleased: true,
           onboardingStage: true,
@@ -155,10 +157,10 @@ export default async function BarberiasPage({
   const blocked = commercialRows.filter((shop) => shop.status === "BLOCKED").length;
   const rejected = commercialRows.filter((shop) => shop.status === "REJECTED").length;
   const essential = commercialRows.filter(
-    (shop) => (shop.activePlan ?? shop.requestedPlan) === "ESSENTIAL",
+    (shop) => !isPendingGrommaContract(shop.enabledFeatures) && (shop.activePlan ?? shop.requestedPlan) === "ESSENTIAL",
   ).length;
   const pro = commercialRows.filter(
-    (shop) => (shop.activePlan ?? shop.requestedPlan) === "PRO",
+    (shop) => !isPendingGrommaContract(shop.enabledFeatures) && (shop.activePlan ?? shop.requestedPlan) === "PRO",
   ).length;
   const activeSubscriptions = commercialRows.filter(
     (shop) => shop.subscriptions[0]?.status === "ACTIVE",
@@ -177,13 +179,14 @@ export default async function BarberiasPage({
   const scopedBlocked = scopedRows.filter((shop) => shop.status === "BLOCKED").length;
   const scopedRejected = scopedRows.filter((shop) => shop.status === "REJECTED").length;
   const scopedEssential = scopedRows.filter(
-    (shop) => (shop.activePlan ?? shop.requestedPlan) === "ESSENTIAL",
+    (shop) => !isPendingGrommaContract(shop.enabledFeatures) && (shop.activePlan ?? shop.requestedPlan) === "ESSENTIAL",
   ).length;
   const scopedPro = scopedRows.filter(
-    (shop) => (shop.activePlan ?? shop.requestedPlan) === "PRO",
+    (shop) => !isPendingGrommaContract(shop.enabledFeatures) && (shop.activePlan ?? shop.requestedPlan) === "PRO",
   ).length;
-  const proShare = totalCommercial > 0 ? Math.round((pro / totalCommercial) * 100) : 0;
-  const essentialShare = totalCommercial > 0 ? Math.round((essential / totalCommercial) * 100) : 0;
+  const planCount = essential + pro;
+  const proShare = planCount > 0 ? Math.round((pro / planCount) * 100) : 0;
+  const essentialShare = planCount > 0 ? Math.round((essential / planCount) * 100) : 0;
   const operationalRate =
     totalCommercial > 0 ? Math.round((approved / totalCommercial) * 100) : 0;
   const recentTenants = commercialRows.slice(0, 5);
@@ -352,7 +355,7 @@ export default async function BarberiasPage({
                 <span className="recent-tenant-mark">{tenant.tradeName.slice(0, 1).toUpperCase()}</span>
                 <div>
                   <strong>{tenant.tradeName}</strong>
-                  <span>{tenant.tenantCode ?? "Tenant aguardando código"} · {(tenant.activePlan ?? tenant.requestedPlan) === "PRO" ? "PRO" : "ESSENCIAL"}</span>
+                  <span>{tenant.tenantCode ?? "Tenant aguardando código"} · {isPendingGrommaContract(tenant.enabledFeatures) ? "SEM CONTRATO" : (tenant.activePlan ?? tenant.requestedPlan) === "PRO" ? "PRO" : "ESSENCIAL"}</span>
                 </div>
                 <StatusBadge status={tenant.status} />
               </div>
@@ -424,13 +427,14 @@ export default async function BarberiasPage({
             ) : shops.map((shop) => {
               const plan = shop.activePlan ?? shop.requestedPlan;
               const subscription = shop.subscriptions[0];
+              const pendingContract = isPendingGrommaContract(shop.enabledFeatures);
               return (
                 <tr key={shop.id}>
                   <td>
                     <div className="tenant-name">
                       <strong>{shop.tradeName}</strong>
                       {shop.isDemo && <span className="demo-tag">VALIDAÇÃO</span>}
-                      {shop.enabledFeatures && typeof shop.enabledFeatures === "object" && !Array.isArray(shop.enabledFeatures) && shop.enabledFeatures.selfSignupPilot === true
+                      {pendingContract ? <span className="demo-tag">CADASTRO AUTÔNOMO</span> : shop.enabledFeatures && typeof shop.enabledFeatures === "object" && !Array.isArray(shop.enabledFeatures) && shop.enabledFeatures.selfSignupPilot === true
               ? <span className="demo-tag">PILOTO AUTÔNOMO</span>
               : shop.adminNotes?.includes("Cliente piloto") && <span className="demo-tag">PILOTO</span>}
                     </div>
@@ -440,10 +444,10 @@ export default async function BarberiasPage({
                     <strong>{shop.tenantCode ?? "Aguardando"}</strong>
                     <div className="small muted">{shop.city}/{shop.state}</div>
                   </td>
-                  <td><span className="pill">{plan === "PRO" ? "PRO" : "ESSENCIAL"}</span></td>
+                  <td><span className="pill">{pendingContract ? "SEM CONTRATO" : plan === "PRO" ? "PRO" : "ESSENCIAL"}</span></td>
                   <td>{shop._count.units} un. · {shop._count.users} usuários</td>
                   <td>
-                    {subscription?.status === "ACTIVE"
+                    {pendingContract ? <span className="badge pending">Não contratada</span> : subscription?.status === "ACTIVE"
                       ? <span className="badge approved">Ativa</span>
                       : subscription
                         ? <span className="badge pending">{subscription.status}</span>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
@@ -79,6 +80,7 @@ export default async function BarberShopDetail({
 
   if (!shop) notFound();
 
+  const pendingContract = isPendingGrommaContract(shop.enabledFeatures);
   const planKey = shop.activePlan ?? shop.requestedPlan;
   const plan = PLAN_CONFIG[planKey];
   const demoSlug = planKey === "PRO" ? "pro" : "essential";
@@ -91,7 +93,7 @@ export default async function BarberShopDetail({
           <Link className="small muted" href="/admin/barbearias">← Voltar para cadastros</Link>
           <div className="tenant-name" style={{ marginTop: 10 }}>
             <h2>{shop.tradeName}</h2>
-            {shop.isDemo && <span className="demo-tag">DEMO</span>}{shop.enabledFeatures && typeof shop.enabledFeatures === "object" && !Array.isArray(shop.enabledFeatures) && shop.enabledFeatures.selfSignupPilot === true
+            {shop.isDemo && <span className="demo-tag">DEMO</span>}{pendingContract ? <span className="demo-tag">SEM CONTRATO</span> : shop.enabledFeatures && typeof shop.enabledFeatures === "object" && !Array.isArray(shop.enabledFeatures) && shop.enabledFeatures.selfSignupPilot === true
               ? <span className="demo-tag">PILOTO AUTÔNOMO</span>
               : shop.adminNotes?.includes("Cliente piloto") && <span className="demo-tag">PILOTO</span>}
           </div>
@@ -105,6 +107,7 @@ export default async function BarberShopDetail({
 
       {qs.criada === "1" && shop.status==="PENDING" && <p className="notice" role="status">Barbearia criada. Confira o plano, defina a senha inicial e escolha a modalidade de liberação para ativar a matriz e o acesso do proprietário.</p>}
       {qs.erro === "banco" && <div className="notice error-notice" style={{ marginBottom: 18 }}>Não foi possível salvar a ação no banco. Nenhuma alteração parcial foi aplicada.</div>}
+      {qs.erro === "contratacao" && <div className="notice error-notice">A contratação online ainda não foi liberada para esta conta.</div>}
       {qs.erro === "demo" && <div className="notice" style={{ marginBottom: 18 }}>Este cadastro é protegido porque faz parte da demonstração comercial.</div>}
 
       <div className="detail-grid">
@@ -119,7 +122,7 @@ export default async function BarberShopDetail({
             <div className="kv"><span>Local</span><span>{shop.city}/{shop.state}</span></div>
             <div className="kv"><span>Tenant</span><strong>{shop.tenantCode || "Será criado na aprovação"}</strong></div>
             <div className="kv"><span>Onboarding</span><span>{shop.onboardingStage}</span></div>
-            <div className="kv"><span>Plano</span><span>{plan.name} — {plan.subtitle}</span></div>
+            <div className="kv"><span>Plano</span><span>{pendingContract ? "Nenhum plano contratado" : `${plan.name} — ${plan.subtitle}`}</span></div>
           </div>
 
           <div className="card">
@@ -147,7 +150,7 @@ export default async function BarberShopDetail({
 
           <div className="card">
             <div className="eyebrow">Assinatura GROMMA</div>
-            {currentSubscription ? (
+            {pendingContract ? <p className="small">Conta criada; nenhuma assinatura ou cobrança contratada. Aguarda disponibilização do gateway.</p> : currentSubscription ? (
               <>
                 <div className="kv"><span>Status</span><strong>{currentSubscription.status}</strong></div>
                 <div className="kv"><span>Plano</span><strong>{currentSubscription.plan}</strong></div>
@@ -183,6 +186,11 @@ export default async function BarberShopDetail({
               <input type="hidden" name="id" value={shop.id} />
               <div><div className="eyebrow">Onboarding</div><h2 style={{ marginTop: 6 }}>Liberar e provisionar ERP</h2></div>
 
+              {pendingContract ? <>
+                <p className="notice">A conta possui acesso de configuração. A contratação de plano depende da integração do gateway de pagamento.</p>
+                <label><span className="label">Observação interna</span><textarea className="textarea" name="adminNotes" defaultValue={shop.adminNotes ?? ""} /></label>
+                <button className="btn secondary" name="action" value="release_configuration" type="submit">Liberar acesso de configuração</button>
+              </> : <>
               <label>
                 <span className="label">Plano</span>
                 <select className="select" name="plan" defaultValue={planKey}>
@@ -211,6 +219,7 @@ export default async function BarberShopDetail({
               <button className="btn" name="action" value="approve_owner_pilot" type="submit">Liberar piloto do proprietário · Pro grátis</button>
               <p className="muted small">Piloto: todos os recursos do Pro, sem mensalidade, implantação ou data de cobrança. A administração deverá decidir quando iniciar a comercialização.</p>
               <button className="btn secondary" name="action" value="approve" type="submit">Aprovar e provisionar ERP (plano regular)</button>
+              </>}
               <div className="grid grid-2">
                 <button className="btn secondary" name="action" value="pending" type="submit">Voltar para pendente</button>
                 <button className="btn danger" name="action" value="block" type="submit">Bloquear acesso</button>

@@ -18,9 +18,10 @@ export default function HomePage() {
             </p>
             <div className="actions home-actions">
               <Link className="btn home-primary-cta" href="/cadastro">
-                {pilot ? "Criar conta grátis" : "Solicitar acesso"} <ArrowRight size={16} />
+                {pilot ? "Criar conta" : "Solicitar acesso"} <ArrowRight size={16} />
               </Link>
               <Link className="btn secondary home-secondary-cta" href="/login">Entrar na Gromma</Link>
+              {pilot && <Link className="btn secondary home-secondary-cta" href="/planos">Conhecer planos</Link>}
             </div>
           </div>
 
@@ -41,7 +42,7 @@ export default function HomePage() {
             <div>
               <div className="eyebrow">Contato comercial</div>
               <h2>Quer testar na sua barbearia?</h2>
-              <p>{pilot ? "Crie sua conta gratuita e configure sua barbearia no ambiente piloto, sem aguardar aprovação." : "Cadastre sua unidade para que a equipe da Gromma avalie a solicitação de acesso."}</p>
+              <p>{pilot ? "Crie sua conta e configure sua barbearia. A contratação dos planos estará disponível separadamente." : "Cadastre sua unidade para que a equipe da Gromma avalie a solicitação de acesso."}</p>
             </div>
             <Link className="btn" href="/cadastro">Cadastrar barbearia <ArrowRight size={16} /></Link>
           </div>

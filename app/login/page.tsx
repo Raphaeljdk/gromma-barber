@@ -44,7 +44,7 @@ export default function LoginPage() {
           <Link className="login-secondary-link" href="/cliente/login">
             Abrir só o acesso da barbearia
           </Link>
-          {pilot && <Link className="btn secondary full" href="/cadastro">Criar minha conta grátis</Link>}
+          {pilot && <Link className="btn secondary full" href="/cadastro">Criar conta</Link>}
         </article>
 
         <article className="card login-choice-card login-form-card admin-choice-card">

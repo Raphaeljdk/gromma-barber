@@ -54,7 +54,7 @@ export default async function ClientLogin({
 
         <div className="login-footer-nav">
           <Link href="/login">Outros acessos</Link>
-          <Link href="/cadastro">{pilot ? "Criar conta grátis" : "Cadastrar barbearia"}</Link>
+          <Link href="/cadastro">{pilot ? "Criar conta" : "Cadastrar barbearia"}</Link>
         </div>
       </section>
     </main>

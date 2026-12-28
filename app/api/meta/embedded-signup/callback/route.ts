@@ -1,3 +1,4 @@
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
@@ -39,8 +40,9 @@ export async function POST(request: Request) {
   const tenantCode = b.tenantCode.trim().toUpperCase();
   let viewer;
   try { viewer = await requireTenantAccess(tenantCode); } catch { return reply(401,"Entre novamente no ERP."); }
-  const shop = await prisma.barberShop.findFirst({ where: { tenantCode, status: "APPROVED", accessReleased: true, isDemo: false }, select: { id: true } });
+  const shop = await prisma.barberShop.findFirst({ where: { tenantCode, status: "APPROVED", accessReleased: true, isDemo: false }, select: { id: true, enabledFeatures: true } });
   if (!shop || (viewer.type === "TENANT" && (viewer.barberShopId !== shop.id || !["OWNER","MANAGER"].includes(viewer.role)))) return reply(403,"Sem permissão.");
+  if (isPendingGrommaContract(shop.enabledFeatures)) return reply(403,"A conexão comercial estará disponível após a contratação de um plano.");
   const actor = viewer.type === "TENANT" ? viewer.userId : viewer.email;
   const jar = await cookies();
   const context = JSON.stringify(["gromma-meta-signup",shop.id,viewer.type,actor]);

@@ -43,11 +43,11 @@ export function PilotForm() {
       <label><span className="label">Senha *</span><LoginPassword autoComplete="new-password" minLength={10} maxLength={128} /></label>
       <label><span className="label">Confirme a senha *</span><LoginPassword name="confirmation" autoComplete="new-password" minLength={10} maxLength={128} /></label>
     </div>
-    <p className="muted small">Use pelo menos 10 caracteres. Nenhum cartão ou PIX será solicitado.</p>
+    <p className="muted small">Use pelo menos 10 caracteres. A senha será utilizada para entrar na sua barbearia.</p>
     <label><input type="checkbox" name="pilotConsent" required checked={consent}
-      onChange={e => setConsent(e.target.checked)} /> Entendo que este ambiente é um piloto gratuito de testes, sem cobrança ou contratação automática.</label>
+      onChange={e => setConsent(e.target.checked)} /> Entendo que criar uma conta não contrata um plano. A contratação será disponibilizada separadamente.</label>
     {error && <p className="notice error-notice" role="alert">{error}</p>}
-    <button className="btn full" type="submit" disabled={pending}>{pending ? "Criando seu ambiente…" : "Criar conta e acessar o ERP"}</button>
+    <button className="btn full" type="submit" disabled={pending}>{pending ? "Criando seu ambiente…" : "Criar conta"}</button>
     <p className="small">Já tem uma conta? <Link className="login-secondary-link" href="/cliente/login">Entrar no ERP</Link></p>
   </form>;
 }
