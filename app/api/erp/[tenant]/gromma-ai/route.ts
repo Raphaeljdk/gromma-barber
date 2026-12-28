@@ -1,3 +1,4 @@
+import { isPendingGrommaContract } from "@/lib/contract-status";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
@@ -14,8 +15,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ te
   const tenantCode = decodeURIComponent(tenant).trim().toUpperCase();
   if (!/^[A-Z0-9_-]{1,80}$/.test(tenantCode)) return NextResponse.json({ error: "tenant inválido" }, { status: 400 });
   const viewer = await requireTenantAccess(tenantCode);
-  const shop = await prisma.barberShop.findFirst({ where: { tenantCode, status: "APPROVED", accessReleased: true }, select: { id: true } });
+  const shop = await prisma.barberShop.findFirst({ where: { tenantCode, status: "APPROVED", accessReleased: true }, select: { id: true, enabledFeatures: true } });
   if (!shop || (viewer.type === "TENANT" && viewer.barberShopId !== shop.id)) return NextResponse.json({ error: "acesso negado" }, { status: 403 });
+  if (isPendingGrommaContract(shop.enabledFeatures)) return NextResponse.json({ error: "O uso de IA será disponibilizado após a contratação de um plano." }, { status: 403 });
   if (viewer.type === "TENANT" && !["OWNER","MANAGER","RECEPTIONIST"].includes(viewer.role)) return NextResponse.json({ error: "permissão negada" }, { status: 403 });
   const body = await request.json().catch(() => null);
   const message = typeof body?.message === "string" ? body.message.trim() : "";

@@ -4,8 +4,10 @@ import { GrommaLogo } from "@/components/gromma-logo";
 import { PublicHeader } from "@/components/public-header";
 import { loginAdmin } from "@/app/admin/login/actions";
 import { loginTenant } from "@/app/cliente/actions";
+import { selfSignupPilotEnabled } from "@/lib/pilot-registration";
 
 export default function LoginPage() {
+  const pilot = selfSignupPilotEnabled();
   return (
     <main className="container page-space login-hub-page">
       <PublicHeader />
@@ -42,6 +44,7 @@ export default function LoginPage() {
           <Link className="login-secondary-link" href="/cliente/login">
             Abrir só o acesso da barbearia
           </Link>
+          {pilot && <Link className="btn secondary full" href="/cadastro">Criar conta</Link>}
         </article>
 
         <article className="card login-choice-card login-form-card admin-choice-card">
@@ -79,3 +82,4 @@ export default function LoginPage() {
     </main>
   );
 }
+

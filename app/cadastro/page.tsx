@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PublicHeader } from "@/components/public-header";
 import { registerBarberShop } from "./actions";
+import { selfSignupPilotEnabled } from "@/lib/pilot-registration";
+import { PilotForm } from "./pilot-form";
 
 export default async function CadastroPage({
   searchParams,
@@ -8,6 +10,17 @@ export default async function CadastroPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const qs = await searchParams;
+  if (selfSignupPilotEnabled()) {
+    return <main className="container page-space">
+      <PublicHeader />
+      <section className="intro-block compact commercial-contact-intro">
+        <div className="eyebrow">Cadastro da barbearia</div>
+        <h1>Crie sua conta na Gromma.</h1>
+        <p>Cadastre sua barbearia e comece a configurar o ERP. A contratação dos planos será disponibilizada em uma etapa separada.</p>
+      </section>
+      <PilotForm />
+    </main>;
+  }
   return (
     <main className="container page-space">
       <PublicHeader />
@@ -47,3 +60,4 @@ export default async function CadastroPage({
     </main>
   );
 }
+
