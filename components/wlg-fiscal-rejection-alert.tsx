@@ -8,5 +8,5 @@ export async function WlgFiscalRejectionAlert({tenantCode,shopId,unitIds}:{tenan
  const alerts=await loadFiscalRejections(shopId,unitIds);
  if(!alerts.length)return null;
  const count=alerts.reduce((sum,row)=>sum+row.count,0);
- return <Link className={styles.ownerAlert} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-gromma-nf?fiscalTab=processamento&fiscalAlert=1&fiscalUnit="+encodeURIComponent(alerts[0].unitId)} aria-label={count+" documentos fiscais rejeitados ou negados recentes — revisar"} title="Rejeições fiscais recentes"><AlertTriangle size={19} aria-hidden="true"/><span>{count} rejeição{count===1?"":"ões"}</span></Link>;
+ return <Link className={styles.ownerAlert} href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-gromma-nf?fiscalTab=processamento&fiscalAlert=1&fiscalUnit="+encodeURIComponent(alerts[0].unitId)} aria-label={count+" documentos fiscais rejeitados ou negados recentes — revisar"} title="Rejeições fiscais recentes"><AlertTriangle size={19} aria-hidden="true"/><span>{count} {count===1?"rejeição":"rejeições"}</span></Link>;
 }
