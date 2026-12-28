@@ -58,9 +58,14 @@ async function create(page, account) {
   await page.goto(route + "/fatura");
   await page.getByText("Nenhum plano contratado.",{exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:/solicitar regularização/i}).count(),0);
-  const ai = await page.request.post(origin + "/api/erp/" + shop.tenantCode + "/gromma-ai", {data:{message:"QA"}});
-  assert.equal(ai.status(),403);
-  assert.match(await ai.text(),/após a contratação/i);
+  // Use Chromium itself so localhost secure-cookie handling matches a real user.
+  const ai = await page.evaluate(async (url) => {
+    const r = await fetch(url, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:"QA"}),redirect:"manual",credentials:"same-origin"});
+    return {status:r.status,body:await r.text()};
+  }, "/api/erp/" + shop.tenantCode + "/gromma-ai");
+  assert.equal(ai.status,403, "A chamada de IA deve retornar 403, não uma página redirecionada");
+  assert.match(ai.body,/após a contratação/i);
+  assert.equal(await db.grommaAiConversation.count({where:{barberShopId:shop.id}}),0);
   await page.goto(route);
   assert.equal(await db.tenantDevice.count({where:{userId:shop.users[0].id,revoked:false}}), 1);
   return route;
