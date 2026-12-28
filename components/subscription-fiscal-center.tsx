@@ -1,3 +1,4 @@
+import styles from "./wlg-fiscal.module.css";
 import {clubIntegrationConfig} from "@/lib/club-integration-config";
 import {loadSubscriptionInvoices} from "@/lib/club-invoices";
 import {attachSubscriptionNfse} from "@/app/erp/[tenant]/club-invoice-actions";
@@ -13,7 +14,7 @@ export async function SubscriptionFiscalCenter({tenantCode,shopId,ws,canAttach,q
  const customers=customerIds.length?await prisma.customer.findMany({where:{barberShopId:shopId,id:{in:customerIds}},select:{id:true,name:true,cpf:true}}):[];
  const names=new Map(customers.map(c=>[c.id,c]));
  const pending=rows.filter(r=>r.entry.status==="PAID"&&!r.note),reported=rows.filter(r=>r.entry.status==="PENDING"&&r.paymentReported);
- return <section id="assinaturas-fiscais" className="card" style={{padding:16,margin:"12px 0",display:"grid",gap:12}}>
+ return <section id="assinaturas-fiscais" className={"card "+styles.legacy} style={{padding:16,margin:"12px 0",display:"grid",gap:12}}>
  <div className="section-head"><div><h3>NFS-e de assinaturas</h3><p className="small muted">A fila de conferência é atualizada automaticamente com as baixas financeiras das assinaturas. A competência fiscal e o momento de emissão devem ser definidos pela contabilidade.</p></div><a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer" className="btn secondary">Portal do Contribuinte</a></div>
  <div className="grid grid-2"><article className="card"><span>Pagas, sem nota vinculada</span><h3>{pending.length}</h3></article><article className="card"><span>Pagamentos informados pelo cliente</span><h3>{reported.length}</h3></article></div>
  {query.nfseOk&&<p className="notice success" role="status">Documento vinculado à fatura e disponibilizado ao cliente.</p>}{query.nfseErro&&<p className="notice error-notice" role="alert">Não foi possível vincular o PDF. Confira a fatura, permissões, formato e duplicidade.</p>}
