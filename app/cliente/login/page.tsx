@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GrommaLogo } from "@/components/gromma-logo";
 import { BackButton } from "@/components/back-button";
 import { loginTenant } from "../actions";
+import { selfSignupPilotEnabled } from "@/lib/pilot-registration";
 
 export default async function ClientLogin({
   searchParams,
@@ -10,6 +11,7 @@ export default async function ClientLogin({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const qs = await searchParams;
+  const pilot = selfSignupPilotEnabled();
 
   return (
     <main className="review-login">
@@ -23,6 +25,8 @@ export default async function ClientLogin({
         <div className="review-lock">PORTAL DO CLIENTE</div>
         <h1>Entrar no ERP</h1>
         <p>Use seu e-mail e sua senha para acessar o ambiente isolado da sua barbearia.</p>
+
+        {qs.cadastro === "sucesso" && <div className="notice" role="status">Conta criada e liberada! Entre com seu e-mail e senha.</div>}
 
         {qs.erro === "credenciais" && (
           <div className="notice error-notice">E-mail ou senha inválidos.</div>
@@ -50,9 +54,10 @@ export default async function ClientLogin({
 
         <div className="login-footer-nav">
           <Link href="/login">Outros acessos</Link>
-          <Link href="/cadastro">Cadastrar barbearia</Link>
+          <Link href="/cadastro">{pilot ? "Criar conta grátis" : "Cadastrar barbearia"}</Link>
         </div>
       </section>
     </main>
   );
 }
+

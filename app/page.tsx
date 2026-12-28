@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PublicHeader } from "@/components/public-header";
+import { selfSignupPilotEnabled } from "@/lib/pilot-registration";
 
 export default function HomePage() {
+  const pilot = selfSignupPilotEnabled();
   return (
     <main className="home-page enterprise-home">
       <div className="container enterprise-home-container">
@@ -16,7 +18,7 @@ export default function HomePage() {
             </p>
             <div className="actions home-actions">
               <Link className="btn home-primary-cta" href="/cadastro">
-                Solicitar acesso <ArrowRight size={16} />
+                {pilot ? "Criar conta grátis" : "Solicitar acesso"} <ArrowRight size={16} />
               </Link>
               <Link className="btn secondary home-secondary-cta" href="/login">Entrar na Gromma</Link>
             </div>
@@ -39,7 +41,7 @@ export default function HomePage() {
             <div>
               <div className="eyebrow">Contato comercial</div>
               <h2>Quer testar na sua barbearia?</h2>
-              <p>Cadastre sua unidade para que a equipe da Gromma avalie a solicitação de acesso.</p>
+              <p>{pilot ? "Crie sua conta gratuita e configure sua barbearia no ambiente piloto, sem aguardar aprovação." : "Cadastre sua unidade para que a equipe da Gromma avalie a solicitação de acesso."}</p>
             </div>
             <Link className="btn" href="/cadastro">Cadastrar barbearia <ArrowRight size={16} /></Link>
           </div>
@@ -48,3 +50,4 @@ export default function HomePage() {
     </main>
   );
 }
+

@@ -430,7 +430,9 @@ export default async function BarberiasPage({
                     <div className="tenant-name">
                       <strong>{shop.tradeName}</strong>
                       {shop.isDemo && <span className="demo-tag">VALIDAÇÃO</span>}
-                      {shop.adminNotes?.includes("Cliente piloto") && <span className="demo-tag">PILOTO</span>}
+                      {shop.enabledFeatures && typeof shop.enabledFeatures === "object" && !Array.isArray(shop.enabledFeatures) && shop.enabledFeatures.selfSignupPilot === true
+              ? <span className="demo-tag">PILOTO AUTÔNOMO</span>
+              : shop.adminNotes?.includes("Cliente piloto") && <span className="demo-tag">PILOTO</span>}
                     </div>
                     <div className="small muted">{shop.ownerName} · {shop.email}</div>
                   </td>
@@ -477,3 +479,4 @@ export default async function BarberiasPage({
     </section>
   );
 }
+

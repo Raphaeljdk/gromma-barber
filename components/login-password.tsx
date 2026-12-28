@@ -2,16 +2,20 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-export function LoginPassword() {
+export function LoginPassword({ name = "password", autoComplete = "current-password", minLength, maxLength }: {
+  name?: string; autoComplete?: string; minLength?: number; maxLength?: number;
+} = {}) {
   const [visible, toggle] = useState(false);
   const Icon = visible ? EyeOff : Eye;
   return (
     <span style={{ position: "relative", display: "block" }}>
       <input
         className="input"
-        name="password"
+        name={name}
         type={visible ? "text" : "password"}
-        autoComplete="current-password"
+        autoComplete={autoComplete}
+        minLength={minLength}
+        maxLength={maxLength}
         required
         style={{ width: "100%", paddingRight: 46 }}
       />
@@ -36,3 +40,4 @@ export function LoginPassword() {
     </span>
   );
 }
+

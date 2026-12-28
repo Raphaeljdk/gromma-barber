@@ -2,12 +2,14 @@
 
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import { selfSignupPilotEnabled } from "@/lib/pilot-registration";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
 }
 
 export async function registerBarberShop(formData: FormData) {
+  if (selfSignupPilotEnabled()) redirect("/cadastro");
   const tradeName = clean(formData.get("tradeName"));
   const ownerName = clean(formData.get("ownerName"));
   const document = clean(formData.get("document")).replace(/\D/g, "");
@@ -58,3 +60,4 @@ export async function registerBarberShop(formData: FormData) {
 
   redirect("/cadastro?sucesso=1");
 }
+

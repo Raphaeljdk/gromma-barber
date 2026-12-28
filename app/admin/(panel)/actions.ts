@@ -57,7 +57,7 @@ export async function reviewBarberShop(formData: FormData) {
 
   try {
     if (action === "approve" || action === "approve_owner_pilot") {
-      // Only an authenticated platform administrator can grant the fee-free owner pilot.
+      // Administrative review preserves the fee-free pilot flag for existing pilot tenants.
       const ownerPilot = action === "approve_owner_pilot" || currentFeatureObject.ownerPilot === true;
       if (ownerPilot) selectedPlan = "PRO";
       const plan = PLAN_CONFIG[selectedPlan];
@@ -230,3 +230,4 @@ export async function reviewBarberShop(formData: FormData) {
   revalidatePath(`/admin/barbearias/${id}`);
   redirect(`/admin/barbearias/${id}`);
 }
+
