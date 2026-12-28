@@ -1279,7 +1279,7 @@ export async function TenantERPView({
   return <>
         {activeModule === "financeiro-gromma-nf" && (
           <section className="demo-section gromma-financial-subpage" aria-label="Gromma NF">
-            <div className="section-head"><h2>Central de notas fiscais</h2><span className="badge">WLG · Preparação</span></div>
+            <div className="section-head"><h2>Central de notas fiscais</h2><span className="badge">WLG · Preparação</span><button type="button" className="btn secondary" title="Disponível após homologação" disabled>Emitir nota fiscal</button></div>
             <WlgFiscalCenter tenantCode={tenantCode} shopId={shop.id} units={shop.units} canEdit={isOwner}
               canView={isOwner||viewerRole==="ACCOUNTANT"} restrictedUnit={reportUnit} query={qs}
               legacyNotes={<SubscriptionFiscalCenter tenantCode={tenantCode} shopId={shop.id} ws={workspace} canAttach={isOwner||viewerRole==="ACCOUNTANT"} query={qs} restrictedUnit={reportUnit}/>}
