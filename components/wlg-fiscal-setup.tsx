@@ -6,14 +6,14 @@ import type { FiscalDraft } from "@/lib/wlg-fiscal-config";
 import { saveWlgFiscalDraft } from "@/app/erp/[tenant]/fiscal-wlg-actions";
 import styles from "./wlg-fiscal.module.css";
 const steps=["Empresa","Tributação","Certificado","Integração","Homologação"];
-export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initialStep}:{tenantCode:string;unitId:string;unitState:string;unitName:string;draft:FiscalDraft|null;initialStep:number}){
+export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initialStep,credentialsConfigured,homologationEnabled}:{tenantCode:string;unitId:string;unitState:string;unitName:string;draft:FiscalDraft|null;initialStep:number;credentialsConfigured:boolean;homologationEnabled:boolean}){
  const [step,setStep]=useState(initialStep);
  const [message,setMessage]=useState("");
  const form=useRef<HTMLFormElement>(null);
  function validGroup(group:number){
   const inputs=Array.from(form.current?.querySelectorAll<HTMLInputElement|HTMLSelectElement>(`[data-step="${group}"] input, [data-step="${group}"] select`)??[]);
   const invalid=inputs.find(input=>!input.checkValidity());
-  if(invalid){setStep(group);setMessage("Confira os campos obrigatórios desta etapa.");return false;}
+  if(invalid){invalid.closest("details")?.setAttribute("open","");setStep(group);setMessage("Confira os campos obrigatórios ou inválidos desta etapa.");return false;}
   return true;
  }
  function validate(event:FormEvent<HTMLFormElement>){
@@ -60,7 +60,7 @@ export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initi
  </div><div className={styles.actions}><button type="button" className="btn secondary" onClick={()=>setStep(0)}>Voltar</button><button type="submit" className="btn">Salvar rascunho e continuar</button></div></fieldset>
  </form>
  {step===2&&<><h3>Certificado digital A1</h3><p className={styles.muted}>Cada emitente deverá enviar seu certificado com autorização de uso.</p><div className={styles.upload}><strong>Arquivo .pfx ou .p12</strong><span>Envio indisponível até a configuração do cofre seguro.</span><span className={styles.warning}>Não envie certificados nem senhas por chat.</span></div><div className={styles.actions}><button className="btn secondary" type="button" onClick={()=>setStep(1)}>Voltar</button><button className="btn" type="button" onClick={()=>setStep(3)}>Continuar</button></div></>}
- {step===3&&<><h3>Cadastro automático do emitente</h3><p>O cadastro na WLG será feito pelo servidor após validação dos dados, certificado e credenciais da integração.</p><p className={styles.warning}>Transmissão indisponível. Nenhum CNPJ foi cadastrado na WLG por este módulo.</p><div className={styles.actions}><button type="button" className="btn secondary" onClick={()=>setStep(2)}>Voltar</button><button type="button" className="btn" onClick={()=>setStep(4)}>Continuar</button></div></>}
+ {step===3&&<><h3>Cadastro automático do emitente</h3><p>O cadastro na WLG será feito pelo servidor após validação dos dados, certificado e credenciais da integração.</p><div className={styles.checklist}><div><strong>Credenciais WLG</strong><span>{credentialsConfigured?"Configuradas":"Não configuradas"}</span></div><div><strong>Token de autenticação</strong><span>{credentialsConfigured&&homologationEnabled?"Não validado nesta tela":"Bloqueado"}</span></div></div><p className={styles.warning}>Transmissão indisponível. Nenhum CNPJ foi cadastrado na WLG por este módulo.</p><div className={styles.actions}><button type="button" className="btn secondary" onClick={()=>setStep(2)}>Voltar</button><button type="button" className="btn" onClick={()=>setStep(4)}>Continuar</button></div></>}
  {step===4&&<><h3>Homologação fiscal</h3><p>Validação de NFS-e, NFC-e, tributação, autorização e cancelamento com a contabilidade.</p><p className={styles.warning}>Emissão real bloqueada. A apresentação não gera documentos fiscais.</p><button type="button" className="btn secondary" onClick={()=>setStep(3)}>Voltar</button></>}
  </section>
  <aside className={styles.panel}><h3>Cadastro automático</h3><p className={styles.muted}>{unitName} · Emitente independente</p><div className={styles.checklist}>
