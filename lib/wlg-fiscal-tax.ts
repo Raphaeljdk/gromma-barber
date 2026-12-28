@@ -25,7 +25,7 @@ export function parseFiscalTaxDraft(form:FormData):FiscalTaxDraft {
   if(typeof raw!=="string"||raw.length>(f.max??(f.kind==="rate"?12:120))||/[\x00-\x1f<>]/.test(raw))throw Error("tributação");
   const value=raw.trim();if(!value)continue;
   if(f.pattern&&!new RegExp("^(?:"+f.pattern+")$").test(value))throw Error("tributação");
-  if(f.kind==="rate"&&(!/^\d{1,3}(?:[.,]\d{1,4})?$/.test(value)||Number(value.replace(",","."))>100))throw Error("tributação");
+  if(f.kind==="rate"&&(!/^\d{1,3}(?:[.,]\d{1,4})?$/.test(value)||Number(value.replace(",","."))>(f.key==="mva"?999.9999:100)))throw Error("tributação");
   if(f.kind==="flag"&&!["SIM","NAO"].includes(value))throw Error("tributação");
   result[f.key]=value;
  }
@@ -35,7 +35,7 @@ export const XML_CHECKLIST=[
  "Identificação do documento: modelo, versão do leiaute, ambiente, série, número, data e município/UF conforme autorizador.",
  "Emitente: CNPJ, razão social, endereço, inscrições e regime tributário conforme cadastro oficial.",
  "Destinatário ou tomador: identificação, endereço e município quando exigidos. Não preencher com dados fictícios.",
- "Itens: descrição, código, quantidade, unidade, valores, descontos, classificação fiscal por produto/serviço e tributos aplicáveis.",
+ "Itens: descrição, código, quantidade, unidade, valores, descontos, classificação fiscal por produto/serviço, GTIN quando aplicável, unidades comercial e tributável, origem e tributos aplicáveis.",
  "Totais, pagamentos, descontos, bases e retenções calculados e conciliados com a comanda e o caixa.",
  "Certificado válido, assinatura, credenciamento, CSC/QR Code da NFC-e quando exigidos; segredos não ficam neste rascunho.",
  "Validação XSD e regras de negócio vigentes para UF/município, antes do envio; retorno, protocolo e tratamento de rejeição.",
