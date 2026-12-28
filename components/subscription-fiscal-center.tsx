@@ -5,9 +5,10 @@ import type {ErpWorkspace} from "@/lib/erp-workspace";
 import {brl} from "@/lib/plans";
 import {prisma} from "@/lib/prisma";
 const date=(d:Date|null)=>d?d.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
-export async function SubscriptionFiscalCenter({tenantCode,shopId,ws,canAttach,query}:{tenantCode:string;shopId:string;ws:ErpWorkspace;canAttach:boolean;query:Record<string,string|string[]|undefined>}){
- const configured=clubIntegrationConfig()?.units.filter(u=>u.tenant===tenantCode.toUpperCase())??[];
- const {rows,truncated}=await loadSubscriptionInvoices(shopId,ws);
+export async function SubscriptionFiscalCenter({tenantCode,shopId,ws,canAttach,query,restrictedUnit}:{tenantCode:string;shopId:string;ws:ErpWorkspace;canAttach:boolean;query:Record<string,string|string[]|undefined>;restrictedUnit?:string|null}){
+ const configured=clubIntegrationConfig()?.units.filter(u=>u.tenant===tenantCode.toUpperCase()&&(!restrictedUnit||u.unitId===restrictedUnit))??[];
+ const {rows:allRows,truncated}=await loadSubscriptionInvoices(shopId,ws);
+ const rows=restrictedUnit?allRows.filter(r=>r.entry.unitId===restrictedUnit):allRows;
  const customerIds=[...new Set(rows.map(r=>r.charge.customerId))];
  const customers=customerIds.length?await prisma.customer.findMany({where:{barberShopId:shopId,id:{in:customerIds}},select:{id:true,name:true,cpf:true}}):[];
  const names=new Map(customers.map(c=>[c.id,c]));

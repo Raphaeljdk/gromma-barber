@@ -1,0 +1,63 @@
+"use client";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import type { FiscalDraft } from "@/lib/wlg-fiscal-config";
+import { saveWlgFiscalDraft } from "@/app/erp/[tenant]/fiscal-wlg-actions";
+import styles from "./wlg-fiscal.module.css";
+const steps=["Empresa","Tributação","Certificado","Integração","Homologação"];
+export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initialStep}:{tenantCode:string;unitId:string;unitState:string;unitName:string;draft:FiscalDraft|null;initialStep:number}){
+ const [step,setStep]=useState(initialStep);
+ const [message,setMessage]=useState("");
+ const form=useRef<HTMLFormElement>(null);
+ function validGroup(group:number){
+  const inputs=Array.from(form.current?.querySelectorAll<HTMLInputElement|HTMLSelectElement>(`[data-step="${group}"] input, [data-step="${group}"] select`)??[]);
+  const invalid=inputs.find(input=>!input.checkValidity());
+  if(invalid){setStep(group);setMessage("Confira os campos obrigatórios desta etapa.");return false;}
+  return true;
+ }
+ function validate(event:FormEvent<HTMLFormElement>){
+  if(!validGroup(0)||!validGroup(1)){event.preventDefault();return;}
+  setMessage("");
+ }
+ return <>
+ <nav className={styles.steps} aria-label="Etapas da configuração">{steps.map((name,i)=><button key={name} type="button" aria-current={step===i?"step":undefined} className={step===i?styles.activeStep:""} onClick={()=>{setStep(i);setMessage("");}}><span>{i+1}</span>{name}</button>)}</nav>
+ {message&&<p role="alert" className={styles.warning}>{message}</p>}
+ <div className={styles.setupGrid}>
+ <section className={styles.panel}>
+ <form ref={form} action={saveWlgFiscalDraft} onSubmit={validate} noValidate>
+ <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="unitId" value={unitId}/>
+ <fieldset data-step="0" hidden={step!==0}><legend>Dados do emitente</legend><p className={styles.muted}>Informe os dados da empresa que emitirá as notas fiscais.</p><div className={styles.fields}>
+        <label>CNPJ<input className="input" name="cnpj" defaultValue={draft?.cnpj??""} required maxLength={24}/></label>
+        <label>Razão social<input className="input" name="legalName" defaultValue={draft?.legalName??""} required maxLength={150}/></label>
+        <label>Inscrição municipal<input className="input" name="municipalRegistration" defaultValue={draft?.municipalRegistration??""} maxLength={30}/></label>
+        <label>Inscrição estadual<input className="input" name="stateRegistration" defaultValue={draft?.stateRegistration??""} maxLength={30}/></label>
+        <label>Código IBGE do município<input className="input" name="municipalityCode" defaultValue={draft?.municipalityCode??""} required pattern="[0-9]{7}" inputMode="numeric"/></label>
+        <label>UF<input className="input" name="state" defaultValue={draft?.state??unitState} required maxLength={2}/></label>
+        <label>CEP<input className="input" name="zip" defaultValue={draft?.zip??""} required maxLength={9}/></label>
+        <label>Logradouro<input className="input" name="street" defaultValue={draft?.street??""} required maxLength={150}/></label>
+        <label>Número<input className="input" name="number" defaultValue={draft?.number??""} required maxLength={20}/></label>
+        <label>Bairro<input className="input" name="district" defaultValue={draft?.district??""} required maxLength={80}/></label>
+
+ </div><div className={styles.actions}><button type="button" className="btn" onClick={()=>{if(validGroup(0)){setStep(1);setMessage("");}}}>Continuar</button></div></fieldset>
+ <fieldset data-step="1" hidden={step!==1}><legend>Tributação e documentos</legend><p className={styles.muted}>Defina as preferências com a contabilidade. Nenhuma emissão será habilitada.</p><div className={styles.fields}>
+
+        <label>Regime tributário<select className="input" name="regime" defaultValue={draft?.regime??""} required>
+          <option value="">Selecione com o contador</option><option value="MEI">MEI</option><option value="SIMPLES">Simples Nacional</option>
+          <option value="PRESUMIDO">Lucro Presumido</option><option value="REAL">Lucro Real</option></select></label>
+        <label>Código de serviço (a validar)<input className="input" name="serviceCode" maxLength={30} defaultValue={draft?.serviceCode??""}/></label>
+        <label>NBS (a validar)<input className="input" name="nbs" maxLength={20} defaultValue={draft?.nbs??""}/></label>
+        <label><input type="checkbox" name="wantsNfse" defaultChecked={draft?.wantsNfse??true}/> Preparar NFS-e (serviços)</label>
+        <label><input type="checkbox" name="wantsNfce" defaultChecked={draft?.wantsNfce??false}/> Preparar NFC-e (produtos)</label>
+        <label><input type="checkbox" name="wantsPartner" defaultChecked={draft?.wantsPartner??false}/> Solicitar revisão contábil do salão-parceiro</label>
+        <label><input type="checkbox" name="wantsAutomation" defaultChecked={draft?.wantsAutomation??false}/> Solicitar emissão automática após homologação</label>
+
+ </div><div className={styles.actions}><button type="button" className="btn secondary" onClick={()=>setStep(0)}>Voltar</button><button type="submit" className="btn">Salvar rascunho e continuar</button></div></fieldset>
+ </form>
+ {step===2&&<><h3>Certificado digital A1</h3><p className={styles.muted}>Cada emitente deverá enviar seu certificado com autorização de uso.</p><div className={styles.upload}><strong>Arquivo .pfx ou .p12</strong><span>Envio indisponível até a configuração do cofre seguro.</span><span className={styles.warning}>Não envie certificados nem senhas por chat.</span></div><div className={styles.actions}><button className="btn secondary" type="button" onClick={()=>setStep(1)}>Voltar</button><button className="btn" type="button" onClick={()=>setStep(3)}>Continuar</button></div></>}
+ {step===3&&<><h3>Cadastro automático do emitente</h3><p>O cadastro na WLG será feito pelo servidor após validação dos dados, certificado e credenciais da integração.</p><p className={styles.warning}>Transmissão indisponível. Nenhum CNPJ foi cadastrado na WLG por este módulo.</p><div className={styles.actions}><button type="button" className="btn secondary" onClick={()=>setStep(2)}>Voltar</button><button type="button" className="btn" onClick={()=>setStep(4)}>Continuar</button></div></>}
+ {step===4&&<><h3>Homologação fiscal</h3><p>Validação de NFS-e, NFC-e, tributação, autorização e cancelamento com a contabilidade.</p><p className={styles.warning}>Emissão real bloqueada. A apresentação não gera documentos fiscais.</p><button type="button" className="btn secondary" onClick={()=>setStep(3)}>Voltar</button></>}
+ </section>
+ <aside className={styles.panel}><h3>Cadastro automático</h3><p className={styles.muted}>{unitName} · Emitente independente</p><div className={styles.checklist}>
+ {[[draft?"Dados salvos":"Dados da empresa",draft?"Rascunho":"Pendente"],["Certificado digital","Pendente"],["Cadastro na WLG","Pendente"],["Homologação","Pendente"]].map(([label,status])=><div key={label}><strong>{label}</strong><span className={styles.warning}>{status}</span></div>)}</div><p className={styles.muted}>Cada filial utiliza suas próprias informações fiscais. Preferências não ativam emissão.</p></aside>
+ </div></>;
+}
