@@ -6,7 +6,7 @@ import type { FiscalDraft } from "@/lib/wlg-fiscal-config";
 import { saveWlgFiscalDraft } from "@/app/erp/[tenant]/fiscal-wlg-actions";
 import styles from "./wlg-fiscal.module.css";
 const steps=["Empresa","Tributação","Integração","Certificado","Homologação"];
-export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initialStep,credentialsConfigured,homologationEnabled}:{tenantCode:string;unitId:string;unitState:string;unitName:string;draft:FiscalDraft|null;initialStep:number;credentialsConfigured:boolean;homologationEnabled:boolean}){
+export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,prefill,initialStep,credentialsConfigured,homologationEnabled}:{tenantCode:string;unitId:string;unitState:string;unitName:string;draft:FiscalDraft|null;prefill?:{cnpj:string;legalName:string};initialStep:number;credentialsConfigured:boolean;homologationEnabled:boolean}){
  const [step,setStep]=useState(initialStep);
  const [message,setMessage]=useState("");
  const form=useRef<HTMLFormElement>(null);
@@ -27,9 +27,9 @@ export function WlgFiscalSetup({tenantCode,unitId,unitState,unitName,draft,initi
  <section className={styles.panel}>
  <form ref={form} action={saveWlgFiscalDraft} onSubmit={validate} noValidate>
  <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="unitId" value={unitId}/>
- <fieldset data-step="0" hidden={step!==0}><legend>Dados do emitente</legend><p className={styles.muted}>Informe os dados da empresa que emitirá as notas fiscais.</p><div className={styles.fields}>
-        <label>CNPJ<input className="input" name="cnpj" defaultValue={draft?.cnpj??""} required maxLength={24}/></label>
-        <label>Razão social<input className="input" name="legalName" defaultValue={draft?.legalName??""} required maxLength={150}/></label>
+ <fieldset data-step="0" hidden={step!==0}><legend>Dados do emitente</legend><p className={styles.muted}>Informe os dados da empresa que emitirá as notas fiscais.</p>{!draft&&prefill&&<p className={styles.muted}>CNPJ e razão social sugeridos pelo cadastro existente da barbearia. Confira antes de salvar.</p>}<div className={styles.fields}>
+        <label>CNPJ<input className="input" name="cnpj" defaultValue={draft?.cnpj??prefill?.cnpj??""} required maxLength={24}/></label>
+        <label>Razão social<input className="input" name="legalName" defaultValue={draft?.legalName??prefill?.legalName??""} required maxLength={150}/></label>
         <label>Inscrição municipal<input className="input" name="municipalRegistration" defaultValue={draft?.municipalRegistration??""} maxLength={30}/></label>
         <label>Inscrição estadual<input className="input" name="stateRegistration" defaultValue={draft?.stateRegistration??""} maxLength={30}/></label>
         <label>Código IBGE do município<input className="input" name="municipalityCode" defaultValue={draft?.municipalityCode??""} required pattern="[0-9]{7}" inputMode="numeric"/></label>
