@@ -52,6 +52,7 @@ import { brl, PLAN_CONFIG, PLAN_FEATURES } from "@/lib/plans";
 import { DemoCommissionPay } from "@/components/demo-commission-pay";
 import { ErpSidebar, ErpMobileNavigationProvider, ErpMobileMenuButton } from "@/components/erp-sidebar";
 import { ErpAccountMenu } from "@/components/erp-account-menu";
+import { ACCOUNT_AVATAR_KIND, readAccountAvatar } from "@/lib/account-profile";
 import { ArchiveProfessionalButton } from "@/components/archive-professional-button";
 import { CustomerPhotos } from "@/components/customer-photos";
 import { CustomerDeactivateButton } from "@/components/customer-deactivate-button";
@@ -456,6 +457,13 @@ export async function TenantERPView({
 
   if (!foundShop || foundShop.status !== "APPROVED" || !foundShop.accessReleased) notFound();
   const shop = foundShop;
+  const ownAccount = viewer.type === "TENANT" ? {
+    tenantCode,
+    phone: shop.users.find(user => user.id === viewer.userId)?.phone || "",
+    avatar: readAccountAvatar((await prisma.centralItem.findUnique({ where: { shop_kind_subject: {
+      shop: shop.id, kind: ACCOUNT_AVATAR_KIND, subject: viewer.userId,
+    } }, select: { data: true } }))?.data),
+  } : undefined;
 
   const workspace = readWorkspace(shop.enabledFeatures);
   if (activeModule === "precificacao" && viewer.type === "TENANT" && viewer.role !== "OWNER") notFound();
@@ -3022,6 +3030,7 @@ export async function TenantERPView({
               email={viewer.email}
               role={viewerRole}
               supportHref={supportHref}
+              account={ownAccount}
               logoutAction={viewer.type === "TENANT" ? logoutTenant : undefined}
             />
           </div>

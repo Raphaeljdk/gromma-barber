@@ -75,3 +75,58 @@ html .tenant-erp .erp-account-topbar :is(button,a,select):focus-visible { outlin
   html .tenant-erp .erp-account-topbar .erp-header-menu,
   html .tenant-erp .erp-account-topbar .erp-header-cash { padding-inline:8px; }
 }
+
+/* Private profile and password dialogs: mobile-safe native modal, matching the ERP theme. */
+html .tenant-erp .erp-account-avatar { overflow:hidden; }
+html .tenant-erp .erp-account-avatar img { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+html .tenant-erp .erp-account-links > .erp-account-link {
+  display:flex; align-items:center; justify-content:flex-start; gap:10px;
+  width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:8px;
+  background:transparent; color:var(--gx-ink); font:inherit; font-size:.82rem; font-weight:650; cursor:pointer;
+}
+html .tenant-erp .erp-account-dialog {
+  position:fixed; inset:0; margin:auto; width:min(440px,calc(100vw - 24px)); max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 32px); padding:0; overflow:auto; box-sizing:border-box;
+  border:1px solid var(--gx-stroke); border-radius:16px; background:var(--gx-paper); color:var(--gx-ink);
+  box-shadow:0 16px 48px rgba(0,0,0,.2);
+}
+html .tenant-erp .erp-account-dialog::backdrop { background:rgba(15,23,42,.65); }
+html .tenant-erp .erp-account-dialog-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px;
+  border-bottom:1px solid var(--gx-stroke);
+}
+html .tenant-erp .erp-account-dialog-heading h2 { margin:0; font:inherit; font-size:1.15rem; font-weight:800; }
+html .tenant-erp .erp-account-dialog-close {
+  display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:8px;
+  background:transparent; color:var(--gx-ink); cursor:pointer;
+}
+html .tenant-erp .erp-account-dialog-form { display:grid; gap:13px; padding:18px; margin:0; min-width:0; }
+html .tenant-erp .erp-account-dialog-form > label { display:grid; gap:6px; font-size:.9rem; font-weight:650; }
+html .tenant-erp .erp-account-dialog-form .input {
+  width:100%; box-sizing:border-box; min-height:44px; font-size:16px;
+  background:var(--gx-paper-soft); color:var(--gx-ink); border:1px solid var(--gx-stroke);
+}
+html .tenant-erp .erp-account-dialog-form small { color:var(--gx-secondary); font-size:.78rem; line-height:1.4; font-weight:500; }
+html .tenant-erp .erp-account-dialog-form > .btn { width:100%; min-height:44px; }
+html .tenant-erp .erp-account-photo-edit { display:flex; align-items:center; gap:16px; }
+html .tenant-erp .erp-account-photo-edit > div { display:grid; gap:4px; min-width:0; }
+html .tenant-erp .erp-account-avatar-large { width:76px; height:76px; font-size:1.65rem; }
+html .tenant-erp .erp-account-photo-button,html .tenant-erp .erp-account-password-toggle,html .tenant-erp .erp-account-remove-photo {
+  display:flex; align-items:center; gap:8px; min-height:44px; border:1px solid var(--gx-stroke);
+  border-radius:8px; padding:8px 12px; background:var(--gx-paper-soft); color:var(--gx-ink);
+  cursor:pointer; font:inherit; font-size:.85rem; font-weight:650; box-sizing:border-box;
+}
+html .tenant-erp .erp-account-remove-photo { background:transparent; border:0; color:#b84550; }
+html .tenant-erp .erp-account-file-input {
+  position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%);
+}
+html .tenant-erp .erp-account-photo-edit:focus-within .erp-account-photo-button { outline:2px solid var(--gx-purple); outline-offset:2px; }
+html .tenant-erp .erp-account-feedback { margin:0; padding:10px; border:1px solid currentColor; border-radius:8px; font-size:.85rem; }
+html .tenant-erp .erp-account-feedback.error { color:#b84550; }
+html .tenant-erp .erp-account-feedback.success { color:#25824f; }
+html[data-theme="dark"] .tenant-erp .erp-account-feedback.error { color:#ff9ca4; }
+html[data-theme="dark"] .tenant-erp .erp-account-feedback.success { color:#90dfb0; }
+@media (max-width:480px) {
+  html .tenant-erp .erp-account-dialog { max-height:calc(100dvh - 24px); }
+  html .tenant-erp .erp-account-dialog-form,html .tenant-erp .erp-account-dialog-heading { padding:14px; }
+}
