@@ -74,7 +74,7 @@ export function ErpAccountMenu({ name, email, role, supportHref, logoutAction, a
       </div>
       <div className="erp-account-links">
         {account && <>
-          <button type="button" className="erp-account-link" onClick={() => { setOpen(false); setDialog("profile"); }}><UserRoundPen size={17} aria-hidden="true" />Editar perfil</button>
+          <button type="button" className="erp-account-link" onClick={() => { setOpen(false); setDialog("profile"); }}><UserRound size={17} aria-hidden="true" />Editar perfil</button>
           <button type="button" className="erp-account-link" onClick={() => { setOpen(false); setDialog("password"); }}><KeyRound size={17} aria-hidden="true" />Alterar senha</button>
         </>}
         <a href={supportHref} onClick={() => setOpen(false)}><MessageCircle size={17} aria-hidden="true" />Suporte</a>
