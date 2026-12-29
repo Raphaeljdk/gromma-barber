@@ -6,10 +6,18 @@ const COOKIE_NAME = "gromma_platform_admin";
 const MAX_AGE = 60 * 60 * 10;
 const PRIMARY_ADMIN_EMAIL = "raphaelfreitasdossantos651@gmail.com";
 const PARTNER_ADMIN_EMAIL = "brunobvieventos@hotmail.com";
+const CEO_EMAIL = "ceobruno@gromma.com.br";
 const PASSWORD_SALT = "gromma-admin-v2";
 const PASSWORD_HASH = "1a51cf052adf351665b06675a9199dbe591e412d55a5f2f1ca4400fa9628edef";
 
-type SessionPayload = { email: string; exp: number };
+type SessionPayload = { email: string; exp: number; credentialVersion?: string };
+
+function ceoCredential() {
+  const value = process.env.GROMMA_CEO_CREDENTIAL ?? "";
+  if (!/^[a-f0-9]{32,64}:[a-f0-9]{64}$/.test(value)) return null;
+  const [salt, hash] = value.split(":");
+  return { salt, hash, version: createHash("sha256").update(value).digest("hex") };
+}
 
 function secret() {
   const configured = process.env.SESSION_SECRET;
@@ -59,7 +67,7 @@ function decodeSession(value?: string): SessionPayload | null {
 export function allowedAdminEmails() {
   const configured = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   return new Set(
-    [PRIMARY_ADMIN_EMAIL, PARTNER_ADMIN_EMAIL, configured].filter(Boolean) as string[],
+    [PRIMARY_ADMIN_EMAIL, PARTNER_ADMIN_EMAIL, CEO_EMAIL, configured].filter(Boolean) as string[],
   );
 }
 
@@ -69,10 +77,12 @@ export async function createAdminSession(email: string) {
     throw new Error("E-mail sem permissão administrativa.");
   }
 
+  const credential = normalized === CEO_EMAIL ? ceoCredential() : null;
+  if (normalized === CEO_EMAIL && !credential) throw new Error("Credencial CEO indisponível.");
   const jar = await cookies();
   jar.set(
     COOKIE_NAME,
-    encodeSession({ email: normalized, exp: Date.now() + MAX_AGE * 1000 }),
+    encodeSession({ email: normalized, exp: Date.now() + MAX_AGE * 1000, ...(credential ? {credentialVersion: credential.version} : {}) }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -90,7 +100,13 @@ export async function clearAdminSession() {
 
 export async function getAdminSession() {
   const jar = await cookies();
-  return decodeSession(jar.get(COOKIE_NAME)?.value);
+  const session = decodeSession(jar.get(COOKIE_NAME)?.value);
+  if (!session || !allowedAdminEmails().has(session.email)) return null;
+  if (session.email === CEO_EMAIL) {
+    const credential = ceoCredential();
+    if (!credential || session.credentialVersion !== credential.version) return null;
+  }
+  return session;
 }
 
 export async function requireAdmin() {
@@ -103,7 +119,12 @@ export async function requireAdmin() {
 
 export function adminCredentialsAreValid(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
-  if (!allowedAdminEmails().has(normalizedEmail)) return false;
+  if (!allowedAdminEmails().has(normalizedEmail) || !password || password.length > 128) return false;
+  if (normalizedEmail === CEO_EMAIL) {
+    const credential = ceoCredential();
+    if (!credential) return false;
+    return timingSafeEqual(scryptSync(password, credential.salt, 32), Buffer.from(credential.hash, "hex"));
+  }
 
   const supplied = scryptSync(password, PASSWORD_SALT, 32);
   const expected = Buffer.from(PASSWORD_HASH, "hex");
@@ -114,4 +135,5 @@ export function adminCredentialsAreValid(email: string, password: string) {
 export const ADMIN_ACCESS = {
   primaryEmail: PRIMARY_ADMIN_EMAIL,
   partnerEmail: PARTNER_ADMIN_EMAIL,
+  ceoEmail: CEO_EMAIL,
 } as const;

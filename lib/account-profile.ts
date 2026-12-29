@@ -60,12 +60,3 @@ export function parseAccountProfile(form: FormData) {
   return { data: { name: name.trim(), phone: digits || null, photoMode, avatar: photoMode === "replace" ? avatar as string : "" } } as const;
 }
 
-export function parsePasswordChange(form: FormData) {
-  const current = form.get("currentPassword"), next = form.get("newPassword"), confirmation = form.get("confirmPassword");
-  if (typeof current !== "string" || current.length < 1 || current.length > 128 ||
-      typeof next !== "string" || next.length < 10 || next.length > 128 || !/\S/.test(next))
-    return { error: "Informe a senha atual e uma nova senha de 10 a 128 caracteres." } as const;
-  if (next === current) return { error: "A nova senha deve ser diferente da atual." } as const;
-  if (next !== confirmation) return { error: "As novas senhas não coincidem." } as const;
-  return { data: { current, next } } as const;
-}

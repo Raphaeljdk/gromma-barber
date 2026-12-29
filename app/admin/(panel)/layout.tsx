@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { GrommaLogo } from "@/components/gromma-logo";
-import { Activity, Building2, ExternalLink, LogOut, ShieldCheck } from "lucide-react";
+import { Activity, Building2, CircleDollarSign, ExternalLink, LogOut, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/back-button";
-import { requireAdmin } from "@/lib/auth";
+import { ADMIN_ACCESS, requireAdmin } from "@/lib/auth";
 import { logoutAdmin } from "./actions";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -21,6 +21,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <nav className="nav professional-nav" aria-label="Administração">
           <span className="nav-section-label">Plataforma</span>
+          <Link href="/admin/financeiro">
+            <CircleDollarSign size={17} />
+            <span>Dashboard CEO</span>
+            <small>Contratos e receita da plataforma</small>
+          </Link>
           <Link href="/admin/barbearias">
             <Building2 size={17} />
             <span>Barbearias</span>
@@ -49,7 +54,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="admin-identity">
             <span className="admin-avatar">{admin.email.slice(0,1).toUpperCase()}</span>
             <div>
-              <strong>Administrador da plataforma</strong>
+              <strong>{admin.email === ADMIN_ACCESS.ceoEmail ? "CEO · Administração" : "Administrador da plataforma"}</strong>
               <span>{admin.email}</span>
             </div>
           </div>

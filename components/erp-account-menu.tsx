@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, KeyRound, LogOut, MessageCircle, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, MessageCircle, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { BackButton } from "@/components/back-button";
@@ -25,7 +25,7 @@ type Props = {
 
 export function ErpAccountMenu({ name, email, role, supportHref, logoutAction, account }: Props) {
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<"profile" | "password" | null>(null);
+  const [dialog, setDialog] = useState<"profile" | null>(null);
   const closeDialog = () => { setDialog(null); trigger.current?.focus(); };
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -75,7 +75,6 @@ export function ErpAccountMenu({ name, email, role, supportHref, logoutAction, a
       <div className="erp-account-links">
         {account && <>
           <button type="button" className="erp-account-link" onClick={() => { setOpen(false); setDialog("profile"); }}><UserRound size={17} aria-hidden="true" />Editar perfil</button>
-          <button type="button" className="erp-account-link" onClick={() => { setOpen(false); setDialog("password"); }}><KeyRound size={17} aria-hidden="true" />Alterar senha</button>
         </>}
         <a href={supportHref} onClick={() => setOpen(false)}><MessageCircle size={17} aria-hidden="true" />Suporte</a>
         <BackButton fallback="/login" label="Voltar" />

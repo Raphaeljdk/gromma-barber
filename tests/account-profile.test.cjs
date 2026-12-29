@@ -37,13 +37,6 @@ test("perfil valida nome/telefone/foto e ignora campos de identidade/autoridade"
   assert.ok(profile.parseAccountProfile(form({...details,phone:"abc"})).error);
   assert.ok(profile.parseAccountProfile(form({...details,avatar:"https://tracker.example"})).error);
 });
-test("troca exige confirmação, senha atual e comprimento, sem aceitar a mesma senha", () => {
-  assert.ok(profile.parsePasswordChange(form({currentPassword:"",newPassword:"newpass1234",confirmPassword:"newpass1234"})).error);
-  assert.ok(profile.parsePasswordChange(form({currentPassword:"old",newPassword:"short",confirmPassword:"short"})).error);
-  assert.ok(profile.parsePasswordChange(form({currentPassword:"old",newPassword:"newpass1234",confirmPassword:"other"})).error);
-  assert.ok(profile.parsePasswordChange(form({currentPassword:"oldpass123",newPassword:"oldpass123",confirmPassword:"oldpass123"})).error);
-  assert.deepEqual(profile.parsePasswordChange(form({currentPassword:"old",newPassword:"newpass1234",confirmPassword:"newpass1234"})).data,{current:"old",next:"newpass1234"});
-});
 function mockAccount({session, userActive=true, deviceActive=true, collision=false}={}) {
   const logs=[],updates=[],photos=[],devices=[];
   const actor=session===undefined?{userId:"my-user",barberShopId:"my-shop",tenantCode:"TENANT",email:"owner@example.com",device:"mine"}:session;
@@ -74,7 +67,6 @@ function mockAccount({session, userActive=true, deviceActive=true, collision=fal
   });
   return {api,updates,photos,devices,logs,user};
 }
-const pw = (currentPassword) => form({currentPassword,newPassword:"newpass1234",confirmPassword:"newpass1234",userId:"victim"});
 test("somente a conta autenticada e a filial/empresa no token podem editar o perfil",async()=>{
   const m=mockAccount();
   assert.equal((await m.api.saveMyProfile("OUTRO",profile.accountInitial,form(details))).status,"error");
@@ -84,23 +76,6 @@ test("somente a conta autenticada e a filial/empresa no token podem editar o per
   assert.deepEqual(m.photos[0].where.shop_kind_subject,{shop:"my-shop",kind:"account-avatar",subject:"my-user"});
   assert.equal((await m.api.saveMyProfile("TENANT",profile.accountInitial,form({...details,photoMode:"remove"}))).status,"success");
   assert.deepEqual(m.photos[1].where,{shop:"my-shop",kind:"account-avatar",subject:"my-user"});
-});
-test("senha incorreta, usuário inativo, sessão revogada e colisão nunca gravam credenciais",async()=>{
-  for (const [options,password] of [[{},"wrong"],[{session:null},"before1234"],[{userActive:false},"before1234"],[{deviceActive:false},"before1234"],[{collision:true},"before1234"]]) {
-    const m=mockAccount(options);
-    assert.equal((await m.api.changeMyPassword("TENANT",profile.accountInitial,pw(password))).status,"error");
-    assert.equal(m.updates.length,0);assert.equal(m.devices.length,0);assert.equal(m.logs.length,0);
-  }
-});
-test("senha nova preserva compatibilidade com scrypt e encerra outros dispositivos do mesmo usuário",async()=>{
-  const m=mockAccount();
-  const response=await m.api.changeMyPassword("TENANT",profile.accountInitial,pw("before1234"));
-  assert.equal(response.status,"success");
-  const expected=scryptSync("newpass1234","gromma:owner@example.com",32).toString("hex");
-  assert.deepEqual(m.updates,[{passwordHash:expected}]);
-  assert.deepEqual(m.devices,[{where:{userId:"my-user",id:{not:"mine"},revoked:false},data:{revoked:true}}]);
-  assert.equal(m.logs[0].data.action,"ACCOUNT_PASSWORD_CHANGED");
-  assert.doesNotMatch(JSON.stringify(m.logs),/before1234|newpass1234/);
 });
 test("login iniciado com a senha antiga não cria nova sessão após a troca",async()=>{
   const hash="changed-hash";
@@ -114,11 +89,89 @@ test("login iniciado com a senha antiga não cria nova sessão após a troca",as
   const result=await api.createTenantSession({userId:"u",barberShopId:"s",tenantCode:"T",email:"user@example.com",role:"OWNER",credentialVersion:createHash("sha256").update("old-hash").digest("hex")});
   assert.equal(result,false);
 });
-test("menu do avatar oferece os dois diálogos e foto no botão e identidade",()=>{
+test("menu do avatar oferece apenas edição de perfil e foto no botão e identidade",()=>{
   const menu=fs.readFileSync("components/erp-account-menu.tsx","utf8");
-  assert.match(menu,/Editar perfil/);assert.match(menu,/Alterar senha/);
+  assert.match(menu,/Editar perfil/);assert.doesNotMatch(menu,/Alterar senha|changeMyPassword/);
   assert.equal((menu.match(/<img src=\{account\.avatar\}/g)||[]).length,2);
   const page=fs.readFileSync("app/erp/[tenant]/page.tsx","utf8");
   assert.match(page,/kind: ACCOUNT_AVATAR_KIND, subject: viewer\.userId/);
   assert.match(page,/account=\{ownAccount\}/);
+});
+
+const recovery=compile("lib/password-recovery.ts");
+test("recuperação só aceita celular brasileiro cadastrado e canais configurados",()=>{
+  assert.equal(recovery.mobileDestination("(11) 91234-5678"),"+5511912345678");
+  assert.equal(recovery.mobileDestination("+55 11 91234-5678"),"+5511912345678");
+  assert.equal(recovery.mobileDestination("(11) 2241-6891"),"");
+  assert.deepEqual(recovery.recoveryChannels({}),{email:false,sms:false});
+  assert.deepEqual(recovery.recoveryChannels({GROMMA_PASSWORD_RESET_ENABLED:"true",GROMMA_PASSWORD_RESET_SECRET:"x".repeat(32),GROMMA_RESET_RESEND_KEY:"test",GROMMA_RESET_FROM:"test@example.com"}),{email:true,sms:false});
+});
+test("código de seis dígitos é vinculado à conta, desafio e senha; expira e limita tentativas",()=>{
+  const secret="secret".repeat(8),challenge=recovery.newChallenge(),code=recovery.newCode(),binding=recovery.digest(secret,"owner"),now=10000;
+  const record=recovery.makeResetRecord(secret,challenge,code,binding,null,now);
+  assert.match(code,/^\d{6}$/);
+  assert.equal(recovery.validProof(record,secret,binding,challenge,code,now),false);
+  const delivered={...record,delivered:true};
+  assert.equal(recovery.validProof(delivered,secret,binding,challenge,code,now),true);
+  assert.equal(recovery.validProof(delivered,secret,recovery.digest(secret,"other"),challenge,code,now),false);
+  assert.equal(recovery.validProof({...delivered,attempts:5},secret,binding,challenge,code,now),false);
+  assert.equal(recovery.validProof(delivered,secret,binding,challenge,code,now+recovery.RESET_TTL),false);
+  assert.equal(recovery.permitRequest(record,now+1),false);
+  assert.equal(recovery.permitRequest({...record,requests:5},now+90001),false);
+  assert.ok(!JSON.stringify(record).includes('"'+code+'"'));
+});
+test("recuperação pública é limitada ao proprietário, usa contatos originais e revoga sessões",async()=>{
+  const envNames=["GROMMA_PASSWORD_RESET_SECRET","GROMMA_PASSWORD_RESET_ENABLED","GROMMA_RESET_RESEND_KEY","GROMMA_RESET_FROM"];
+  const old=Object.fromEntries(envNames.map(k=>[k,process.env[k]]));
+  Object.assign(process.env,{GROMMA_PASSWORD_RESET_SECRET:"s".repeat(64),GROMMA_PASSWORD_RESET_ENABLED:"true",GROMMA_RESET_RESEND_KEY:"test",GROMMA_RESET_FROM:"test@example.com"});
+  try{
+    const owner={id:"owner",barberShopId:"shop",email:"owner@example.com",passwordHash:scryptSync("originalpassword","gromma:owner@example.com",32).toString("hex"),barberShop:{email:"owner@example.com",phone:"11912345678",whatsapp:null}};
+    const records=new Map(),devices=[],logs=[];let sent=null,authenticated=false;
+    const keyOf=k=>JSON.stringify(k);
+    const db={$transaction:cb=>cb(db),$queryRaw:async()=>[],shopUser:{
+      findMany:async({where})=>{assert.equal(where.role,"OWNER");assert.equal(where.barberShop.document,"12345678901");return where.email.equals===owner.email?[owner]:[]},
+      findFirst:async()=>null,update:async({where,data})=>{assert.equal(where.id,owner.id);Object.assign(owner,data);}
+    },centralItem:{
+      findUnique:async({where})=>records.get(keyOf(where.shop_kind_subject))||null,
+      upsert:async({where,create,update})=>{const key=keyOf(where.shop_kind_subject);const existing=records.get(key);records.set(key,existing?{...existing,...update}:{id:key,...create});},
+      update:async({where,data})=>records.set(where.id,{...records.get(where.id),...data})
+    },tenantDevice:{updateMany:async args=>devices.push(args)},adminAuditLog:{create:async args=>logs.push(args)}};
+    const api=compile("app/cliente/recuperar-senha/actions.ts",{"@/lib/prisma":{prisma:db},"@/lib/auth":{getAdminSession:async()=>null},"@/lib/tenant-auth":{getTenantSession:async()=>authenticated?{}:null},"next/headers":{headers:async()=>({get:()=>"test-ip"})},"@/lib/password-recovery":{...recovery,sendRecoveryCode:async(channel,to,code)=>{sent={channel,to,code};return true}}});
+    const identity={email:owner.email,document:"12345678901",channel:"email",destination:"attacker@example.com"};
+    authenticated=true;
+    assert.equal((await api.recoverPassword({},form({...identity,op:"request"}))).stage,"request");assert.equal(sent,null);
+    authenticated=false;
+    const start=await api.recoverPassword({},form({...identity,op:"request"}));
+    assert.equal(start.stage,"verify");assert.equal(sent.to,owner.barberShop.email);
+    const proof={...identity,op:"verify",challenge:start.challenge,password:"a-new-password",confirmation:"a-new-password",code:sent.code};
+    const bad=sent.code==="000000"?"111111":"000000";
+    assert.equal((await api.recoverPassword({},form({...proof,code:bad}))).stage,"verify");assert.equal(devices.length,0);
+    assert.equal((await api.recoverPassword({},form(proof))).stage,"done");
+    assert.equal(owner.passwordHash,scryptSync(proof.password,"gromma:"+owner.email,32).toString("hex"));
+    assert.deepEqual(devices[0].where,{userId:owner.id,revoked:false});
+    assert.equal(logs.length,1);
+    assert.equal((await api.recoverPassword({},form(proof))).stage,"verify");assert.equal(devices.length,1);
+  }finally{for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;}
+});
+test("CEO possui credencial independente e rotação invalida sua sessão",async()=>{
+  const old=process.env.GROMMA_CEO_CREDENTIAL,oldSecret=process.env.SESSION_SECRET;
+  let cookie;
+  process.env.SESSION_SECRET="session".repeat(8);
+  try{
+    const admin=compile("lib/auth.ts",{"next/headers":{cookies:async()=>({set:(_k,v)=>{cookie=v},get:()=>({value:cookie})})},"next/navigation":{}});
+    delete process.env.GROMMA_CEO_CREDENTIAL;
+    assert.equal(admin.adminCredentialsAreValid("ceobruno@gromma.com.br","random-test-pass"),false);
+    const salt="f".repeat(32);
+    process.env.GROMMA_CEO_CREDENTIAL=salt+":"+scryptSync("random-test-pass",salt,32).toString("hex");
+    assert.equal(admin.adminCredentialsAreValid("Ceobruno@gromma.com.br","random-test-pass"),true);
+    assert.equal(admin.adminCredentialsAreValid("ceobruno@gromma.com.br","wrong"),false);
+    assert.equal(admin.adminCredentialsAreValid("brunobvieventos@hotmail.com","random-test-pass"),false);
+    await admin.createAdminSession("Ceobruno@gromma.com.br");
+    assert.equal((await admin.getAdminSession()).email,"ceobruno@gromma.com.br");
+    process.env.GROMMA_CEO_CREDENTIAL=salt+":"+scryptSync("other-password",salt,32).toString("hex");
+    assert.equal(await admin.getAdminSession(),null);
+  }finally{
+    if(old===undefined)delete process.env.GROMMA_CEO_CREDENTIAL;else process.env.GROMMA_CEO_CREDENTIAL=old;
+    if(oldSecret===undefined)delete process.env.SESSION_SECRET;else process.env.SESSION_SECRET=oldSecret;
+  }
 });

@@ -43,6 +43,7 @@ export default async function ClientLogin({
           </label>
           {qs.erro==="codigo" && <div role="alert">Informe um código de uso único válido e repita a senha.</div>}
           <details open={qs.erro==="codigo"}><summary>Verificação em duas etapas</summary><label>Código de uso único<input className="input" name="code" autoComplete="one-time-code" /></label></details>
+          <Link href="/cliente/recuperar-senha">Esqueci minha senha</Link>
           <button className="btn full" type="submit">Entrar no sistema</button>
         </form>
 

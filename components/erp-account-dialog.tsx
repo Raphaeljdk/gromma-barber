@@ -2,14 +2,14 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Eye, EyeOff, X } from "lucide-react";
-import { changeMyPassword, saveMyProfile } from "@/app/erp/[tenant]/account-actions";
+import { Camera, X } from "lucide-react";
+import { saveMyProfile } from "@/app/erp/[tenant]/account-actions";
 import type { AccountResult } from "@/lib/account-profile";
 
 const INITIAL: AccountResult = { status: "idle", message: "" };
 const LIMIT = 64 * 1024;
 type Account = { tenantCode: string; phone: string; avatar: string };
-type Props = { mode: "profile" | "password"; account: Account; name: string; email: string; onClose: () => void };
+type Props = { mode: "profile"; account: Account; name: string; email: string; onClose: () => void };
 
 async function resizeAvatar(file: File) {
   if (!file.size || file.size > 15 * 1024 * 1024 ||
@@ -106,23 +106,7 @@ function ProfileForm({ account, name, email }: Pick<Props, "account" | "name" | 
     <button className="btn" type="submit" disabled={pending || uploading}>{pending ? "Salvando..." : "Salvar perfil"}</button>
   </form>;
 }
-function PasswordForm({ account }: Pick<Props, "account">) {
-  const [result, action, pending] = useActionState(changeMyPassword.bind(null, account.tenantCode), INITIAL);
-  const [visible, setVisible] = useState(false);
-  const type = visible ? "text" : "password";
-  return <form action={action} className="erp-account-dialog-form">
-    <label>Senha atual<input className="input" name="currentPassword" type={type} autoComplete="current-password" maxLength={128} required /></label>
-    <label>Nova senha<input className="input" name="newPassword" type={type} autoComplete="new-password" minLength={10} maxLength={128} required /></label>
-    <label>Confirmar nova senha<input className="input" name="confirmPassword" type={type} autoComplete="new-password" minLength={10} maxLength={128} required /></label>
-    <button className="erp-account-password-toggle" type="button" aria-pressed={visible} onClick={() => setVisible(v => !v)}>
-      {visible ? <EyeOff size={17} /> : <Eye size={17} />}{visible ? "Ocultar senhas" : "Mostrar senhas"}
-    </button>
-    <small>Use pelo menos 10 caracteres. Os outros dispositivos serão desconectados após a mudança.</small>
-    <Result result={result} />
-    <button className="btn" disabled={pending} type="submit">{pending ? "Alterando..." : "Alterar senha"}</button>
-  </form>;
-}
-export function ErpAccountDialog({ mode, account, name, email, onClose }: Props) {
+export function ErpAccountDialog({ account, name, email, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -132,9 +116,9 @@ export function ErpAccountDialog({ mode, account, name, email, onClose }: Props)
   return <dialog ref={ref} className="erp-account-dialog" aria-labelledby="erp-account-dialog-title"
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="erp-account-dialog-heading">
-      <h2 id="erp-account-dialog-title">{mode === "profile" ? "Editar perfil" : "Alterar senha"}</h2>
+      <h2 id="erp-account-dialog-title">Editar perfil</h2>
       <button type="button" onClick={onClose} className="erp-account-dialog-close" aria-label="Fechar"><X size={22} /></button>
     </div>
-    {mode === "profile" ? <ProfileForm account={account} name={name} email={email} /> : <PasswordForm account={account} />}
+    <ProfileForm account={account} name={name} email={email} />
   </dialog>;
 }
