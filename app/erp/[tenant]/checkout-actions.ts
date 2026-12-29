@@ -13,6 +13,7 @@ import { hasProfessionalPermission } from "@/lib/professional-profile";
 import {awardPaidServices,rewardReferral,undoCheckoutRewards} from "@/lib/loyalty";
 import {couponPayments} from "@/lib/coupon-analytics";
 import type { Prisma } from "@prisma/client";
+import { captureFiscalReview } from "@/lib/wlg-fiscal-review-queue";
 
 const value = (f: FormData, key: string) => String(f.get(key) ?? "").trim().slice(0, 200);
 class OperationError extends Error {}
@@ -326,6 +327,7 @@ async function finalizeCheckout(tx: Prisma.TransactionClient,shopId:string,actor
     const now = new Date();
     const updated = await tx.serviceCommand.updateMany({ where: { id: command.id, barberShopId: shopId, status: "OPEN", updatedAt: command.updatedAt }, data: { status: "CLOSED", closedAt: now, subtotal: pricing.subtotalCents / 100, discount: pricing.discountCents / 100, total: pricing.totalCents / 100 } });
     if (updated.count !== 1) throw new OperationError("A comanda mudou. Atualize e confira novamente.");
+    await captureFiscalReview(tx,{shopId,unitId:command.unitId,commandId:command.id,closedAt:now,totalCents:pricing.totalCents,itemKinds:command.items.map(i=>i.kind),actor});
     for (const method of PAYMENT_METHODS) if (amounts[method] > 0) await tx.financialEntry.create({ data: { barberShopId: shopId, unitId: command.unitId, type: "RECEIVABLE", status: "PAID", category: "Comandas", description: `Comanda ${command.id.slice(-6).toUpperCase()} · ${PAYMENT_LABELS[method]}`, amount: amounts[method] / 100, dueDate: now, paidAt: now } });
     if (discountChanged) await tx.adminAuditLog.create({data:{barberShopId:shopId,action:"COMMAND_DISCOUNT_APPLIED",
       adminEmail:actor,details:{commandId:command.id,previousAmount:command.total.toString(),
