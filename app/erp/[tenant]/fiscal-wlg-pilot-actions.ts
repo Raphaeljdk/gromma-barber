@@ -4,16 +4,16 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { readFiscalDraft,WLG_PROFILE_KIND } from "@/lib/wlg-fiscal-config";
-import { PILOT_KIND,CERT_KIND,TEST_KIND,pilotAllowed,parseRecord,uuid,issuerPayload,certificateForm,nfseTestPayload,createPilotClient } from "@/lib/wlg-pilot-client";
+import { PILOT_KIND,CERT_KIND,TEST_KIND,NFCE_TEST_KIND,pilotAllowed,parseRecord,uuid,issuerPayload,certificateForm,nfseTestPayload,nfceTestPayload,createPilotClient } from "@/lib/wlg-pilot-client";
 
 export async function runWlgPilot(form:FormData){
   const tenant=String(form.get("tenantCode")??"").trim().toUpperCase(),unitId=String(form.get("unitId")??"");
   const path="/erp/"+encodeURIComponent(tenant)+"/financeiro-gromma-nf";
   const back=path+"?fiscalTab=config&fiscalUnit="+encodeURIComponent(unitId)+"&pilotResult=";
   const actor=await requireTenantAccess(tenant);
-  const shop=await prisma.barberShop.findUnique({where:{tenantCode:tenant},select:{id:true,status:true,accessReleased:true}});
+  const shop=await prisma.barberShop.findUnique({where:{tenantCode:tenant},select:{id:true,status:true,accessReleased:true,isDemo:true}});
   // Only the actual authenticated owner may authorize transmission. No admin impersonation.
-  if(!shop||shop.status!=="APPROVED"||!shop.accessReleased||actor.type!=="TENANT"||actor.role!=="OWNER"||actor.barberShopId!==shop.id||unitId.length>100)redirect(back+"blocked");
+  if(!shop||shop.isDemo||shop.status!=="APPROVED"||!shop.accessReleased||actor.type!=="TENANT"||actor.role!=="OWNER"||actor.barberShopId!==shop.id||unitId.length>100)redirect(back+"blocked");
   const unit=await prisma.barberShopUnit.findFirst({where:{id:unitId,barberShopId:shop.id,active:true},select:{id:true}});
   if(!unit)redirect(back+"blocked");
   const key=(kind:string)=>({shop:shop.id,kind,subject:unit.id});
@@ -63,6 +63,21 @@ export async function runWlgPilot(form:FormData){
         const noteId=await client.emitNfse(issuer.empresaId,payload);
         await save(TEST_KIND,{status:"PROCESSANDO",noteId});
         result="sent";
+      }else if(action==="nfce"){
+        if(form.get("consent")!=="on"||process.env.WLG_PILOT_NFCE_ENABLED!=="true")throw Error("BLOCKED");
+        const cert=await read(CERT_KIND);
+        if(cert.status!=="VALID"||cert.cnpj!==draft.cnpj)throw Error("NO_CERT");
+        const payload=nfceTestPayload(draft,form);
+        await reserve(NFCE_TEST_KIND);
+        const operationId=await client.emitNfce(issuer.empresaId,payload);
+        await save(NFCE_TEST_KIND,{status:"PROCESSANDO",operationId,serie:payload.ide.serie,numero:payload.ide.numero});
+        result="sent";
+      }else if(action==="statusNfce"){
+        const note=await read(NFCE_TEST_KIND);
+        if(note.cnpj!==draft.cnpj||!uuid(note.operationId)||typeof note.serie!=="number"||typeof note.numero!=="number")throw Error("NO_NOTE");
+        const status=await client.nfceStatus(issuer.empresaId,note.operationId,note.serie,note.numero);
+        await save(NFCE_TEST_KIND,{...status,operationId:note.operationId,serie:note.serie,numero:note.numero});
+        result="refreshed";
       }else if(action==="status"){
         const note=await read(TEST_KIND);
         if(note.cnpj!==draft.cnpj||!uuid(note.noteId))throw Error("NO_NOTE");
