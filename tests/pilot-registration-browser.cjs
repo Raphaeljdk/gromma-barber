@@ -90,6 +90,32 @@ async function create(page, account) {
     await login.locator('input[name="password"]').fill(accounts[0].password);
     await login.getByRole("button",{name:/entrar no sistema/i}).click();
     await login.waitForURL(aRoute,{timeout:45000});
+    // Profile controls must remain available in the compact mobile header.
+    await login.setViewportSize({width:390,height:844});
+    await login.getByRole("button",{name:"Abrir menu do perfil"}).click();
+    await login.getByRole("button",{name:"Editar perfil",exact:true}).click();
+    let dialog=login.getByRole("dialog",{name:"Editar perfil"});
+    await dialog.waitFor({state:"visible"});
+    const bounds=await dialog.boundingBox();
+    assert.ok(bounds.x>=0 && bounds.x+bounds.width<=391,"Modal deve caber no iPhone");
+    await dialog.locator('input[name="name"]').fill("Proprietário QA Atualizado");
+    await dialog.locator('input[name="phone"]').fill("11912345678");
+    const image=await login.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=100;canvas.height=100;const ctx=canvas.getContext("2d");ctx.fillStyle="#123456";ctx.fillRect(0,0,100,100);return canvas.toDataURL("image/png").split(",")[1];});
+    await dialog.locator('input[type="file"]').setInputFiles({name:"avatar.png",mimeType:"image/png",buffer:Buffer.from(image,"base64")});
+    await dialog.getByRole("button",{name:"Salvar perfil"}).click();
+    await dialog.getByRole("status").filter({hasText:"Perfil atualizado com sucesso."}).waitFor();
+    const updated=await db.shopUser.findFirst({where:{email:accounts[0].email}});
+    assert.equal(updated.name,"Proprietário QA Atualizado");
+    assert.equal(updated.phone,"11912345678");
+    const avatar=await db.centralItem.findUnique({where:{shop_kind_subject:{shop:updated.barberShopId,kind:"account-avatar",subject:updated.id}}});
+    assert.match(JSON.parse(avatar.data).avatar,/^data:image\/jpeg;base64,/);
+    await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
+    await login.reload();
+    await login.locator(".erp-account-trigger .erp-account-avatar img").waitFor({state:"visible"});
+    await login.setViewportSize({width:320,height:720});
+    await login.getByRole("button",{name:"Abrir menu do perfil"}).click();
+    assert.equal(await login.getByRole("button",{name:"Alterar senha",exact:true}).count(),0);
+    console.log("Perfil e foto validados em navegador real; recuperação exclusivamente no login.");
     await loginContext.close();
 
     const bContext = await browser.newContext();

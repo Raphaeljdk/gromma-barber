@@ -111,14 +111,22 @@ export async function authenticateTenant(email: string, password: string) {
     tenantCode,
     email: normalizedEmail,
     role: user.role,
+    // Bind session creation to the credential checked before acquiring the user lock.
+    credentialVersion: createHash("sha256").update(user.passwordHash!).digest("hex"),
   };
 }
 
-export async function createTenantSession(data: Omit<TenantSession, "exp">, code = "") {
+export async function createTenantSession(data: Omit<TenantSession, "exp"> & { credentialVersion?: string }, code = "") {
+  const { credentialVersion, ...sessionData } = data;
   const device=randomUUID(), agent=((await headers()).get("user-agent") || "Dispositivo").slice(0,160);
   const {userId,barberShopId:shop}=data;
   const allowed=await prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM "ShopUser" WHERE id=${userId} FOR UPDATE`;
+    if (credentialVersion) {
+      const current = await tx.shopUser.findFirst({ where: { id: userId, barberShopId: shop, active: true,
+        barberShop: { status: "APPROVED", accessReleased: true } }, select: { passwordHash: true } });
+      if (!current?.passwordHash || createHash("sha256").update(current.passwordHash).digest("hex") !== credentialVersion) return false;
+    }
     const factor=await tx.centralItem.findUnique({where:{shop_kind_subject:{shop,kind:"factor",subject:userId}}});
     if(factor){
       const digest=createHash("sha256").update(code.trim()).digest("hex");
@@ -138,7 +146,7 @@ export async function createTenantSession(data: Omit<TenantSession, "exp">, code
   const jar = await cookies();
   jar.set(
     COOKIE_NAME,
-    encode({ ...data, device, exp: Date.now() + MAX_AGE * 1000 }),
+    encode({ ...sessionData, device, exp: Date.now() + MAX_AGE * 1000 }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
