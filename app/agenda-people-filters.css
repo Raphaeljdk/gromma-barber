@@ -487,3 +487,51 @@ html[data-theme="light"] .tenant-erp .agenda-interactive .agenda-dashboard-panel
 @media(prefers-reduced-motion:reduce) {
   .tenant-erp .agenda-interactive .agenda-dashboard-panel .agenda-summary-grid article {transition:none;}
 }
+
+/* Controles da agenda: azul-marinho oficial, sem o laranja legado.
+   Preserva as cores dos planos, dos estados dos atendimentos e dos demais módulos. */
+html[data-theme] .tenant-erp .agenda-interactive {
+  --agenda-control-navy:#0b1b36;
+  --agenda-control-blue:#17385f;
+  --agenda-control-hover:#244a72;
+  --agenda-control-focus:#80aee3;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-action-buttons > .btn:not(.secondary):not(.danger),
+html[data-theme] .tenant-erp .agenda-interactive .agenda-booking-submit .btn:not(.secondary):not(.danger) {
+  background:var(--agenda-control-navy);
+  border-color:var(--agenda-control-navy);
+  color:#fff;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-toolbar > .btn.secondary,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-period-controls > a,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-view-switch a {
+  background:var(--agenda-control-blue);
+  border-color:var(--agenda-control-blue);
+  color:#fff;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-view-switch a.active {
+  background:var(--agenda-control-navy);
+  border-color:var(--agenda-control-navy);
+  color:#fff;
+  box-shadow:inset 0 -3px 0 var(--agenda-control-focus);
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-action-buttons > .btn:not(.secondary):not(.danger):hover,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-booking-submit .btn:not(.secondary):not(.danger):hover,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-toolbar > .btn.secondary:hover:not(:disabled),
+html[data-theme] .tenant-erp .agenda-interactive .agenda-period-controls > a:hover,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-view-switch a:hover {
+  background:var(--agenda-control-hover);
+  border-color:var(--agenda-control-hover);
+  color:#fff;
+}
+html[data-theme] .tenant-erp .agenda-interactive .agenda-action-buttons > .btn:focus-visible,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-booking-submit .btn:focus-visible,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-toolbar > .btn:focus-visible,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-period-controls > a:focus-visible,
+html[data-theme] .tenant-erp .agenda-interactive .agenda-view-switch a:focus-visible {
+  outline:2px solid var(--agenda-control-focus);
+  outline-offset:2px;
+}
+html[data-theme="dark"] .tenant-erp .agenda-interactive :is(.agenda-period-controls > a,.agenda-view-switch a,.agenda-toolbar > .btn.secondary,.agenda-action-buttons > .btn:not(.secondary):not(.danger),.agenda-booking-submit .btn:not(.secondary):not(.danger)) {
+  border-color:#52789e;
+}

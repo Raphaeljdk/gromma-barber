@@ -109,6 +109,34 @@ async function ensureWhiteSidebarBrand(page, device) {
   }
 }
 
+async function ensureAgendaNavyControls(page, device) {
+  await page.evaluate(() => {
+    const fixture=document.createElement("div");
+    fixture.id="agenda-navy-fixture";fixture.className="tenant-erp";
+    fixture.style.cssText="position:fixed;inset:0;z-index:99999;overflow:auto;padding:8px";
+    fixture.innerHTML='<div class="agenda-workspace agenda-interactive"><div class="agenda-top-actions"><div class="agenda-action-buttons"><button class="btn secondary">Bloquear horário</button><button class="btn secondary">Fila de espera</button><button class="btn">Novo agendamento</button></div></div><div class="agenda-toolbar"><button class="btn secondary">Agora</button><div class="agenda-period-controls"><a href="#" aria-label="Período anterior">‹</a><a href="#" class="agenda-today">Hoje</a><a href="#" aria-label="Próximo período">›</a></div><div class="agenda-view-tools"><div class="agenda-view-switch"><a href="#" class="active" aria-current="page">Dia</a><a href="#">Semana</a><a href="#">Mês</a></div></div></div><div class="agenda-booking-submit"><button class="btn">Confirmar agendamento</button></div></div>';
+    document.body.append(fixture);
+  });
+  try {
+    for(const theme of ["light","dark"]) {
+      const results=await page.evaluate(theme=>{
+        document.documentElement.dataset.theme=theme;
+        const root=document.querySelector("#agenda-navy-fixture");
+        const primary=[...root.querySelectorAll(".agenda-action-buttons > .btn:not(.secondary),.agenda-booking-submit .btn,.agenda-view-switch .active")];
+        const nav=[...root.querySelectorAll(".agenda-toolbar > .btn,.agenda-period-controls > a,.agenda-view-switch a:not(.active)")];
+        const read=items=>items.map(el=>({label:el.textContent,bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color,visible:el.getBoundingClientRect().width>0}));
+        return {primary:read(primary),nav:read(nav),activeShadow:getComputedStyle(root.querySelector(".agenda-view-switch .active")).boxShadow};
+      },theme);
+      for(const r of results.primary){assert.equal(r.bg,"rgb(11, 27, 54)",JSON.stringify(r));assert.equal(r.color,"rgb(255, 255, 255)");assert.ok(r.visible);}
+      for(const r of results.nav){assert.equal(r.bg,"rgb(23, 56, 95)",JSON.stringify(r));assert.equal(r.color,"rgb(255, 255, 255)");assert.ok(r.visible);}
+      assert.notEqual(results.activeShadow,"none");
+      await page.screenshot({path:path.join(snapshots,device.name+"-agenda-navy-"+theme+".png")});
+    }
+  } finally {
+    await page.evaluate(()=>{document.querySelector("#agenda-navy-fixture")?.remove();document.documentElement.dataset.theme="light";});
+  }
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
   const cases = [
@@ -163,6 +191,7 @@ async function run() {
         assert.equal(loginColors.input, "rgb(255, 255, 255)", "Formulário deve manter campos legíveis");
         await ensureWhiteBrandHeader(page);
         await ensureWhiteSidebarBrand(page, device);
+        await ensureAgendaNavyControls(page, device);
         await ensureNoHorizontalOverflow(page, "Login", device.name);
         await page.screenshot({ path: path.join(snapshots, device.name + "-login.png"),
           fullPage: true });
