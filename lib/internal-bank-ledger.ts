@@ -23,3 +23,17 @@ export function ledgerTotals(ws:ErpWorkspace, entries:{id:string;unitId:string|n
   }
   return {balances,unassigned};
 }
+
+/** Resolve a historical financial entry only within its original unit. */
+export function entryBankAccount(ws:ErpWorkspace,entry:{id:string;unitId:string|null}){
+  return ws.financialBankAccounts.find(a=>a.id===ws.financialEntryMetadata[entry.id]?.bankAccountId&&a.unitId===entry.unitId);
+}
+export function entryPaymentMethod(ws:ErpWorkspace,entry:{id:string}){
+  const meta=ws.financialEntryMetadata[entry.id];
+  return meta?.paymentMethod||ws.customPaymentMethods.find(m=>m.id===meta?.customPaymentMethodId)?.type||"";
+}
+export function matchesReceiptFilters(ws:ErpWorkspace,entry:{id:string;unitId:string|null},account:string,method:string){
+  const bank=entryBankAccount(ws,entry);
+  return (!account||(account==="unassigned"?!bank:bank?.id===account))&&
+    (!method||(method==="unidentified"?!entryPaymentMethod(ws,entry):entryPaymentMethod(ws,entry)===method));
+}

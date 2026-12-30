@@ -44,6 +44,8 @@ function load(relative){
 const {readWorkspace,writeWorkspace}=load("lib/erp-workspace.ts");
 
 const finance=load("app/erp/[tenant]/financial-setup-actions.ts");
+const checkout=load("app/erp/[tenant]/checkout-actions.ts");
+const reports=load("app/api/erp/[tenant]/finance-reports/route.ts");
 const customerImport=load("app/erp/[tenant]/customer-import-actions.ts");
 const {randomUUID}=require("node:crypto");
 function form(values){const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,String(v));return f;}
@@ -58,7 +60,8 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
  const unit=(shopId,code)=>prisma.barberShopUnit.create({data:{barberShopId:shopId,code,name:code,city:"QA",state:"SP"}});
  try{
   const [a,b,c]=await Promise.all([unit(shop.id,"MATRIZ"),unit(shop.id,"FILIAL"),unit(other.id,"OUTRA")]);
-  viewer={type:"TENANT",barberShopId:shop.id,role:"OWNER",email:"qa@example.invalid"};
+  const owner=await prisma.shopUser.create({data:{barberShopId:shop.id,name:"QA owner",email:"qa@example.invalid",role:"OWNER"}});
+  viewer={type:"TENANT",barberShopId:shop.id,role:"OWNER",email:"qa@example.invalid",userId:owner.id};
   const tenantCode=shop.tenantCode;
   const read=async()=>readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}})).enabledFeatures);
   const ws=readWorkspace(null);ws.financialBankRequests.push({id:"C6pending",name:"C6 original",bankCode:"336",bankName:"C6 Bank",agency:"1",account:"123-4",unitId:a.id,ownerCnpj:"",pixType:"",pixKey:"",requestedAt:new Date().toISOString()});
@@ -66,7 +69,7 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("ok"),"salvo");
   const oldFetch=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
   try{
-    const fields={tenantCode,name:"C6 filial",bankCode:"336",agency:"1",account:"123-4",mode:"internal"};
+    const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4",mode:"internal"};
     assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("ok"),"salvo");
     assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
   }finally{global.fetch=oldFetch;}
@@ -75,7 +78,27 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.ok(w.financialBankAccounts.every(x=>x.internalOnly&&!x.verifiedAt));
   assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:dest.id})).get("erro"),"banco");
   assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:"C6pending"})).get("ok"),"salvo");
-  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:b.id,account_PIX:dest.id})).get("ok"),"salvo");
+  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:b.id,account_PIX:dest.id,account_CREDIT:dest.id})).get("ok"),"salvo");
+  // Open actual cash sessions and record payments with distinct banks and units.
+  for(const unit of [a,b])assert.equal((await submit(checkout.openCash,{tenantCode,unitId:unit.id,opening:"0"})).get("checkoutOk"),"1");
+  const makeCommand=(unit,total)=>prisma.serviceCommand.create({data:{barberShopId:shop.id,unitId:unit.id,status:"OPEN",subtotal:total,total,items:{create:{kind:"SERVICE",description:"QA serviço "+unit.code,quantity:1,unitPrice:total,total}}}});
+  const [commandA,commandB]=await Promise.all([makeCommand(a,110),makeCommand(b,70)]);
+  const sessions=(await read()).cashSessions;
+  const formA={tenantCode,commandId:commandA.id,sessionId:sessions.find(s=>s.unitId===a.id).id,expectedTotal:"11000",PIX:"110"};
+  const formB={tenantCode,commandId:commandB.id,sessionId:sessions.find(s=>s.unitId===b.id).id,expectedTotal:"7000",PIX:"30",CREDIT:"40"};
+  assert.equal((await submit(checkout.checkoutCommand,formA)).get("checkoutOk"),"1");
+  assert.equal((await submit(checkout.checkoutCommand,formB)).get("checkoutOk"),"1");
+  assert.ok((await submit(checkout.checkoutCommand,formB)).get("checkoutError"));
+  const receipts=await prisma.financialEntry.findMany({where:{barberShopId:shop.id,type:"RECEIVABLE",status:"PAID"}});
+  const ledger=await read();
+  assert.equal(receipts.length,3);
+  assert.deepEqual(receipts.filter(e=>e.unitId===a.id).map(e=>[Number(e.amount),ledger.financialEntryMetadata[e.id].bankAccountId,ledger.financialEntryMetadata[e.id].paymentMethod]),[[110,"C6pending","PIX"]]);
+  assert.deepEqual(receipts.filter(e=>e.unitId===b.id).map(e=>[Number(e.amount),ledger.financialEntryMetadata[e.id].bankAccountId,ledger.financialEntryMetadata[e.id].paymentMethod]).sort((x,y)=>x[0]-y[0]),[[30,dest.id,"PIX"],[40,dest.id,"CREDIT"]]);
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const q=new URLSearchParams({view:"contas-receber",format:"xml",de:day,ate:day,data:"paid",filial:b.id,conta:dest.id,modalidade:"CREDIT"});
+  const report=await reports.GET(new Request("https://qa.local/?"+q),{params:Promise.resolve({tenant:tenantCode})});
+  assert.equal(report.status,200);
+  const xml=await report.text();assert.match(xml,/Itaú filial/);assert.match(xml,/40.00/);assert.doesNotMatch(xml,/C6 original|110.00|30.00/);
   const entry=await prisma.financialEntry.create({data:{barberShopId:shop.id,unitId:a.id,type:"RECEIVABLE",status:"PAID",amount:100,category:"QA",description:"QA recebido",paidAt:new Date()}});
   assert.equal((await submit(finance.reconcileInternalBankEntry,{tenantCode,entryId:entry.id,bankAccountId:dest.id,reference:"teste QA",confirmed:"1"})).get("erro"),"banco");
   assert.equal((await submit(finance.reconcileInternalBankEntry,{tenantCode,entryId:entry.id,bankAccountId:"C6pending",reference:"teste QA",confirmed:"1"})).get("ok"),"salvo");
