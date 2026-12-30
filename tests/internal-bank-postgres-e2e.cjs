@@ -67,15 +67,18 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   const read=async()=>readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}})).enabledFeatures);
   const ws=readWorkspace(null);ws.financialBankRequests.push({id:"C6pending",name:"C6 original",bankCode:"336",bankName:"C6 Bank",agency:"1",account:"123-4",unitId:a.id,ownerCnpj:"",pixType:"",pixKey:"",requestedAt:new Date().toISOString()});
   await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(null,ws)}});
-  assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("ok"),"salvo");
-  const oldFetch=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
-  try{
-    const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4"};
-    assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("ok"),"salvo");
-    assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
-    // Missing submitter value must never enter the external workflow.
-    assert.equal((await submit(finance.requestFinancialBankVerification,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
-  }finally{global.fetch=oldFetch;}
+  assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("erro"),"titularidade-nao-confirmada");
+  const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4"};
+  assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
+  assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
+  assert.equal((await submit(finance.requestFinancialBankVerification,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
+  assert.equal((await read()).financialBankAccounts.length,0);
+  // Existing internal ledger accounts, created before the new rule, retain history and bookkeeping.
+  const legacy=await read();
+  for(const [id,name,bankCode,unitId] of [["C6pending","C6 original","336",a.id],["itau-legacy","Itaú filial","341",b.id]]){
+    legacy.financialBankAccounts.push({id,name,bankCode,bankName:name,agency:"1",account:"123-4",unitId,ownerCnpj:"",pixType:"",pixKey:"",active:true,internalOnly:true,verifiedAt:"",verificationReference:""});
+  }
+  await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(null,legacy)}});
   const w=await read(),dest=w.financialBankAccounts.find(x=>x.unitId===b.id);
   assert.ok(dest);assert.equal(w.financialBankAccounts.length,2);assert.equal(w.financialBankRequests[0].id,"C6pending");
   assert.ok(w.financialBankAccounts.every(x=>x.internalOnly&&!x.verifiedAt));

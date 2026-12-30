@@ -7,14 +7,14 @@ export function UnitBankFields({policy,unitId,verifiedAccounts}:{
   policy:UnitOperationsPolicy;unitId:string;verifiedAccounts:FinancialBankAccountConfig[];
 }){
   const internal=verifiedAccounts.filter(bank=>bank.active&&bank.unitId===unitId);
-  const eligible=verifiedAccounts.filter(bank=>bank.active&&bank.unitId===unitId&&bank.verifiedAt&&bank.verificationReference&&!bank.internalOnly);
+  const eligible=verifiedAccounts.filter(bank=>bank.active&&bank.unitId===unitId&&bank.verifiedAt&&bank.verificationReference&&!bank.internalOnly&&bank.ownerCnpj===policy.legalDocument);
   const existing=eligible.find(bank=>bank.id===policy.verifiedBankAccountId);
   const legacy=Boolean(policy.bankAccount)&&!existing;
   const [selected,setSelected]=useState(existing?.id??(legacy?"__legacy__":""));
   const bank=eligible.find(bank=>bank.id===selected);
   return <div className="gromma-unit-bank-grid">
     <div className="gromma-unit-bank-name"><strong>Recebimentos no ERP (controle interno)</strong>
-      <p className="small muted">Escolha a conta da própria filial para cada modalidade. Não exige titularidade externa e não inicia cobrança bancária.</p>
+      <p className="small muted">Escolha a conta da própria filial para cada modalidade. Contas antigas sem verificação servem somente ao registro contábil e não iniciam cobrança bancária.</p>
       {(["PIX","DEBIT","CREDIT","TRANSFER"] as const).map(method=><label key={method}>{PAYMENT_LABELS[method]}
         <select className="select" name={"internalAccount_"+method} defaultValue={policy.internalReceivingAccounts?.[method]??policy.verifiedBankAccountId??""}>
           <option value="">Sem conta vinculada</option>
