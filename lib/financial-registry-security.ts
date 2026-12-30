@@ -73,3 +73,14 @@ export async function verifyBankAccountOwnership(input:BankProofRequest):Promise
     return {verified:true,provider:String(result.reference).slice(0,80),verifiedAt:new Date().toISOString()};
   }catch{return null;}
 }
+
+/** Only current, externally verified destinations belonging to the contracted company and this exact unit. */
+export function eligibleWithdrawalAccounts<T extends {active:boolean;unitId:string;ownerCnpj:string;verifiedAt:string;verificationReference:string;internalOnly?:boolean;pixKey:string;pixType:PixRegistrationType|""}>(
+  accounts:T[], unitId:string, companyCnpj:string, unitCnpj:string, legalName:string,
+):T[]{
+  let owner:string;
+  try{owner=validatedOwnerCnpj(companyCnpj,unitCnpj,legalName);}catch{return [];}
+  return accounts.filter(a=>a.active&&a.unitId===unitId&&!a.internalOnly&&a.ownerCnpj===owner&&
+    Number.isFinite(Date.parse(a.verifiedAt))&&Boolean(a.verificationReference.trim())&&
+    Boolean(a.pixKey)&&a.pixType!==""&&validPixKey(a.pixKey,a.pixType,owner));
+}

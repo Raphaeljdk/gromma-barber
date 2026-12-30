@@ -107,7 +107,7 @@ export async function saveCompleteUnit(form:FormData){
       let bankCode="",bankName="",bankAgency="",bankAccount="",bankSwift="";
       let pixType: typeof old.pixType="",pixKey="",verifiedAccountId="";
       if(verifiedBankAccountId==="__legacy__"){
-        if(!old.bankAccount||old.verifiedBankAccountId)throw Error("Conta antiga não disponível");
+        if(old.verifiedBankAccountId||(!old.bankAccount&&!Object.values(old.internalReceivingAccounts??{}).some(Boolean)))throw Error("Conta antiga não disponível");
         // Somente histórico: permanece sem identificador de verificação.
         ({bankCountry,bankCode,bankName,bankAgency,bankAccount,bankSwift,pixType,pixKey}=old);
       }else if(verifiedBankAccountId){
@@ -121,16 +121,9 @@ export async function saveCompleteUnit(form:FormData){
         bankAgency=selected.agency;bankAccount=selected.account;
         pixType=selected.pixType;pixKey=selected.pixKey;verifiedAccountId=selected.id;
       }
-      // Internal routing is distinct from externally verified PIX ownership.
-      const internalReceivingAccounts={...old.internalReceivingAccounts};
-      for(const method of ["PIX","DEBIT","CREDIT","TRANSFER"]){
-        const field="internalAccount_"+method;
-        if(!form.has(field))continue;
-        const id=val(form,field,100);
-        if(id&&!ws.financialBankAccounts.some(account=>account.active&&account.id===id&&account.unitId===unitId))
-          throw Error("Selecione uma conta ativa desta filial.");
-        internalReceivingAccounts[method]=id;
-      }
+      // A single verified account routes every bank-based payment for this unit. Preserve legacy mappings only when explicitly retained; historical entries are not modified.
+      const internalReceivingAccounts=verifiedBankAccountId==="__legacy__"?{...old.internalReceivingAccounts}:
+        Object.fromEntries(["PIX","DEBIT","CREDIT","TRANSFER"].map(method=>[method,verifiedAccountId]));
       const policy={
         ...old,operatingHours,postalCode,complement,bankCountry,bankCode,bankName,
         bankAgency,bankAccount,bankSwift,pixType,pixKey,paymentEmail,

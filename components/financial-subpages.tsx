@@ -5,7 +5,7 @@ import {FinancialEntryCreateForm} from "@/components/financial-entry-create-form
 import {FinancialAccountOverview} from "@/components/financial-account-overview";
 import {FinancialExpensesOverview} from "@/components/financial-expenses-overview";
 import {AccountingViews} from "@/components/accounting-views";
-import {requestFinancialBankVerification,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
+import {requestFinancialBankVerification,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods} from "@/app/erp/[tenant]/financial-setup-actions";
 import {FinancialCategoryForm} from "@/components/financial-category-form";
 import {CustomPaymentMethodForm} from "@/components/custom-payment-method-form";
 import {InternalBankLedger} from "./internal-bank-ledger";
@@ -283,13 +283,11 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
          </div>}
          <button className="btn" type="submit"><CheckCircle2 size={16}/> Salvar meios da comanda</button>
        </form>
-       {bankOwner&&<form action={saveInternalReceivingAccounts} className="erp-quick-form">
-         <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="unitId" value={unit.id}/>
-         <h4>Contas de recebimento (controle interno)</h4>
-         <p className="small muted">Atribui novos lançamentos; não direciona ou recebe dinheiro no banco. Dinheiro físico permanece no caixa.</p>
-         {(["PIX","DEBIT","CREDIT","TRANSFER"] as const).map(method=><label key={method}>{PAYMENT_LABELS[method]}<select className="select" name={"account_"+method} defaultValue={workspace.unitPolicies[unit.id]?.internalReceivingAccounts?.[method]??workspace.unitPolicies[unit.id]?.verifiedBankAccountId??""}><option value="">Sem conta vinculada</option>{workspace.financialBankAccounts.filter(a=>a.active&&a.unitId===unit.id).map(a=><option key={a.id} value={a.id}>{a.name} · {a.bankName} · final {a.account.slice(-4)}</option>)}</select></label>)}
-         <button className="btn">Salvar contas de recebimento</button>
-       </form>}
+       {bankOwner&&<div className="erp-quick-form">
+         <h4>Conta geral de recebimento</h4>
+         <p className="small muted">A conta verificada da filial é definida em Minha empresa → Filiais, para todos os recebimentos bancários. Dinheiro permanece no caixa físico.</p>
+         <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/unidades#editar-filial-${unit.id}`}>Configurar conta da filial</Link>
+       </div>}
      </article>):<p className="muted">Cadastre uma filial para definir os métodos de pagamento da comanda.</p>}
    </div>}
    {view==="financeiro-formas-despesas"&&isOwner&&<article className="card gromma-finance-payment-section">
