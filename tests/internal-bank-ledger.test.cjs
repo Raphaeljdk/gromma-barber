@@ -8,7 +8,7 @@ function load(relative,cache=new Map()){
  return m.exports;
 }
 const {readWorkspace,writeWorkspace}=load("lib/erp-workspace.ts");
-const {receivingAccount,ledgerTotals}=load("lib/internal-bank-ledger.ts");
+const {receivingAccount,ledgerTotals,matchesReceiptFilters}=load("lib/internal-bank-ledger.ts");
 const base={active:true,internalOnly:true,bankCode:"336",bankName:"C6",agency:"0001",account:"1234",verifiedAt:"",verificationReference:""};
 const ws=()=>readWorkspace({operations:{financialBankAccounts:[{...base,id:"matrix",name:"C6 matriz",unitId:"u1"},{...base,id:"branch",name:"C6 filial",unitId:"u2"},{...base,internalOnly:false,id:"legacy",name:"Legado",unitId:"u1"}],unitPolicies:{u1:{internalReceivingAccounts:{PIX:"matrix",CREDIT:"branch"}},u2:{internalReceivingAccounts:{PIX:"branch"}}}}});
 test("same bank, different branches: internal-only persists but ownership remains unverified",()=>{
@@ -23,4 +23,16 @@ test("balances consider paid entries and transfer pairs only, never mix other br
  const entries=[{id:"a",type:"RECEIVABLE",status:"PAID",unitId:"u1",amount:100},{id:"b",type:"PAYABLE",status:"PAID",unitId:"u2",amount:20},{id:"c",type:"RECEIVABLE",status:"PENDING",unitId:"u2",amount:500},{id:"d",type:"RECEIVABLE",status:"PAID",unitId:"u2",amount:30}];
  const {balances,unassigned}=ledgerTotals(w,entries,[{from:"matrix",to:"branch",cents:2500},{from:"matrix",to:"outside",cents:10000}]);
  assert.equal(balances.get("matrix"),7500);assert.equal(balances.get("branch"),500);assert.equal(unassigned,3000);
+});
+
+test("receipt filters respect original unit, modality, and historical account",()=>{
+ const w=ws();
+ w.financialEntryMetadata={a:{bankAccountId:"matrix",paymentMethod:"PIX"},b:{bankAccountId:"branch",paymentMethod:"CREDIT"},c:{bankAccountId:"matrix",paymentMethod:"PIX"},d:{bankAccountId:"",paymentMethod:"CASH"}};
+ const a={id:"a",unitId:"u1"},b={id:"b",unitId:"u2"},c={id:"c",unitId:"u2"},d={id:"d",unitId:"u1"};
+ assert.equal(matchesReceiptFilters(w,a,"matrix","PIX"),true);
+ assert.equal(matchesReceiptFilters(w,b,"branch","CREDIT"),true);
+ assert.equal(matchesReceiptFilters(w,b,"matrix",""),false);
+ assert.equal(matchesReceiptFilters(w,c,"matrix","PIX"),false);
+ assert.equal(matchesReceiptFilters(w,d,"unassigned","CASH"),true);
+ assert.equal(matchesReceiptFilters(w,{id:"old",unitId:"u1"},"unassigned","unidentified"),true);
 });

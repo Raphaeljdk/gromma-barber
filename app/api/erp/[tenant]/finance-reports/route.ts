@@ -6,6 +6,8 @@ import {hasStaffPermission} from "@/lib/role-permissions";
 import {validFiscalDate} from "@/lib/fiscal-xml-export";
 import {loadFiscalReport,fiscalColumns,fiscalRows} from "@/lib/accounting-fiscal-reports";
 import {loadKardex,quantityText,money} from "@/lib/accounting-kardex";
+import {entryBankAccount,entryPaymentMethod,matchesReceiptFilters} from "@/lib/internal-bank-ledger";
+import {PAYMENT_LABELS,type PaymentMethod} from "@/lib/checkout";
 import {downloadReport} from "@/lib/financial-report-files";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -34,13 +36,14 @@ export async function GET(request:Request,{params}:{params:Promise<{tenant:strin
   rows=result.rows.map(m=>[m.date,m.product,m.category,m.unit,m.type,quantityText(m.quantityMilli),quantityText(m.openingMilli),quantityText(m.balanceMilli),money(m.estimatedCostCents),m.reason]);
  }else{
   const unit=q.get("filial")??"",category=q.get("categoria")??"",search=(q.get("busca")??"").trim().slice(0,100),status=q.get("status")??"";
+  const account=q.get("conta")??"",method=q.get("modalidade")??"",receiptDate=view==="contas-receber"&&q.get("data")==="paid";
   const start=new Date(from+"T00:00:00-03:00"),end=new Date(to+"T23:59:59.999-03:00");
-  const entries=await prisma.financialEntry.findMany({where:{barberShopId:shop.id,type:view==="contas-receber"?"RECEIVABLE":"PAYABLE",...(unit?{unitId:unit}:{}),...(category?{category}:{}),OR:[{dueDate:{gte:start,lte:end}},{dueDate:null,createdAt:{gte:start,lte:end}}]},include:{unit:{select:{name:true}}},orderBy:[{dueDate:"asc"},{createdAt:"asc"}],take:10001});
+  const entries=await prisma.financialEntry.findMany({where:{barberShopId:shop.id,type:view==="contas-receber"?"RECEIVABLE":"PAYABLE",...(unit?{unitId:unit}:{}),...(category?{category}:{}),...(receiptDate?{status:"PAID",paidAt:{gte:start,lte:end}}:{OR:[{dueDate:{gte:start,lte:end}},{dueDate:null,createdAt:{gte:start,lte:end}}]} as const)},include:{unit:{select:{name:true}}},orderBy:receiptDate?[{paidAt:"asc"},{id:"asc"}]:[{dueDate:"asc"},{createdAt:"asc"},{id:"asc"}],take:10001});
   if(entries.length>10000)return reply("Reduza o período",422);
-  columns=["Vencimento","Descrição","Categoria","Filial","Conta bancária","Valor (R$)","Status","Data de baixa"];
-  rows=entries.filter(e=>(!["PENDING","PAID","CANCELED"].includes(status)||e.status===status)&&(!search||e.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))&&(q.get("taxas")!=="1"||(ws.financialEntryMetadata[e.id]?.feeAmount??0)>0)).map(e=>[(e.dueDate??e.createdAt).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}),e.description,e.category,e.unit?.name??"Geral",ws.financialBankAccounts.find(a=>a.id===ws.financialEntryMetadata[e.id]?.bankAccountId&&a.unitId===e.unitId)?.name??"Sem conta",Number(e.amount).toFixed(2),e.status==="PAID"?"Pago":e.status==="PENDING"?"Pendente":"Cancelado",e.paidAt?.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})??""]);
+  columns=["Vencimento","Descrição","Categoria","Filial","Conta bancária","Modalidade","Valor (R$)","Status","Data de baixa"];
+  const filtered=entries.filter(e=>matchesReceiptFilters(ws,e,account,method)&&(!["PENDING","PAID","CANCELED"].includes(status)||e.status===status)&&(!search||e.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))&&(q.get("taxas")!=="1"||(ws.financialEntryMetadata[e.id]?.feeAmount??0)>0));
+  rows=filtered.map(e=>[(e.dueDate??e.createdAt).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"}),e.description,e.category,e.unit?.name??"Geral",entryBankAccount(ws,e)?.name??"Sem conta",PAYMENT_LABELS[entryPaymentMethod(ws,e) as PaymentMethod]??"Não identificada",Number(e.amount).toFixed(2),e.status==="PAID"?"Pago":e.status==="PENDING"?"Pendente":"Cancelado",e.paidAt?.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})??""]);
   if(view==="contas-receber"){
-   const filtered=entries.filter(e=>(!["PENDING","PAID","CANCELED"].includes(status)||e.status===status)&&(!search||e.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))&&(q.get("taxas")!=="1"||(ws.financialEntryMetadata[e.id]?.feeAmount??0)>0));
    columns.push("Referência GROMMA CNAB");rows=rows.map((r,i)=>[...r,cnabReference(filtered[i].id)]);
   }
  }
