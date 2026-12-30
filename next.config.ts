@@ -11,6 +11,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pdfjs-dist"],
+  // PDF.js loads its worker and font resources dynamically. Include them in the
+  // serverless ERP functions; tracing the main module alone is insufficient.
+  outputFileTracingIncludes: {
+    "/erp/**": [
+      "./node_modules/pdfjs-dist/package.json",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/pdfjs-dist/cmaps/**/*",
+      "./node_modules/pdfjs-dist/standard_fonts/**/*",
+    ],
+  },
   experimental: { serverActions: { bodySizeLimit: "8mb" } },
   async headers() {
     return [
