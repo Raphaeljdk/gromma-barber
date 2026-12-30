@@ -71,3 +71,15 @@ test("New server/client TSX parses",()=>{
      filename+": "+ast.parseDiagnostics.map(e=>e.messageText).join("; "));
  }
 });
+test("internal accounts are scoped to each unit and never grant external verification or withdrawals",()=>{
+ const fields=src("components/unit-bank-fields.tsx"), action=src("app/erp/[tenant]/unit-complete-actions.ts");
+ const club=src("components/erp-club-management.tsx"), withdrawal=src("app/erp/[tenant]/club-management-actions.ts");
+ assert.match(fields,/bank.active&&bank.unitId===unitId/);
+ assert.match(fields,/name=\{"internalAccount_"\+method\}/);
+ assert.match(action,/account.active&&account.id===id&&account.unitId===unitId/);
+ assert.match(action,/internalReceivingAccounts,paymentMethods/);
+ assert.match(action,/Boolean\(account.verificationReference\)&&!account.internalOnly/);
+ assert.match(club,/a.active&&a.unitId===unit.id/);
+ assert.match(club,/disabled>Solicitar saque/);
+ assert.match(withdrawal,/redirect\(path\("erro=integracao"\)\)/);
+});

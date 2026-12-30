@@ -74,6 +74,7 @@ export async function ClubManagementPanels({tenantCode,shopId,workspace,view,mon
       }):Promise.resolve([]),
     view==="clube-pag"?prisma.serviceCommand.aggregate({where:{barberShopId:shopId,status:"CLOSED",total:{gt:0}},_avg:{total:true}}):Promise.resolve(null),
   ]);
+  const withdrawalUnits=view==="clube-saques"?await prisma.barberShopUnit.findMany({where:{barberShopId:shopId,active:true},select:{id:true,name:true},orderBy:{name:"asc"}}):[];
   const customerNames=new Map(customers.map(c=>[c.id,c.name]));
   const chargeMap=new Map(workspace.clubCharges.map(ch=>[ch.entryId,ch]));
   const entryRows=charges.filter(c=>c.type==="RECEIVABLE"&&chargeMap.has(c.id)).map(entry=>({
@@ -238,9 +239,9 @@ export async function ClubManagementPanels({tenantCode,shopId,workspace,view,mon
     {view==="clube-saques"&&<>
       <div className="card" style={{padding:24,marginBottom:16}}><span>Disponível para saque</span><h2>Saldo indisponível</h2><p>Conecte a Celcoin para consultar o saldo confirmado.</p></div>
       <div className="erp-two-column-workspace"><article className="card"><h3>Quanto você quer transferir?</h3><form className="club-admin-form">
-        <label>Filial<select className="select" name="filial" defaultValue=""><option value="">Selecione uma filial</option>{workspace.financialBankAccounts.filter(a=>a.active&&a.verifiedAt&&a.pixKey&&a.unitId).map(a=><option key={a.id} value={a.id}>{a.name} · PIX {a.pixKey}</option>)}</select></label>
+        <label>Conta de destino / filial<select className="select" name="bankAccountId" defaultValue=""><option value="">Selecione uma conta</option>{withdrawalUnits.map(unit=><optgroup key={unit.id} label={unit.name}>{workspace.financialBankAccounts.filter(a=>a.active&&a.unitId===unit.id).map(a=><option key={a.id} value={a.id}>{a.name} · {a.bankName} · final {a.account.slice(-4)}{a.verifiedAt&&a.verificationReference&&!a.internalOnly?" · verificada":" · uso interno"}</option>)}</optgroup>)}</select></label>
         <label>Valor solicitado (R$)<input className="input" type="number" min="0.01" step="0.01" placeholder="0,00"/></label>
-      </form><h3>Validações</h3><p>Conta PIX cadastrada e verificada · saldo confirmado · código SMS do proprietário.</p><Notice>Solicitação bloqueada enquanto o gateway e a autenticação SMS não estiverem conectados.</Notice></article><article className="card"><h3>Resumo do saque</h3><p>Taxa PIX: indisponível</p><p>Valor líquido: indisponível</p><button className="btn secondary" disabled>Solicitar saque</button></article></div>
+      </form><h3>Validações</h3><p>As contas internas podem ser selecionadas para conferência. Para realizar um saque, é necessária conta PIX verificada, saldo confirmado e código SMS do proprietário.</p><Notice>Solicitação bloqueada enquanto o gateway e a autenticação SMS não estiverem conectados.</Notice></article><article className="card"><h3>Resumo do saque</h3><p>Taxa PIX: indisponível</p><p>Valor líquido: indisponível</p><button className="btn secondary" disabled>Solicitar saque</button></article></div>
       <h3>Últimas solicitações</h3><div className="table-wrap"><table><thead><tr><th>Data da solicitação</th><th>Status</th><th>Valor solicitado</th><th>Valor líquido</th></tr></thead><tbody>{workspace.clubWithdrawalRequests.map(item=><tr key={item.id}><td>{day(item.requestedAt)}</td><td>{statusLabels[item.status]??item.status}</td><td>{brl(item.amount)}</td><td>—</td></tr>)}{!workspace.clubWithdrawalRequests.length&&<tr><td colSpan={4}>Nenhuma solicitação registrada.</td></tr>}</tbody></table></div>
     </>}
     {view==="clube-transacoes"&&<>

@@ -111,7 +111,7 @@ export async function saveCompleteUnit(form:FormData){
       }else if(verifiedBankAccountId){
         const selected=ws.financialBankAccounts.find(account=>account.id===verifiedBankAccountId&&
           account.active&&account.unitId===unitId&&Boolean(account.verifiedAt)&&
-          Boolean(account.verificationReference));
+          Boolean(account.verificationReference)&&!account.internalOnly);
         if(!selected)throw Error("Esta conta não tem verificação bancária ativa para a filial.");
         const legal=validatedOwnerCnpj(shop.document,old.legalDocument||legalDocument,shop.legalName??"");
         if(selected.ownerCnpj!==legal)throw Error("Titularidade do CNPJ divergente");
@@ -119,10 +119,20 @@ export async function saveCompleteUnit(form:FormData){
         bankAgency=selected.agency;bankAccount=selected.account;
         pixType=selected.pixType;pixKey=selected.pixKey;verifiedAccountId=selected.id;
       }
+      // Internal routing is distinct from externally verified PIX ownership.
+      const internalReceivingAccounts={...old.internalReceivingAccounts};
+      for(const method of ["PIX","DEBIT","CREDIT","TRANSFER"]){
+        const field="internalAccount_"+method;
+        if(!form.has(field))continue;
+        const id=val(form,field,100);
+        if(id&&!ws.financialBankAccounts.some(account=>account.active&&account.id===id&&account.unitId===unitId))
+          throw Error("Selecione uma conta ativa desta filial.");
+        internalReceivingAccounts[method]=id;
+      }
       const policy={
         ...old,operatingHours,postalCode,complement,bankCountry,bankCode,bankName,
         bankAgency,bankAccount,bankSwift,pixType,pixKey,paymentEmail,
-        verifiedBankAccountId:verifiedAccountId,paymentMethods,
+        verifiedBankAccountId:verifiedAccountId,internalReceivingAccounts,paymentMethods,
         customPaymentMethods:submittedCustom,
         paymentConfigurations:configurations,
         legalDocument:old.legalDocument||legalDocument,

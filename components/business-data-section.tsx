@@ -6,7 +6,7 @@ import { BusinessExperienceSettings } from "@/components/business-experience-set
 import { saveBusinessIdentity,saveBusinessAppearance,saveBusinessIntroduction,updateBusinessCarousel,saveBusinessCarouselCaption } from "@/app/erp/[tenant]/business-data-actions";
 
 type Business={
-  tradeName:string;legalName:string|null;email:string;slug:string|null;
+  tradeName:string;legalName:string|null;email:string;slug:string|null;units?:{id:string;name:string;active:boolean}[];
 };
 
 export function BusinessDataSection({tenantCode,business,branding,isOwner,ok,error,hasBranches,registeredBranches,contactEmail,timeZone,workspace}:{
@@ -165,6 +165,15 @@ export function BusinessDataSection({tenantCode,business,branding,isOwner,ok,err
         <div><span>2º subtítulo</span><strong>{branding.secondaryDescription||"Não definido"}</strong></div>
       </div>}
     </details>
+    {isOwner&&<div className="gromma-settings-panel">
+      <div className="gromma-settings-heading"><span className="gromma-heading-copy"><h3>Contas bancárias por filial</h3><span className="small muted">Controle interno do ERP; não representa saldo ou titularidade bancária confirmada.</span></span></div>
+      {business.units?.filter(unit=>unit.active).map(unit=><div className="gromma-readonly-data" key={unit.id}>
+        <strong>{unit.name}</strong>
+        {workspace.financialBankAccounts.filter(account=>account.active&&account.unitId===unit.id).map(account=><div key={account.id}><span>{account.name} · {account.bankName} · final {account.account.slice(-4)}</span><strong>{account.verifiedAt&&account.verificationReference&&!account.internalOnly?"Verificada":"Uso interno"}</strong></div>)}
+        {!workspace.financialBankAccounts.some(account=>account.active&&account.unitId===unit.id)&&<p className="small muted">Nenhuma conta cadastrada.</p>}
+      </div>)}
+      <div className="gromma-settings-actions"><Link className="btn secondary" href={"/erp/"+encodeURIComponent(tenantCode)+"/unidades"}>Configurar recebimentos por filial</Link><Link className="btn secondary" href={"/erp/"+encodeURIComponent(tenantCode)+"/financeiro-contas-bancarias"}>Contas bancárias</Link></div>
+    </div>}
     <BusinessExperienceSettings tenantCode={tenantCode} workspace={workspace} isOwner={isOwner}/>
     </section>
   </section>;

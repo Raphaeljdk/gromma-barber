@@ -127,6 +127,18 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(data)}))).skipped,1);
   assert.equal(await prisma.customer.count({where:{barberShopId:shop.id,unitId:b.id}}),1);
   assert.equal(await prisma.customer.count({where:{barberShopId:other.id}}),0);
+  const XLSX=require("@e965/xlsx");const book=XLSX.utils.book_new();
+  const rows=[["ID","Nome","Telefone","Email"],...Array.from({length:501},(_,i)=>[String(i+1),"Pessoa QA "+i,"11911112222","qa"+i+"@example.invalid"])];
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),"Clientes");
+  const xlsForm=new FormData();xlsForm.set("pdf",new File([XLSX.write(book,{type:"buffer",bookType:"xls"})],"qa.xls"));
+  const xlsPreview=await customerImport.previewCustomerPdf(tenantCode,{rows:[],message:""},xlsForm);
+  assert.equal(xlsPreview.rows.length,501,xlsPreview.message);
+  assert.equal(await prisma.customer.count({where:{barberShopId:shop.id}}),1);
+  assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:c.id,rows:JSON.stringify(xlsPreview.rows)}))).imported,0);
+  assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(xlsPreview.rows)}))).imported,501);
+  assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(xlsPreview.rows)}))).skipped,501);
+  assert.equal(await prisma.customer.count({where:{barberShopId:shop.id,unitId:a.id}}),501);
+  assert.equal(await prisma.customer.count({where:{barberShopId:other.id}}),0);
   // A branch belonging to a different legal entity may still use internal bookkeeping.
   const companyCnpj="11222333000181",branchCnpj="12345678000195";
   assert.ok(isValidCnpj(companyCnpj)&&isValidCnpj(branchCnpj));
