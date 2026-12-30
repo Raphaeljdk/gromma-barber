@@ -71,15 +71,21 @@ test("New server/client TSX parses",()=>{
      filename+": "+ast.parseDiagnostics.map(e=>e.messageText).join("; "));
  }
 });
-test("internal accounts are scoped to each unit and never grant external verification or withdrawals",()=>{
+test("one verified account covers bank payment methods, legacy remains internal only, withdrawals fail closed",()=>{
  const fields=src("components/unit-bank-fields.tsx"), action=src("app/erp/[tenant]/unit-complete-actions.ts");
  const club=src("components/erp-club-management.tsx"), withdrawal=src("app/erp/[tenant]/club-management-actions.ts");
+ const security=src("lib/financial-registry-security.ts"), setup=src("app/erp/[tenant]/financial-setup-actions.ts");
  assert.match(fields,/bank.active&&bank.unitId===unitId/);
- assert.match(fields,/name=\{"internalAccount_"\+method\}/);
- assert.match(action,/account.active&&account.id===id&&account.unitId===unitId/);
+ assert.equal((fields.match(/name="verifiedBankAccountId"/g)||[]).length,1);
+ assert.doesNotMatch(fields,/internalAccount_/);
+ assert.match(action,/account.active&&account.unitId===unitId&&Boolean\(account.verifiedAt\)/);
+ assert.match(action,/selected.ownerCnpj!==legal/);
+ assert.match(action,/\["PIX","DEBIT","CREDIT","TRANSFER"\].map\(method=>\[method,verifiedAccountId\]\)/);
  assert.match(action,/internalReceivingAccounts,paymentMethods/);
  assert.match(action,/Boolean\(account.verificationReference\)&&!account.internalOnly/);
- assert.match(club,/a.active&&a.unitId===unit.id/);
+ assert.match(action,/verifiedBankAccountId==="__legacy__"\?\{\.\.\.old.internalReceivingAccounts\}/);
+ assert.match(club,/eligibleWithdrawalAccounts\(workspace.financialBankAccounts/);
+ assert.match(security,/a.active&&a.unitId===unitId&&!a.internalOnly&&a.ownerCnpj===owner/);
  assert.match(club,/disabled>Solicitar saque/);
  assert.match(withdrawal,/redirect\(path\("erro=integracao"\)\)/);
 });
