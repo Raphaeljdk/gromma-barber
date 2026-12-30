@@ -82,3 +82,18 @@ test("Proprietário registra conta interna; titularidade externa continua obriga
   const create=read("components/financial-entry-create-form.tsx");
   assert.match(create,/bank\.unitId===selectedUnit/);
 });
+
+
+test("Cadastro interno e verificação externa têm ações independentes, inclusive sem submitter",()=>{
+  const actions=read("app/erp/[tenant]/financial-setup-actions.ts");
+  const view=read("components/financial-subpages.tsx");
+  assert.match(actions,/export async function createFinancialBankAccount\(form:FormData\)\{[^]*?return registerFinancialBankAccount\(form,true\)/);
+  assert.match(actions,/export async function requestFinancialBankVerification\(form:FormData\)\{[^]*?return registerFinancialBankAccount\(form,false\)/);
+  assert.doesNotMatch(actions,/form\.get\("mode"\)/);
+  const internal=view.slice(view.indexOf("<form action={createFinancialBankAccount}"),view.indexOf("</form>",view.indexOf("<form action={createFinancialBankAccount}")));
+  assert.match(internal,/Cadastrar para uso interno/);
+  assert.doesNotMatch(internal,/name="mode"|pixKey|pixType|Solicitar verificação/);
+  assert.match(view,/bankOwner&&isBankVerifierConfigured\(\)&&<details/);
+  assert.match(view,/<form action=\{requestFinancialBankVerification\}/);
+  assert.match(actions,/if\(!internal&&!isBankVerifierConfigured\(\)\)fail\(url,"verificacao-indisponivel"\)/);
+});

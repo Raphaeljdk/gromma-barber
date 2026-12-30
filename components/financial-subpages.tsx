@@ -5,7 +5,7 @@ import {FinancialEntryCreateForm} from "@/components/financial-entry-create-form
 import {FinancialAccountOverview} from "@/components/financial-account-overview";
 import {FinancialExpensesOverview} from "@/components/financial-expenses-overview";
 import {AccountingViews} from "@/components/accounting-views";
-import {createFinancialBankAccount,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,registerPendingBankInternally,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
+import {createFinancialBankAccount,requestFinancialBankVerification,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,registerPendingBankInternally,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
 import {FinancialCategoryForm} from "@/components/financial-category-form";
 import {CustomPaymentMethodForm} from "@/components/custom-payment-method-form";
 import {InternalBankLedger} from "./internal-bank-ledger";
@@ -100,6 +100,33 @@ function FinanceList({tenantCode,view,rows,total,page,pageSize,query,filterQuery
  </>;
 }
 
+function BankRegistrationFields({tenantCode,units,bankDirectory}:Pick<Props,"tenantCode"|"units"|"bankDirectory">){
+ return <>
+         <input type="hidden" name="tenantCode" value={tenantCode}/>
+         <label>Identificação da conta
+           <input className="input" name="name" maxLength={90} minLength={2} required placeholder="Ex.: Conta empresarial"/>
+         </label>
+         <label>Filial vinculada
+           <select className="select" name="unitId" defaultValue="" required>
+             <option value="" disabled>Selecionar filial</option>
+             {units.map(unit=><option value={unit.id} key={unit.id}>{unit.name}</option>)}
+           </select>
+         </label>
+         <label>Banco brasileiro
+           <select name="bankCode" className="select" defaultValue="" required>
+             <option value="" disabled>Selecionar instituição</option>
+             {bankDirectory.map(bank=><option key={bank.ispb+bank.code} value={bank.code}>{bank.code} · {bank.name}</option>)}
+           </select>
+         </label>
+         <label>Agência
+           <input className="input" name="agency" maxLength={25} minLength={1} required placeholder="0001"/>
+         </label>
+         <label>Conta e dígito
+           <input className="input" name="account" maxLength={35} minLength={2} required placeholder="00000-0"/>
+         </label>
+ </>;
+}
+
 export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner,canAccountingUpload,rows,total,page,pageSize,query,
  filterQuery,filterStatus,isOwner,workspace,units,totals,ok,error}:Props){
  const isAccounting=["financeiro-contabilidade","financeiro-cardex","financeiro-relatorio-entrada",
@@ -120,7 +147,7 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
        <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/financeiro`}>Financeiro atual</Link>
      </div></div>
    {ok&&<p className="notice erp-inline-notice success" role="status">{ok==="verificacao-pendente"?"Solicitação de verificação registrada. A conta não está ativa.":ok==="financeiro-pago"?"Baixa registrada com sucesso.":ok==="financeiro"?"Lançamento criado.":"Configuração salva."}</p>}
-   {error&&<p className="notice erp-inline-notice error-notice" role="alert">{error==="cnpj"?"Cadastre razão social/CNPJ em Dados e um CNPJ compatível na filial.":error==="pix"?"Chave Pix inválida ou incompatível com o CNPJ informado.":error==="titularidade"?"Somente o proprietário da empresa pode gerenciar contas bancárias.":"Não foi possível concluir a operação. Confira os campos, categorias e permissões."}</p>}
+   {error&&<p className="notice erp-inline-notice error-notice" role="alert">{error==="cnpj"?"Para verificação externa, cadastre razão social/CNPJ em Dados e um CNPJ compatível na filial. O cadastro interno não exige essa validação.":error==="verificacao-indisponivel"?"Verificação bancária externa indisponível. Cadastre a conta para uso interno.":error==="pix"?"Chave Pix inválida ou incompatível com o CNPJ informado.":error==="titularidade"?"Somente o proprietário da empresa pode gerenciar contas bancárias.":"Não foi possível concluir a operação. Confira os campos, categorias e permissões."}</p>}
    {isAccounting&&<AccountingViews tenantCode={tenantCode} shopId={shopId}
      view={view as "financeiro-contabilidade"|"financeiro-cardex"|"financeiro-relatorio-entrada"|"financeiro-relatorio-saida"|"financeiro-portal-contador"}
      workspace={workspace} isOwner={isOwner} canImport={canAccountingUpload} query={query}/>}
@@ -177,28 +204,16 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
        <p className={styles.warning}>Cadastre contas para controle interno do ERP sem integração bancária. A lista de bancos identifica a instituição, não comprova titularidade. Somente contas verificadas externamente podem fornecer dados para cobrança PIX ao cliente.</p>
        {!isBankVerifierConfigured()&&<p className={styles.warning} role="status">Integração de titularidade ainda não conectada. O uso interno permanece disponível, sem cobrança bancária automática.</p>}
        {bankOwner&&<form action={createFinancialBankAccount} className={styles.bankForm}>
-         <input type="hidden" name="tenantCode" value={tenantCode}/>
-         <label>Identificação da conta
-           <input className="input" name="name" maxLength={90} minLength={2} required placeholder="Ex.: Conta empresarial"/>
-         </label>
-         <label>Filial vinculada
-           <select className="select" name="unitId" defaultValue="" required>
-             <option value="" disabled>Selecionar filial</option>
-             {units.map(unit=><option value={unit.id} key={unit.id}>{unit.name}</option>)}
-           </select>
-         </label>
-         <label>Banco brasileiro
-           <select name="bankCode" className="select" defaultValue="" required>
-             <option value="" disabled>Selecionar instituição</option>
-             {bankDirectory.map(bank=><option key={bank.ispb+bank.code} value={bank.code}>{bank.code} · {bank.name}</option>)}
-           </select>
-         </label>
-         <label>Agência
-           <input className="input" name="agency" maxLength={25} minLength={1} required placeholder="0001"/>
-         </label>
-         <label>Conta e dígito
-           <input className="input" name="account" maxLength={35} minLength={2} required placeholder="00000-0"/>
-         </label>
+         <BankRegistrationFields tenantCode={tenantCode} units={units} bankDirectory={bankDirectory}/>
+         <div className={styles.bankActions}>
+           <p>Cadastro interno: a filial pode ter CNPJ diferente ou não informado. Não exige chave Pix nem conexão com o banco.</p>
+           <button type="submit" className="btn"><Building2 size={15}/> Cadastrar para uso interno</button>
+         </div>
+       </form>}
+       {bankOwner&&isBankVerifierConfigured()&&<details className={styles.bankVerification}>
+         <summary>Verificação de titularidade externa (opcional)</summary>
+         <form action={requestFinancialBankVerification} className={styles.bankForm}>
+           <BankRegistrationFields tenantCode={tenantCode} units={units} bankDirectory={bankDirectory}/>
          <label>Tipo de chave Pix
            <select className="select" name="pixType" defaultValue="CNPJ" required>
              <option value="CNPJ">CNPJ</option>
@@ -209,19 +224,19 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
            </select>
          </label>
          <label>Chave Pix
-           <input className="input" name="pixKey" maxLength={150} autoComplete="off" placeholder="Chave Pix cadastrada na instituição"/>
+           <input className="input" name="pixKey" maxLength={150} required autoComplete="off" placeholder="Chave Pix cadastrada na instituição"/>
          </label>
-         <div className={styles.bankActions}>
-           <p>A chave Pix é necessária somente para solicitar verificação externa.</p>
-           <button type="submit" name="mode" value="internal" className="btn"><Building2 size={15}/> Cadastrar para uso interno</button>
-           <button type="submit" name="mode" value="verify" className="btn secondary">Solicitar verificação externa</button>
-         </div>
-       </form>}
+           <div className={styles.bankActions}>
+             <p>Exige razão social, CNPJ compatível e chave Pix para comprovação de titularidade.</p>
+             <button type="submit" className="btn secondary">Solicitar verificação externa</button>
+           </div>
+         </form>
+       </details>}
      </article>
      <div className={styles.list}>
        {workspace.financialBankAccounts.filter(item=>item.active).map(item=><div key={item.id} className={styles.listRow}>
          <div className={styles.listInfo}><strong>{item.name} · {item.bankName}</strong>
-           <small>{units.find(unit=>unit.id===item.unitId)?.name??"Filial"} · Banco {item.bankCode} · Ag. {item.agency} · Conta ••••{item.account.slice(-4)} · CNPJ final {item.ownerCnpj.slice(-4)}</small>
+           <small>{units.find(unit=>unit.id===item.unitId)?.name??"Filial"} · Banco {item.bankCode} · Ag. {item.agency} · Conta ••••{item.account.slice(-4)}{item.ownerCnpj? " · CNPJ final "+item.ownerCnpj.slice(-4):""}</small>
          </div>
          <span className={styles.pill}>{item.verifiedAt?"Titularidade verificada":"Uso interno · não verificada"}</span>
          {bankOwner&&<form action={removeFinancialBankAccount}>

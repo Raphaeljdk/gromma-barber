@@ -9,7 +9,7 @@ import {readWorkspace,writeWorkspace,workspaceId,type ErpWorkspace} from "@/lib/
 import {unitPolicy} from "@/lib/unit-operations-policy";
 import {PAYMENT_METHODS} from "@/lib/checkout";
 import {getBrazilBankDirectory} from "@/lib/bank-directory";
-import {validatedOwnerCnpj,validPixKey,verifyBankAccountOwnership,type PixRegistrationType} from "@/lib/financial-registry-security";
+import {validatedOwnerCnpj,validPixKey,verifyBankAccountOwnership,isBankVerifierConfigured,type PixRegistrationType} from "@/lib/financial-registry-security";
 type FinanceEditor={
   code:string;viewerEmail:string;shopId:string;isTenantOwner:boolean;
   document:string;legalName:string;
@@ -80,12 +80,20 @@ export async function createFinancialCategory(form:FormData){
 
 /** Internal bookkeeping is separate from externally verified bank ownership. */
 export async function createFinancialBankAccount(form:FormData){
+  // The action itself determines intent. Never rely on the submit button's
+  // name/value: React/Next submissions (including Enter) may omit the submitter.
+  return registerFinancialBankAccount(form,true);
+}
+export async function requestFinancialBankVerification(form:FormData){
+  return registerFinancialBankAccount(form,false);
+}
+async function registerFinancialBankAccount(form:FormData,internal:boolean){
   const ctx=await authorize(form),url=scope(ctx.code,"financeiro-contas-bancarias");
   if(!ctx.isTenantOwner)fail(url,"titularidade");
   const name=val(form,"name",90),bankCode=val(form,"bankCode",12),
     unitId=val(form,"unitId",100),agency=val(form,"agency",25),account=val(form,"account",35),
     pixKey=val(form,"pixKey",150),pixType=val(form,"pixType",10) as PixRegistrationType;
-  const internal=form.get("mode")==="internal";
+  if(!internal&&!isBankVerifierConfigured())fail(url,"verificacao-indisponivel");
   if(name.length<2||!/^\d{3}$/.test(bankCode)||!/^[0-9a-zA-Z-]{1,25}$/.test(agency)||
     !/^[0-9a-zA-Z-]{2,35}$/.test(account)||(!internal&&!["PHONE","CPF","CNPJ","EMAIL","EVP"].includes(pixType)))
       fail(url,"banco");
