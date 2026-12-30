@@ -20,3 +20,5 @@
 .methodGrid input{accent-color:#69c2a4}
 @media(max-width:1150px){.categoryForm{grid-template-columns:repeat(2,minmax(0,1fr))}.categoryForm button{grid-column:1/-1;justify-self:start}.bankForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.categoryForm,.bankForm,.paymentForm{grid-template-columns:minmax(0,1fr)}.categoryForm button{grid-column:auto;justify-self:stretch}.paymentForm{max-width:none}.bankActions{display:grid;grid-template-columns:1fr}.bankActions button{justify-self:stretch}}
+
+.bankVerification{margin-top:16px;border-top:1px solid var(--gx-border,#334155);padding-top:12px}.bankVerification summary{cursor:pointer;font-size:.85rem;font-weight:650}.bankVerification form{margin-top:12px}

@@ -42,6 +42,7 @@ function load(relative){
   cache.set(filepath,result.exports);return result.exports;
 }
 const {readWorkspace,writeWorkspace}=load("lib/erp-workspace.ts");
+const {unitPolicy,isValidCnpj}=load("lib/unit-operations-policy.ts");
 
 const finance=load("app/erp/[tenant]/financial-setup-actions.ts");
 const checkout=load("app/erp/[tenant]/checkout-actions.ts");
@@ -69,9 +70,11 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("ok"),"salvo");
   const oldFetch=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
   try{
-    const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4",mode:"internal"};
+    const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4"};
     assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("ok"),"salvo");
     assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
+    // Missing submitter value must never enter the external workflow.
+    assert.equal((await submit(finance.requestFinancialBankVerification,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
   }finally{global.fetch=oldFetch;}
   const w=await read(),dest=w.financialBankAccounts.find(x=>x.unitId===b.id);
   assert.ok(dest);assert.equal(w.financialBankAccounts.length,2);assert.equal(w.financialBankRequests[0].id,"C6pending");
@@ -124,6 +127,25 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(data)}))).skipped,1);
   assert.equal(await prisma.customer.count({where:{barberShopId:shop.id,unitId:b.id}}),1);
   assert.equal(await prisma.customer.count({where:{barberShopId:other.id}}),0);
+  // A branch belonging to a different legal entity may still use internal bookkeeping.
+  const companyCnpj="11222333000181",branchCnpj="12345678000195";
+  assert.ok(isValidCnpj(companyCnpj)&&isValidCnpj(branchCnpj));
+  assert.notEqual(companyCnpj.slice(0,8),branchCnpj.slice(0,8));
+  const changed=await read();
+  changed.unitPolicies[b.id]={...unitPolicy(changed,b.id),legalDocument:branchCnpj};
+  const shopBefore=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
+  await prisma.barberShop.update({where:{id:shop.id},data:{document:companyCnpj,legalName:"QA Company",enabledFeatures:writeWorkspace(shopBefore.enabledFeatures,changed)}});
+  const otherBank={tenantCode,unitId:b.id,name:"Outra conta filial",bankCode:"001",agency:"1",account:"55-5"};
+  const oldFetch2=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
+  try{
+    assert.equal((await submit(finance.createFinancialBankAccount,otherBank)).get("ok"),"salvo");
+    const state=await read();
+    const newBank=state.financialBankAccounts.find(x=>x.name===otherBank.name);
+    assert.ok(newBank?.active&&newBank.internalOnly&&!newBank.verifiedAt&&!newBank.pixKey);
+    assert.equal(newBank.unitId,b.id);
+    assert.equal(state.financialBankAccounts.find(x=>x.id==="C6pending").name,"C6 original");
+    assert.equal(state.financialBankRequests.length,1);
+  }finally{global.fetch=oldFetch2;}
   viewer={...viewer,barberShopId:other.id};
   assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:"C6pending"})).get("erro"),"permissao");
   assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(data)}))).imported,0);
