@@ -59,6 +59,8 @@ jobs:
         run: npx prisma migrate deploy
       - name: Testar autenticação simulada e ação de pagamentos REAL com Postgres
         run: node --test tests/commission-real-postgres-e2e.cjs
+      - name: Testar financeiro multifilial e importação de clientes no PostgreSQL
+        run: node --test tests/internal-bank-postgres-e2e.cjs
       - name: Testar reserva, comanda, remarcação e cancelamento reais da IA
         run: node --test tests/gromma-ai-postgres-e2e.cjs
       - name: Testes unitários de segurança WhatsApp

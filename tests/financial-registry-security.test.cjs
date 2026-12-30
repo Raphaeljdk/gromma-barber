@@ -51,7 +51,7 @@ test("Sem verificador autorizado, nenhuma conta consegue status de verificada",a
     else process.env.BANK_ACCOUNT_VERIFIER_TOKEN=beforeToken;
   }
 });
-test("Proprietário autentica banco; somente verificação externa ativa; filiais escolhem conta comprovada",()=>{
+test("Proprietário registra conta interna; titularidade externa continua obrigatória para cobrança",()=>{
   const actions=read("app/erp/[tenant]/financial-setup-actions.ts");
   const units=read("app/erp/[tenant]/unit-complete-actions.ts");
   const workspace=read("lib/erp-workspace.ts");
@@ -59,15 +59,15 @@ test("Proprietário autentica banco; somente verificação externa ativa; filiai
   const config=read("components/unit-operations-form.tsx");
   const form=read("components/financial-category-form.tsx");
   assert.match(actions,/if\(!ctx\.isTenantOwner\)fail\(url,"titularidade"\)/);
-  assert.match(actions,/const proof=await verifyBankAccountOwnership/);
-  assert.match(actions,/if\(proof\)\{/);
+  assert.match(actions,/const proof=internal\?null:await verifyBankAccountOwnership/);
+  assert.match(actions,/if\(internal\|\|proof\)\{/);
   assert.match(actions,/active:true/);
   assert.match(actions,/financialBankRequests\.push/);
   assert.match(actions,/FINANCIAL_BANK_ACCOUNT_REMOVED/);
   assert.match(units,/validatedOwnerCnpj/);
   assert.match(units,/verifiedBankAccountId/);
   assert.match(units,/selected\.ownerCnpj!==legal/);
-  assert.match(workspace,/active:verified&&entry\.active!==false/);
+  assert.match(workspace,/active:\(verified\|\|entry\.internalOnly===true\)&&entry\.active!==false/);
   for(const field of ["name","classification","type"])assert.ok(form.includes('name="'+field+'"'));
   assert.match(form,/<label>Categoria/);
   assert.doesNotMatch(form,/name="subcategory"|<label>Subcategoria/);
@@ -78,7 +78,7 @@ test("Proprietário autentica banco; somente verificação externa ativa; filiai
   assert.match(actions,/FINANCIAL_CUSTOM_PAYMENT_METHOD_CREATED/);
   const entries=read("app/erp/[tenant]/actions.ts");
   assert.match(entries,/item\.unitId===\(unit\?\.id\?\?""\)/);
-  assert.match(entries,/Boolean\(item\.verifiedAt\)/);
+  assert.match(entries,/item\.active&&/);
   const create=read("components/financial-entry-create-form.tsx");
   assert.match(create,/bank\.unitId===selectedUnit/);
 });

@@ -35,12 +35,13 @@ export async function getBrazilBankDirectory():Promise<BankOption[]>{
     const banks:BankOption[]=data.flatMap((item:unknown)=>{
       if(!item||typeof item!=="object")return [];
       const bank=item as Record<string,unknown>;
+      if(bank.code===null||bank.code===undefined||String(bank.code).trim()==="")return [];
       const id=Number(bank.code);
       const name=String(bank.fullName??bank.name??"").trim().slice(0,150);
       const ispb=String(bank.ispb??"").replace(/\D/g,"");
-      if(!Number.isInteger(id)||id<0||id>999||!name)return [];
+      if(!Number.isInteger(id)||id<1||id>999||!name||ispb.length!==8)return [];
       return [{code:String(id).padStart(3,"0"),ispb:ispb.padStart(8,"0"),name}];
     });
-    return banks.length>40?banks.sort((a,b)=>a.code.localeCompare(b.code)):fallback;
+    return [...new Map([...fallback,...banks].map(bank=>[bank.code,bank])).values()].sort((a,b)=>a.code.localeCompare(b.code));
   }catch{return fallback;}
 }

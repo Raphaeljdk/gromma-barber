@@ -53,6 +53,7 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
     const fee=meta?.feeAmount??0;
     return {...entry,amount,fee,
       base:Math.max(0,Math.round((amount-fee)*100)/100),
+      bankName:workspace.financialBankAccounts.find(a=>a.id===meta?.bankAccountId&&a.unitId===entry.unitId)?.name??"Sem conta",
       subcategory:meta?.subcategory??""};
   });
   const overdueAt=new Date(nowKey+"T00:00:00-03:00");
@@ -131,7 +132,7 @@ export async function FinancialAccountOverview({tenantCode,shopId,view,units,que
         <tbody>{visible.map(entry=><tr key={entry.id}>
           <td>{dateText(entry.dueDate??entry.createdAt)}</td>
           <td><strong>{entry.description}</strong>{!payable&&<small>Referência CNAB: {cnabReference(entry.id)}</small>}{entry.subcategory&&<small>{entry.subcategory}</small>}</td>
-          <td>{entry.category}</td><td>{entry.unit?.name??"Geral"}</td><td>{brl(entry.amount)}</td>
+          <td>{entry.category}</td><td>{entry.unit?.name??"Geral"}<small>{entry.bankName}</small></td><td>{brl(entry.amount)}</td>
           {tab==="taxas"&&<td>{brl(entry.fee)}</td>}
           <td>{entry.status==="PAID"?"Pago":entry.status==="PENDING"?"Pendente":"Cancelado"}</td>
           <td>{entry.status==="PENDING"&&isOwner?<details className={styles.confirm}>

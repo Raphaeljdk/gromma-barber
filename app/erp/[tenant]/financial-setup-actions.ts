@@ -32,14 +32,14 @@ async function authorize(form:FormData):Promise<FinanceEditor>{
 }
 async function mutate(
   ctx:FinanceEditor,action:string,details:Record<string,unknown>,
-  update:(workspace:ErpWorkspace)=>void,
+  update:(workspace:ErpWorkspace,tx:Prisma.TransactionClient)=>void|Promise<void>,
 ){
   await prisma.$transaction(async tx=>{
     const shop=await tx.barberShop.findUniqueOrThrow({
       where:{id:ctx.shopId},select:{enabledFeatures:true},
     });
     const ws=readWorkspace(shop.enabledFeatures);
-    update(ws);
+    await update(ws,tx);
     await tx.barberShop.update({where:{id:ctx.shopId},
       data:{enabledFeatures:writeWorkspace(shop.enabledFeatures,ws)}});
     await tx.adminAuditLog.create({data:{
@@ -78,15 +78,16 @@ export async function createFinancialCategory(form:FormData){
   done(url);
 }
 
-/** Bank records are activated ONLY after external institution-level ownership verification. */
+/** Internal bookkeeping is separate from externally verified bank ownership. */
 export async function createFinancialBankAccount(form:FormData){
   const ctx=await authorize(form),url=scope(ctx.code,"financeiro-contas-bancarias");
   if(!ctx.isTenantOwner)fail(url,"titularidade");
   const name=val(form,"name",90),bankCode=val(form,"bankCode",12),
     unitId=val(form,"unitId",100),agency=val(form,"agency",25),account=val(form,"account",35),
     pixKey=val(form,"pixKey",150),pixType=val(form,"pixType",10) as PixRegistrationType;
+  const internal=form.get("mode")==="internal";
   if(name.length<2||!/^\d{3}$/.test(bankCode)||!/^[0-9a-zA-Z-]{1,25}$/.test(agency)||
-    !/^[0-9a-zA-Z-]{2,35}$/.test(account)||!["PHONE","CPF","CNPJ","EMAIL","EVP"].includes(pixType))
+    !/^[0-9a-zA-Z-]{2,35}$/.test(account)||(!internal&&!["PHONE","CPF","CNPJ","EMAIL","EVP"].includes(pixType)))
       fail(url,"banco");
   const unit=await prisma.barberShopUnit.findFirst({
     where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true},
@@ -99,30 +100,37 @@ export async function createFinancialBankAccount(form:FormData){
   let ownerCnpj="";
   try{
     ownerCnpj=validatedOwnerCnpj(ctx.document,unitPolicy(existing,unitId).legalDocument,ctx.legalName);
-  }catch{fail(url,"cnpj");}
-  if(!validPixKey(pixKey,pixType,ownerCnpj))fail(url,"pix");
+  }catch{if(!internal)fail(url,"cnpj");}
+  if(!internal&&!validPixKey(pixKey,pixType,ownerCnpj))fail(url,"pix");
   const banks=await getBrazilBankDirectory();
   const selectedBank=banks.find(bank=>bank.code===bankCode);
   if(!selectedBank)return fail(url,"banco");
   const verifiedDirectoryBankName=selectedBank.name;
   const input={bankCode,ispb:selectedBank.ispb,agency,account,ownerCnpj,pixKey,pixType};
-  const proof=await verifyBankAccountOwnership(input);
+  const proof=internal?null:await verifyBankAccountOwnership(input);
   let pending=false;
   try{
-    await mutate(ctx,proof?"FINANCIAL_BANK_ACCOUNT_VERIFIED":"FINANCIAL_BANK_VERIFICATION_REQUESTED",
-      {unitId,bankCode,verified:Boolean(proof)},workspace=>{
+    await mutate(ctx,internal?"FINANCIAL_INTERNAL_ACCOUNT_CREATED":proof?"FINANCIAL_BANK_ACCOUNT_VERIFIED":"FINANCIAL_BANK_VERIFICATION_REQUESTED",
+      {unitId,bankCode,verified:Boolean(proof)},async(workspace,tx)=>{
+        if(!await tx.barberShopUnit.findFirst({where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true}}))throw Error("Filial inválida");
         const same=(item:{bankCode:string;agency:string;account:string;unitId:string})=>
           item.unitId===unitId&&item.bankCode===bankCode&&item.agency===agency&&item.account===account;
-        if(workspace.financialBankAccounts.some(account=>account.active&&same(account)))
-          throw Error("Conta já cadastrada");
-        if(proof){
-          if(workspace.financialBankAccounts.length>=100)throw Error("Limite de contas");
-          workspace.financialBankAccounts.push({
-            id:workspaceId("fbank"),name,bankCode,bankName:verifiedDirectoryBankName,
-            agency,account,unitId,ownerCnpj,pixType,pixKey,active:true,
-            verifiedAt:proof.verifiedAt,verificationReference:proof.provider,
-          });
+        const existingAccount=workspace.financialBankAccounts.find(same);
+        if(existingAccount&&(!existingAccount.internalOnly||internal))throw Error("Conta já cadastrada");
+        if(existingAccount&&proof){
+          Object.assign(existingAccount,{ownerCnpj,pixType,pixKey,internalOnly:false,active:true,verifiedAt:proof.verifiedAt,verificationReference:proof.provider});
           workspace.financialBankRequests=workspace.financialBankRequests.filter(request=>!same(request));
+          return;
+        }
+        if(internal||proof){
+          if(workspace.financialBankAccounts.length>=100)throw Error("Limite de contas");
+          const request=workspace.financialBankRequests.find(same);
+          workspace.financialBankAccounts.push({
+            id:request?.id??workspaceId("fbank"),name,bankCode,bankName:verifiedDirectoryBankName,
+            agency,account,unitId,ownerCnpj,pixType:internal?"":pixType,pixKey:internal?"":pixKey,active:true,
+            internalOnly:internal,verifiedAt:proof?.verifiedAt??"",verificationReference:proof?.provider??"",
+          });
+          if(proof)workspace.financialBankRequests=workspace.financialBankRequests.filter(request=>!same(request));
         }else{
           pending=true;
           if(workspace.financialBankRequests.length>=50)throw Error("Limite de solicitações");
@@ -149,7 +157,8 @@ export async function removeFinancialBankAccount(form:FormData){
       if(!account)throw Error("Conta não localizada ou já removida");
       account.active=false;
       const policy=workspace.unitPolicies[account.unitId];
-      if(policy&&policy.bankCode===account.bankCode&&policy.bankAgency===account.agency&&
+      if(policy?.internalReceivingAccounts)policy.internalReceivingAccounts=Object.fromEntries(Object.entries(policy.internalReceivingAccounts).filter(([,id])=>id!==account.id));
+      if(policy&&policy.verifiedBankAccountId===account.id&&policy.bankCode===account.bankCode&&policy.bankAgency===account.agency&&
         policy.bankAccount===account.account){
           workspace.unitPolicies[account.unitId]={...policy,bankCode:"",bankName:"",bankAgency:"",
             bankAccount:"",pixKey:"",pixType:"",verifiedBankAccountId:""};
@@ -227,5 +236,91 @@ export async function saveFinancialPaymentMethods(form:FormData){
         }
       });
   }catch(error){console.error("Financial methods failed",error);fail(url,"metodos");}
+  done(url);
+}
+
+export async function registerPendingBankInternally(form:FormData){
+  const ctx=await authorize(form),url=scope(ctx.code,"financeiro-contas-bancarias");
+  if(!ctx.isTenantOwner)fail(url,"titularidade");
+  const id=val(form,"requestId",100);
+  try{
+    await mutate(ctx,"FINANCIAL_INTERNAL_ACCOUNT_FROM_REQUEST",{requestId:id},async(ws,tx)=>{
+      const request=ws.financialBankRequests.find(r=>r.id===id);
+      if(!request||ws.financialBankAccounts.length>=100||ws.financialBankAccounts.some(a=>a.id===id||a.active&&a.unitId===request.unitId&&a.bankCode===request.bankCode&&a.agency===request.agency&&a.account===request.account))throw Error("Conta já cadastrada");
+      if(!await tx.barberShopUnit.findFirst({where:{id:request.unitId,barberShopId:ctx.shopId,active:true},select:{id:true}}))throw Error("Filial inválida");
+      const {requestedAt: _requestedAt,...account}=request;
+      ws.financialBankAccounts.push({...account,active:true,internalOnly:true,verifiedAt:"",verificationReference:""});
+    });
+  }catch{fail(url,"banco");}
+  done(url);
+}
+
+export async function saveInternalReceivingAccounts(form:FormData){
+  const ctx=await authorize(form),url=scope(ctx.code,"financeiro-formas-comanda");
+  if(!ctx.isTenantOwner)fail(url,"titularidade");
+  const unitId=val(form,"unitId",100);
+  const unit=await prisma.barberShopUnit.findFirst({where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true}});
+  if(!unit)fail(url,"filial");
+  try{
+    await mutate(ctx,"FINANCIAL_RECEIVING_ACCOUNTS_UPDATED",{unitId},async(ws,tx)=>{
+      if(!await tx.barberShopUnit.findFirst({where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true}}))throw Error("Filial inválida");
+      const accounts:Record<string,string>={};
+      for(const method of ["PIX","DEBIT","CREDIT","TRANSFER"]){
+        const id=val(form,"account_"+method,100);
+        if(id&&!ws.financialBankAccounts.some(a=>a.id===id&&a.active&&a.unitId===unitId))throw Error("Conta incompatível");
+        accounts[method]=id;
+      }
+      ws.unitPolicies[unitId]={...unitPolicy(ws,unitId),internalReceivingAccounts:accounts};
+    });
+  }catch{fail(url,"banco");}
+  done(url);
+}
+
+export async function recordInternalBankTransfer(form:FormData){
+  const ctx=await authorize(form),url=scope(ctx.code,"financeiro-contas-bancarias");
+  if(!ctx.isTenantOwner)fail(url,"titularidade");
+  const from=val(form,"from",100),to=val(form,"to",100),reference=val(form,"reference",160),key=val(form,"transferKey",80);
+  const raw=val(form,"amount",30).replace(",",".");
+  const cents=Math.round(Number(raw)*100);
+  if(from===to||!from||!to||!/^\d{1,8}(?:\.\d{1,2})?$/.test(raw)||!Number.isSafeInteger(cents)||cents<=0||reference.length<5||!/^[a-f0-9-]{36}$/.test(key)||form.get("confirmed")!=="1")fail(url,"banco");
+  try{
+    await prisma.$transaction(async tx=>{
+      const fresh=await tx.barberShop.findUniqueOrThrow({where:{id:ctx.shopId},select:{enabledFeatures:true}});
+      const ws=readWorkspace(fresh.enabledFeatures);
+      const accounts=[from,to].map(id=>ws.financialBankAccounts.find(a=>a.id===id&&a.active&&a.unitId));
+      if(accounts.some(a=>!a))throw Error("Conta inválida");
+      const count=await tx.barberShopUnit.count({where:{barberShopId:ctx.shopId,active:true,id:{in:[...new Set(accounts.map(a=>a!.unitId))]}}});
+      if(count!==new Set(accounts.map(a=>a!.unitId)).size)throw Error("Filial inválida");
+      const duplicate=await tx.centralItem.findUnique({where:{shop_kind_subject:{shop:ctx.shopId,kind:"internalBankTransfer",subject:key}}});
+      if(duplicate){if(duplicate.data!==JSON.stringify({from,to,cents,reference}))throw Error("Chave já utilizada");return;}
+      await tx.centralItem.create({data:{shop:ctx.shopId,kind:"internalBankTransfer",subject:key,actor:ctx.viewerEmail,data:JSON.stringify({from,to,cents,reference})}});
+      await tx.adminAuditLog.create({data:{barberShopId:ctx.shopId,adminEmail:ctx.viewerEmail,action:"FINANCIAL_INTERNAL_TRANSFER_RECORDED",details:{from,to,cents,reference,key}}});
+    },{isolationLevel:"Serializable"});
+  }catch{fail(url,"banco");}
+  revalidatePath("/erp/"+encodeURIComponent(ctx.code),"layout");
+  done(url);
+}
+
+export async function reconcileInternalBankEntry(form:FormData){
+  const ctx=await authorize(form),url=scope(ctx.code,"financeiro-contas-bancarias");
+  if(!ctx.isTenantOwner)fail(url,"titularidade");
+  const entryId=val(form,"entryId",100),accountId=val(form,"bankAccountId",100),reference=val(form,"reference",160);
+  if(reference.length<5||form.get("confirmed")!=="1")fail(url,"banco");
+  try{
+    await prisma.$transaction(async tx=>{
+      const entry=await tx.financialEntry.findFirst({where:{id:entryId,barberShopId:ctx.shopId,status:"PAID"},select:{id:true,unitId:true}});
+      const fresh=await tx.barberShop.findUniqueOrThrow({where:{id:ctx.shopId},select:{enabledFeatures:true}});
+      const ws=readWorkspace(fresh.enabledFeatures);
+      const account=ws.financialBankAccounts.find(a=>a.id===accountId&&a.active&&a.unitId===entry?.unitId);
+      if(!entry||!account||!entry.unitId)throw Error("Lançamento ou conta incompatível");
+      const previous=ws.financialEntryMetadata[entry.id];
+      if(previous?.bankAccountId&&previous.bankAccountId!==accountId)throw Error("Conta já vinculada; correção exige auditoria");
+      if(!previous&&Object.keys(ws.financialEntryMetadata).length>=5000)throw Error("Limite de metadados");
+      ws.financialEntryMetadata[entry.id]={...previous,bankAccountId:accountId,paymentMethod:previous?.paymentMethod??""};
+      await tx.barberShop.update({where:{id:ctx.shopId},data:{enabledFeatures:writeWorkspace(fresh.enabledFeatures,ws)}});
+      await tx.adminAuditLog.create({data:{barberShopId:ctx.shopId,adminEmail:ctx.viewerEmail,action:"FINANCIAL_INTERNAL_ENTRY_RECONCILED",details:{entryId,bankAccountId:accountId,reference}}});
+    },{isolationLevel:"Serializable"});
+  }catch{fail(url,"banco");}
+  revalidatePath("/erp/"+encodeURIComponent(ctx.code),"layout");
   done(url);
 }

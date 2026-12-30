@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { readWorkspace, writeWorkspace, workspaceId, type ErpWorkspace } from "@/lib/erp-workspace";
 import { cents, paymentAmounts, PAYMENT_METHODS, PAYMENT_LABELS, validatePayments, sessionTotals, calculateCheckoutPricing, parseAppliedItemDiscounts, servicesFromCommandLines, canReopenCommand, type CheckoutDiscountInput } from "@/lib/checkout";
+import {receivingAccount} from "@/lib/internal-bank-ledger";
 import { unitPolicy } from "@/lib/unit-operations-policy";
 import { estimatePaymentFees } from "@/lib/management-finance-model";
 import { hasAgendaBlock, withinUnitHours } from "@/lib/agenda-availability";
@@ -326,7 +327,12 @@ async function finalizeCheckout(tx: Prisma.TransactionClient,shopId:string,actor
     const now = new Date();
     const updated = await tx.serviceCommand.updateMany({ where: { id: command.id, barberShopId: shopId, status: "OPEN", updatedAt: command.updatedAt }, data: { status: "CLOSED", closedAt: now, subtotal: pricing.subtotalCents / 100, discount: pricing.discountCents / 100, total: pricing.totalCents / 100 } });
     if (updated.count !== 1) throw new OperationError("A comanda mudou. Atualize e confira novamente.");
-    for (const method of PAYMENT_METHODS) if (amounts[method] > 0) await tx.financialEntry.create({ data: { barberShopId: shopId, unitId: command.unitId, type: "RECEIVABLE", status: "PAID", category: "Comandas", description: `Comanda ${command.id.slice(-6).toUpperCase()} · ${PAYMENT_LABELS[method]}`, amount: amounts[method] / 100, dueDate: now, paidAt: now } });
+    for (const method of PAYMENT_METHODS) if (amounts[method] > 0) {
+      const entry=await tx.financialEntry.create({ data: { barberShopId: shopId, unitId: command.unitId, type: "RECEIVABLE", status: "PAID", category: "Comandas", description: `Comanda ${command.id.slice(-6).toUpperCase()} · ${PAYMENT_LABELS[method]}`, amount: amounts[method] / 100, dueDate: now, paidAt: now } });
+      const account=receivingAccount(workspace,command.unitId,method);
+      if(Object.keys(workspace.financialEntryMetadata).length>=5000)throw new OperationError("Limite de metadados financeiros atingido.");
+      workspace.financialEntryMetadata[entry.id]={bankAccountId:account?.id??"",paymentMethod:method};
+    }
     if (discountChanged) await tx.adminAuditLog.create({data:{barberShopId:shopId,action:"COMMAND_DISCOUNT_APPLIED",
       adminEmail:actor,details:{commandId:command.id,previousAmount:command.total.toString(),
         newAmount:String(pricing.totalCents/100),previousDiscount:command.discount.toString(),
@@ -531,6 +537,7 @@ export async function reopenCommand(form: FormData) {
     if (deleted.count !== expected.length)
       throw new OperationError("O financeiro mudou durante a reabertura. Atualize a página.");
 
+    for(const entry of financial)delete workspace.financialEntryMetadata[entry.id];
     for (const [productId, quantity] of products) {
       await tx.stockMovement.create({
         data: {

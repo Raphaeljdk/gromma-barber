@@ -59,7 +59,7 @@ function environment(options = {}) {
 
     stockMovement: { groupBy: async q => { assert.equal(q.where.unitId, 'u1'); assert.equal(q.where.barberShopId, 'shop1'); return [{ type: 'IN', _sum: { quantity: options.stock ?? 3 } }]; }, create: async q => { writes.push('stock'); state.stock.push(q.data); }, findFirst: async q => state.stock.find(x => x.type === q.where.type && x.reason === q.where.reason && x.unitId === q.where.unitId && x.productId === q.where.productId && Number(x.quantity) === Number(q.where.quantity)) ?? null },
     financialEntry: {
-      create: async q => { writes.push('finance'); state.entries.push({ id: 'fin-' + (state.entries.length + 1), ...q.data }); },
+      create: async q => { writes.push('finance'); const entry={ id: 'fin-' + (state.entries.length + 1), ...q.data }; state.entries.push(entry); return entry; },
       findMany: async q => state.entries.filter(e =>
         e.barberShopId === q.where.barberShopId && e.unitId === q.where.unitId &&
         e.type === q.where.type && e.status === q.where.status &&
@@ -576,4 +576,18 @@ test('histórico exibe caixas encerrados e cada comanda do recibo correspondente
   for (const t of ['Total recebido no caixa','Pix','Débito','Crédito','Transferência','Corte premium','Cliente A','Ver comanda','Fechado']) assert.match(detail,new RegExp(t));
   assert.match(detail, /50,00/);
   assert.doesNotMatch(detail, /Reabrir comanda/);
+});
+test("checkout multifilial registra conta por modalidade, sem enviar PIX a banco",async()=>{
+  const env=environment();
+  const ws=readWorkspace(env.state.shop.enabledFeatures);
+  const base={active:true,internalOnly:true,bankName:"C6 Bank",bankCode:"336",agency:"1",account:"1234",ownerCnpj:"",pixType:"",pixKey:"",verifiedAt:"",verificationReference:""};
+  ws.financialBankAccounts=[{...base,id:"u1pix",name:"Matriz",unitId:"u1"},{...base,id:"u2pix",name:"Filial",unitId:"u2"}];
+  const {unitPolicy}=load("lib/unit-operations-policy.ts");
+  ws.unitPolicies.u1={...unitPolicy(ws,"u1"),internalReceivingAccounts:{PIX:"u1pix",DEBIT:"u2pix"}};
+  env.state.shop.enabledFeatures={operations:ws};
+  const r=await result(env.actions.checkoutCommand,form({PIX:"40",DEBIT:"60"}));
+  assert.equal(r.searchParams.get("checkoutOk"),"1");
+  const saved=readWorkspace(env.state.shop.enabledFeatures);
+  assert.equal(saved.financialEntryMetadata[env.state.entries.find(e=>e.amount===40).id].bankAccountId,"u1pix");
+  assert.equal(saved.financialEntryMetadata[env.state.entries.find(e=>e.amount===60).id].bankAccountId,"");
 });
