@@ -36,3 +36,9 @@ test("real synthetic XLS and XLSX files, plus CSV and large imports",()=>{
  const csv=XLSX.read("ID;Nome;Email;Telefone\n1;Pessoa Exemplo;pessoa@example.invalid;11912345678",{type:"string",raw:true});assert.equal(parseCustomerTable(XLSX.utils.sheet_to_json(csv.Sheets[csv.SheetNames[0]],{header:1,raw:true,defval:""})).rows.length,1);
  assert.equal(importIdentityKeys({name:"Pessoa Um",phone:"11912345678",cpf:"",email:"",birthDate:""}).some(k=>importIdentityKeys({name:"Pessoa Dois",phone:"11912345678",cpf:"",email:"",birthDate:""}).includes(k)),false);
 });
+test("customer directory is company-wide and does not silently truncate imported customers at 1000",()=>{
+ const page=fs.readFileSync(path.join(__dirname,"../app/erp/[tenant]/page.tsx"),"utf8");
+ const directory=page.slice(page.indexOf("needsCustomerDirectory\n      ? prisma.customer.findMany"),page.indexOf("needsAgendaCount ? prisma.appointment.count"));
+ assert.match(directory,/barberShopId: shop.id, active: true/);
+ assert.doesNotMatch(directory,/take: 1000|unitId:/);
+});

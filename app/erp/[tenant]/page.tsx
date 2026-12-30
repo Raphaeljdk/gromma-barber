@@ -658,7 +658,6 @@ export async function TenantERPView({
       ? prisma.customer.findMany({
           where: { barberShopId: shop.id, active: true },
           orderBy: { name: "asc" },
-          take: 1000,
           select: { id: true, name: true, phone: true, whatsapp: true, email: true, birthDate: true },
         })
       : Promise.resolve([]),
