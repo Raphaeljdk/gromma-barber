@@ -3,6 +3,8 @@ import {prisma} from "@/lib/prisma";
 import {requireTenantAccess} from "@/lib/tenant-auth";
 import {parseCustomerPdfRows,validateImportCustomer,importIdentityKeys,type ImportCustomer} from "@/lib/customer-pdf-import";
 import {revalidatePath} from "next/cache";
+import {createRequire} from "node:module";
+import {dirname,join,sep} from "node:path";
 type Preview={rows:ImportCustomer[];message:string};
 type Result={imported:number;skipped:number;message:string};
 async function authorize(tenant:string){
@@ -13,14 +15,23 @@ async function authorize(tenant:string){
   return {shop,viewer,code};
 }
 export async function previewCustomerPdf(tenant:string,_previous:Preview,form:FormData):Promise<Preview>{
+  let stage="authorization";
   try{
     await authorize(tenant);
+    stage="file";
     const file=form.get("pdf");
     if(!(file instanceof File)||file.size===0||file.size>5_000_000)return {rows:[],message:"Selecione um PDF de até 5 MB."};
     const bytes=new Uint8Array(await file.arrayBuffer());
     if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return {rows:[],message:"Arquivo PDF inválido."};
+    stage="reader";
     const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const task=getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,stopAtErrors:true});
+    // Resolve relative to the installed package, including in Vercel's traced deployment.
+    const requirePdf=createRequire(join(process.cwd(),"package.json"));
+    const root=dirname(requirePdf.resolve("pdfjs-dist/package.json"));
+    const task=getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,
+      stopAtErrors:false,cMapUrl:join(root,"cmaps")+sep,cMapPacked:true,
+      standardFontDataUrl:join(root,"standard_fonts")+sep});
+    stage="document";
     try{
       const doc=await task.promise;
       if(doc.numPages>100)return {rows:[],message:"Divida o documento em partes de até 100 páginas."};
@@ -40,11 +51,24 @@ export async function previewCustomerPdf(tenant:string,_previous:Preview,form:Fo
         }
         page.cleanup();
       }
+      stage="parse";
       const rows=parseCustomerPdfRows(lines);
       if(rows.length>500)return {rows:[],message:"Foram encontrados mais de 500 registros. Divida o PDF para revisar todos."};
       return {rows,message:rows.length?rows.length+" candidatos. Revise os dados e selecione os clientes desejados.":"Nenhum cadastro reconhecido. Use PDF com texto selecionável e colunas Nome, Telefone e E-mail ou campos identificados. PDF digitalizado ainda não é suportado."};
     }finally{await task.destroy();}
-  }catch{return {rows:[],message:"Não foi possível ler esse PDF. Confira se está íntegro e não protegido por senha."};}
+  }catch(error){
+    const name=error instanceof Error?error.name:"Unknown";
+    const message=error instanceof Error?error.message:"";
+    const kind=/worker|cannot find module|cannot find package|DOMMatrix|ENOENT/i.test(message)?"reader-unavailable":
+      name==="PasswordException"?"password":name==="InvalidPDFException"?"invalid-pdf":stage;
+    // Never record file contents, names, customer details or the original exception.
+    console.warn("Customer PDF preview failed",{kind});
+    return {rows:[],message:kind==="password"?"Este PDF está protegido por senha. Exporte uma cópia sem senha e tente novamente.":
+      kind==="invalid-pdf"?"O arquivo PDF parece inválido ou incompleto. Exporte novamente.":
+      kind==="reader-unavailable"||kind==="reader"?"Leitor de PDF temporariamente indisponível. Tente novamente ou contate o suporte.":
+      kind==="authorization"?"Sem permissão para importar clientes nesta empresa.":
+      "Não foi possível processar este PDF. Exporte uma cópia com texto selecionável ou contate o suporte."};
+  }
 }
 export async function commitCustomerPdf(tenant:string,_previous:Result,form:FormData):Promise<Result>{
   try{

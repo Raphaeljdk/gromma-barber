@@ -33,3 +33,5 @@ jobs:
         run: npx tsc --noEmit
       - name: Validate Next.js production build
         run: npm run build
+      - name: Verify PDF reader resources in deployment trace
+        run: node tests/pdf-deployment-trace.cjs
