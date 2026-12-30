@@ -78,13 +78,15 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   for(const [id,name,bankCode,unitId] of [["C6pending","C6 original","336",a.id],["itau-legacy","Itaú filial","341",b.id]]){
     legacy.financialBankAccounts.push({id,name,bankCode,bankName:name,agency:"1",account:"123-4",unitId,ownerCnpj:"",pixType:"",pixKey:"",active:true,internalOnly:true,verifiedAt:"",verificationReference:""});
   }
+  legacy.unitPolicies[a.id]={...unitPolicy(legacy,a.id),internalReceivingAccounts:{PIX:"C6pending"}};
+  legacy.unitPolicies[b.id]={...unitPolicy(legacy,b.id),internalReceivingAccounts:{PIX:"itau-legacy",CREDIT:"itau-legacy"}};
   await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(null,legacy)}});
   const w=await read(),dest=w.financialBankAccounts.find(x=>x.unitId===b.id);
   assert.ok(dest);assert.equal(w.financialBankAccounts.length,2);assert.equal(w.financialBankRequests[0].id,"C6pending");
   assert.ok(w.financialBankAccounts.every(x=>x.internalOnly&&!x.verifiedAt));
   assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:dest.id})).get("erro"),"banco");
-  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:"C6pending"})).get("ok"),"salvo");
-  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:b.id,account_PIX:dest.id,account_CREDIT:dest.id})).get("ok"),"salvo");
+  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:"C6pending"})).get("erro"),"banco");
+  assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:b.id,account_PIX:dest.id,account_CREDIT:dest.id})).get("erro"),"banco");
   // Open actual cash sessions and record payments with distinct banks and units.
   for(const unit of [a,b])assert.equal((await submit(checkout.openCash,{tenantCode,unitId:unit.id,opening:"0"})).get("checkoutOk"),"1");
   const makeCommand=(unit,total)=>prisma.serviceCommand.create({data:{barberShopId:shop.id,unitId:unit.id,status:"OPEN",subtotal:total,total,items:{create:{kind:"SERVICE",description:"QA serviço "+unit.code,quantity:1,unitPrice:total,total}}}});

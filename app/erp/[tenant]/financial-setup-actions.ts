@@ -241,19 +241,8 @@ export async function saveInternalReceivingAccounts(form:FormData){
   const unitId=val(form,"unitId",100);
   const unit=await prisma.barberShopUnit.findFirst({where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true}});
   if(!unit)fail(url,"filial");
-  try{
-    await mutate(ctx,"FINANCIAL_RECEIVING_ACCOUNTS_UPDATED",{unitId},async(ws,tx)=>{
-      if(!await tx.barberShopUnit.findFirst({where:{id:unitId,barberShopId:ctx.shopId,active:true},select:{id:true}}))throw Error("Filial inválida");
-      const accounts:Record<string,string>={};
-      for(const method of ["PIX","DEBIT","CREDIT","TRANSFER"]){
-        const id=val(form,"account_"+method,100);
-        if(id&&!ws.financialBankAccounts.some(a=>a.id===id&&a.active&&a.unitId===unitId))throw Error("Conta incompatível");
-        accounts[method]=id;
-      }
-      ws.unitPolicies[unitId]={...unitPolicy(ws,unitId),internalReceivingAccounts:accounts};
-    });
-  }catch{fail(url,"banco");}
-  done(url);
+  // Old cached forms must not override the general verified account with per-method destinations.
+  fail(url,"banco");
 }
 
 export async function recordInternalBankTransfer(form:FormData){

@@ -113,3 +113,22 @@ test("Prova externa exige exatamente CNPJ, banco, conta e chave; divergência bl
     if(token===undefined)delete process.env.BANK_ACCOUNT_VERIFIER_TOKEN;else process.env.BANK_ACCOUNT_VERIFIER_TOKEN=token;
   }
 });
+
+test("Saque mostra somente chave verificada do CNPJ da filial contratada",()=>{
+ const company="11222333000181", unit="unit-test";
+ const base={active:true,unitId:unit,ownerCnpj:company,verifiedAt:"2026-01-01T00:00:00Z",verificationReference:"qa",pixKey:"financeiro@example.invalid",pixType:"EMAIL"};
+ assert.deepEqual(security.eligibleWithdrawalAccounts([base],unit,company,company,"QA"),[base]);
+ for(const bad of [{internalOnly:true},{verifiedAt:""},{verificationReference:""},{unitId:"other"},{ownerCnpj:"11444777000161"},{active:false},{pixKey:""},{pixType:"CNPJ",pixKey:"11444777000161"}]){
+   assert.deepEqual(security.eligibleWithdrawalAccounts([{...base,...bad}],unit,company,company,"QA"),[]);
+ }
+ assert.deepEqual(security.eligibleWithdrawalAccounts([base],unit,"11444777000161",company,"QA"),[]);
+ assert.match(read("components/erp-club-management.tsx"),/PIX \{a\.pixKey\}/);
+ assert.match(read("app/erp/[tenant]/club-management-actions.ts"),/redirect\(path\("erro=integracao"\)\)/);
+});
+test("Uma conta geral é aplicada a todos os recebimentos bancários sem alterar dinheiro físico",()=>{
+ const fields=read("components/unit-bank-fields.tsx"), actions=read("app/erp/[tenant]/unit-complete-actions.ts");
+ assert.match(fields,/Conta geral de recebimento da filial/);
+ assert.doesNotMatch(fields,/internalAccount_/);
+ assert.match(actions,/\["PIX","DEBIT","CREDIT","TRANSFER"\]\.map\(method=>\[method,verifiedAccountId\]\)/);
+ assert.match(actions,/verifiedBankAccountId==="__legacy__"\?\{\.\.\.old\.internalReceivingAccounts\}/);
+});

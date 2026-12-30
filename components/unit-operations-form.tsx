@@ -60,7 +60,7 @@ export function UnitOperationsForm({tenantCode,unit,policy,operatingHours,verifi
             defaultValue={policy.paymentEmail} maxLength={180} placeholder="financeiro@empresa.com.br"/>
         </label>
       </div>
-      <p className="small muted">Os vínculos internos alimentam caixa e relatórios. Cobranças bancárias externas exigem conta verificada; chaves sem titularidade confirmada não são ativadas.</p>
+      <p className="small muted">A conta geral alimenta os recebimentos bancários dos caixas e relatórios desta filial. Dinheiro continua no caixa físico. Cobranças e saques externos exigem integração ativa.</p>
 
       <h3>Formas de pagamento, taxas e prazos</h3>
       <div className="gromma-payment-settings-table" role="group" aria-label="Formas de pagamento">
