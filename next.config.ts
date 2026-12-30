@@ -10,6 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["pdfjs-dist"],
   experimental: { serverActions: { bodySizeLimit: "8mb" } },
   async headers() {
     return [

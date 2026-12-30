@@ -5,9 +5,10 @@ import {FinancialEntryCreateForm} from "@/components/financial-entry-create-form
 import {FinancialAccountOverview} from "@/components/financial-account-overview";
 import {FinancialExpensesOverview} from "@/components/financial-expenses-overview";
 import {AccountingViews} from "@/components/accounting-views";
-import {createFinancialBankAccount,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods} from "@/app/erp/[tenant]/financial-setup-actions";
+import {createFinancialBankAccount,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,registerPendingBankInternally,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
 import {FinancialCategoryForm} from "@/components/financial-category-form";
 import {CustomPaymentMethodForm} from "@/components/custom-payment-method-form";
+import {InternalBankLedger} from "./internal-bank-ledger";
 import {isBankVerifierConfigured} from "@/lib/financial-registry-security";
 import type {BankOption} from "@/lib/bank-directory";
 import styles from "@/components/financial-registry-forms.module.css";
@@ -172,9 +173,9 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
    </>}
    {view==="financeiro-contas-bancarias"&&<>
      <article className="card gromma-finance-form-card"><h3>Contas bancárias e titularidade</h3>
-       <p className="small muted">Somente o proprietário contratante pode solicitar, cadastrar e remover contas. O CNPJ cadastrado em Dados deve ter a mesma raiz do CNPJ da filial.</p>
-       <p className={styles.warning}>A lista de bancos valida a instituição, não a existência da conta. Sem verificação bancária externa confirmada, nenhuma conta nova é ativada.</p>
-       {!isBankVerifierConfigured()&&<p className={styles.warning} role="status">Integração de titularidade ainda não conectada: você pode enviar uma solicitação, mas ela ficará pendente e não poderá ser usada para recebimentos.</p>}
+       <p className="small muted">Somente o proprietário contratante pode cadastrar e remover contas. A comprovação externa de titularidade exige CNPJ compatível.</p>
+       <p className={styles.warning}>Cadastre contas para controle interno do ERP sem integração bancária. A lista de bancos identifica a instituição, não comprova titularidade. Somente contas verificadas externamente podem fornecer dados para cobrança PIX ao cliente.</p>
+       {!isBankVerifierConfigured()&&<p className={styles.warning} role="status">Integração de titularidade ainda não conectada. O uso interno permanece disponível, sem cobrança bancária automática.</p>}
        {bankOwner&&<form action={createFinancialBankAccount} className={styles.bankForm}>
          <input type="hidden" name="tenantCode" value={tenantCode}/>
          <label>Identificação da conta
@@ -208,11 +209,12 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
            </select>
          </label>
          <label>Chave Pix
-           <input className="input" name="pixKey" maxLength={150} required autoComplete="off" placeholder="Chave Pix cadastrada na instituição"/>
+           <input className="input" name="pixKey" maxLength={150} autoComplete="off" placeholder="Chave Pix cadastrada na instituição"/>
          </label>
          <div className={styles.bankActions}>
-           <p>Será necessário comprovar titularidade do CNPJ, instituição, agência, conta e chave Pix antes da ativação.</p>
-           <button type="submit" className="btn"><Building2 size={15}/> Solicitar verificação</button>
+           <p>A chave Pix é necessária somente para solicitar verificação externa.</p>
+           <button type="submit" name="mode" value="internal" className="btn"><Building2 size={15}/> Cadastrar para uso interno</button>
+           <button type="submit" name="mode" value="verify" className="btn secondary">Solicitar verificação externa</button>
          </div>
        </form>}
      </article>
@@ -221,18 +223,19 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
          <div className={styles.listInfo}><strong>{item.name} · {item.bankName}</strong>
            <small>{units.find(unit=>unit.id===item.unitId)?.name??"Filial"} · Banco {item.bankCode} · Ag. {item.agency} · Conta ••••{item.account.slice(-4)} · CNPJ final {item.ownerCnpj.slice(-4)}</small>
          </div>
-         <span className={styles.pill}>Titularidade verificada</span>
+         <span className={styles.pill}>{item.verifiedAt?"Titularidade verificada":"Uso interno · não verificada"}</span>
          {bankOwner&&<form action={removeFinancialBankAccount}>
            <input type="hidden" name="tenantCode" value={tenantCode}/>
            <input type="hidden" name="bankAccountId" value={item.id}/>
-           <button type="submit" className={styles.danger}>Excluir conta</button>
+           <button type="submit" className={styles.danger}>Desativar conta</button>
          </form>}
        </div>)}
        {workspace.financialBankRequests.map(item=><div key={item.id} className={styles.listRow}>
          <div className={styles.listInfo}><strong>{item.name} · {item.bankName}</strong>
            <small>{units.find(unit=>unit.id===item.unitId)?.name??"Filial"} · Conta ••••{item.account.slice(-4)}</small>
          </div>
-         <span className={styles.pill}>Aguardando verificação externa — não ativa</span>
+         <span className={styles.pill}>Aguardando verificação externa</span>
+         {bankOwner&&!workspace.financialBankAccounts.some(a=>a.id===item.id)&&<form action={registerPendingBankInternally}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="requestId" value={item.id}/><button className="btn secondary">Usar esta conta no ERP</button></form>}
          {bankOwner&&<form action={removeFinancialBankRequest}>
            <input type="hidden" name="tenantCode" value={tenantCode}/>
            <input type="hidden" name="requestId" value={item.id}/>
@@ -240,8 +243,9 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
          </form>}
        </div>)}
        {!workspace.financialBankAccounts.some(item=>item.active)&&!workspace.financialBankRequests.length&&
-         <p className="small muted">Nenhuma conta bancária verificada. Cadastros antigos sem confirmação de titularidade não são considerados ativos.</p>}
+         <p className="small muted">Nenhuma conta ativa para uso interno ou verificação externa.</p>}
      </div>
+     <InternalBankLedger shopId={shopId} tenantCode={tenantCode} workspace={workspace} units={units} bankOwner={bankOwner}/>
    </>}
    {view==="financeiro-formas-comanda"&&isOwner&&<div className="gromma-finance-payment-section">
      <p className="small muted">Configure os meios aceitos em cada filial. Novas comandas respeitam estas opções; pagamentos antigos não são alterados.</p>
@@ -271,6 +275,13 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
          </div>}
          <button className="btn" type="submit"><CheckCircle2 size={16}/> Salvar meios da comanda</button>
        </form>
+       {bankOwner&&<form action={saveInternalReceivingAccounts} className="erp-quick-form">
+         <input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="unitId" value={unit.id}/>
+         <h4>Contas de recebimento (controle interno)</h4>
+         <p className="small muted">Atribui novos lançamentos; não direciona ou recebe dinheiro no banco. Dinheiro físico permanece no caixa.</p>
+         {(["PIX","DEBIT","CREDIT","TRANSFER"] as const).map(method=><label key={method}>{PAYMENT_LABELS[method]}<select className="select" name={"account_"+method} defaultValue={workspace.unitPolicies[unit.id]?.internalReceivingAccounts?.[method]??workspace.unitPolicies[unit.id]?.verifiedBankAccountId??""}><option value="">Sem conta vinculada</option>{workspace.financialBankAccounts.filter(a=>a.active&&a.unitId===unit.id).map(a=><option key={a.id} value={a.id}>{a.name} · {a.bankName} · final {a.account.slice(-4)}</option>)}</select></label>)}
+         <button className="btn">Salvar contas de recebimento</button>
+       </form>}
      </article>):<p className="muted">Cadastre uma filial para definir os métodos de pagamento da comanda.</p>}
    </div>}
    {view==="financeiro-formas-despesas"&&isOwner&&<article className="card gromma-finance-payment-section">

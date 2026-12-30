@@ -53,6 +53,7 @@ import { DemoCommissionPay } from "@/components/demo-commission-pay";
 import { ErpSidebar, ErpMobileNavigationProvider, ErpMobileMenuButton } from "@/components/erp-sidebar";
 import { ErpAccountMenu } from "@/components/erp-account-menu";
 import { ArchiveProfessionalButton } from "@/components/archive-professional-button";
+import {CustomerPdfImport} from "@/components/customer-pdf-import";
 import { CustomerPhotos } from "@/components/customer-photos";
 import { CustomerDeactivateButton } from "@/components/customer-deactivate-button";
 import { ErpCommandPalette } from "@/components/erp-command-palette";
@@ -1502,6 +1503,7 @@ export async function TenantERPView({
             </form>
           </details>
           )}
+          {canManage&&<CustomerPdfImport tenantCode={tenantCode} units={shop.units.filter(u=>u.active).map(u=>({id:u.id,name:u.name}))}/>}
           {canManage && <div className="erp-quick-actions"><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/clientes/exportar?formato=xlsx`}>Exportar Excel</Link><Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/clientes/exportar?formato=pdf`}>Exportar PDF</Link></div>}
           <div className="erp-kpi-row">
             <Link href={`/erp/${encodeURIComponent(tenantCode)}/clientes#clientes`}><article><span>Todos os clientes</span><strong>{customersAllTotal}</strong><small>Ver todos</small></article></Link>

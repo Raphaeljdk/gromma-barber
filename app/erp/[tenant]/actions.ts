@@ -1,4 +1,5 @@
 "use server";
+import {receivingAccount} from "@/lib/internal-bank-ledger";
 
 import type {Prisma} from "@prisma/client";
 import { effectiveServiceMinutes } from "@/lib/service-scheduling";
@@ -1038,8 +1039,8 @@ export async function createFinancialEntry(formData: FormData) {
           throw Error("Forma personalizada de despesa indisponível");
       }
       if(bankAccountId&&!ws.financialBankAccounts.some(item=>item.id===bankAccountId&&item.active&&
-        item.unitId===(unit?.id??"")&&Boolean(item.verifiedAt)&&Boolean(item.verificationReference)))
-        throw Error("Conta bancária não verificada ou não vinculada à filial selecionada");
+        item.unitId===(unit?.id??"")))
+        throw Error("Conta bancária não vinculada à filial selecionada");
       if(Object.keys(ws.financialEntryMetadata).length+dates.length>5000)
         throw Error("Limite de metadados financeiros atingido");
       const createdIds:string[]=[];
@@ -1053,7 +1054,7 @@ export async function createFinancialEntry(formData: FormData) {
         },select:{id:true}});
         createdIds.push(entry.id);
         ws.financialEntryMetadata[entry.id]={
-          bankAccountId,paymentMethod:(customMethod?"":paymentMethod) as ""|"PIX"|"CASH"|"DEBIT"|"CREDIT"|"TRANSFER",
+          bankAccountId:bankAccountId||(type==="RECEIVABLE"?receivingAccount(ws,unit?.id??null,customMethod?.type??paymentMethod)?.id??"":""),paymentMethod:(customMethod?"":paymentMethod) as ""|"PIX"|"CASH"|"DEBIT"|"CREDIT"|"TRANSFER",
           customPaymentMethodId:customMethod?.id??"",
           subcategory,notes,discountPercent:discount,interestPercent:interest,
           feeAmount:values.feeCents/100,principalAmount:values.principalCents/100,

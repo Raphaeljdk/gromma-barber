@@ -203,6 +203,7 @@ export type UnitOperationsPolicy = {
   bankAccount: string;
   bankSwift: string;
   verifiedBankAccountId: string;
+  internalReceivingAccounts?: Record<string,string>;
   paymentConfigurations: Record<string,{feePercent:number;settlementDays:number;autoMarkPaid:boolean}>;
   paymentEmail: string;
   paymentPhone: string;
@@ -272,7 +273,7 @@ export type FinancialCategoryConfig={
 export type FinancialBankAccountConfig={
   id:string;name:string;bankCode:string;bankName:string;agency:string;account:string;active:boolean;
   unitId:string;ownerCnpj:string;pixType:"PHONE"|"CPF"|"CNPJ"|"EMAIL"|"EVP"|"";
-  pixKey:string;verifiedAt:string;verificationReference:string;
+  pixKey:string;verifiedAt:string;verificationReference:string;internalOnly?:boolean;
 };
 export type FinancialBankRequest={
   id:string;name:string;bankCode:string;bankName:string;agency:string;account:string;
@@ -525,6 +526,8 @@ export function readWorkspace(value: Prisma.JsonValue | null | undefined): ErpWo
           bankAgency:typeof p.bankAgency==="string"?p.bankAgency.slice(0,30):"",
           bankAccount:typeof p.bankAccount==="string"?p.bankAccount.slice(0,35):"",
           verifiedBankAccountId:typeof p.verifiedBankAccountId==="string"?p.verifiedBankAccountId.slice(0,100):"",
+          internalReceivingAccounts:Object.fromEntries(Object.entries(record(p.internalReceivingAccounts))
+            .filter(([key,value])=>["PIX","DEBIT","CREDIT","TRANSFER"].includes(key)&&typeof value==="string"&&value.length<=100)) as Record<string,string>,
           bankSwift:typeof p.bankSwift==="string"?p.bankSwift.slice(0,11):"",
           paymentConfigurations:Object.fromEntries(Object.entries(record(p.paymentConfigurations))
             .filter(([key])=>methods.includes(key as typeof methods[number])||/^fpay_[a-z0-9_]{6,80}$/.test(key))
@@ -577,7 +580,8 @@ export function readWorkspace(value: Prisma.JsonValue | null | undefined): ErpWo
         pixKey:typeof entry.pixKey==="string"?entry.pixKey.slice(0,150):"",
         verifiedAt:verified?String(entry.verifiedAt):"",
         verificationReference:verified?String(entry.verificationReference).slice(0,80):"",
-        active:verified&&entry.active!==false}];
+        internalOnly:entry.internalOnly===true&&!verified,
+        active:(verified||entry.internalOnly===true)&&entry.active!==false}];
     }).slice(0,100),
     financialBankRequests:array<unknown>(operations.financialBankRequests).flatMap(item=>{
       const p=record(item);

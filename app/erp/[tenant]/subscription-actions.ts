@@ -70,6 +70,11 @@ export async function confirmClubRefund(form: FormData) {
       if (!entry) throw new Error('Pagamento indisponível');
       const now = new Date();
       const expense = await tx.financialEntry.create({ data: { barberShopId: shop.id, unitId: entry.unitId, type: 'PAYABLE', status: 'PAID', category: 'Estorno de assinatura', description: `Estorno de ${entry.id} · ${entry.description}`, amount: entry.amount, paidAt: now, dueDate: now } });
+      const meta=workspace.financialEntryMetadata[entry.id];
+      if(meta?.bankAccountId){
+        if(Object.keys(workspace.financialEntryMetadata).length>=5000)throw Error("Limite de metadados financeiros atingido");
+        workspace.financialEntryMetadata[expense.id]={bankAccountId:meta.bankAccountId,paymentMethod:meta.paymentMethod};
+      }
       refund.status = 'COMPLETED'; refund.completedAt = now.toISOString(); refund.expenseId = expense.id;
       await tx.barberShop.update({ where: { id: shop.id }, data: { enabledFeatures: writeWorkspace(fresh.enabledFeatures, workspace) } });
       await tx.adminAuditLog.create({ data: { barberShopId: shop.id, action: 'CLUB_REFUND_CONFIRMED', adminEmail: viewer.email, details: { entryId: entry.id, expenseId: expense.id, reference, reason: refund.reason } } });
