@@ -87,6 +87,8 @@ export async function saveCompleteUnit(form:FormData){
       if(!operatingHours)throw Error("A abertura deve ser anterior ao fechamento (HH:MM, até 24:00).");
       if(old.legalDocument && legalDocument!==old.legalDocument)
         throw Error("O CNPJ cadastrado não pode ser alterado nesta tela.");
+      if(legalDocument&&!old.legalDocument)
+        validatedOwnerCnpj(shop.document,legalDocument,shop.legalName??"");
       if(!active&&unit.active)await canDeactivate(tx,shopId,unitId,shop.enabledFeatures,
         await tx.barberShopUnit.count({where:{barberShopId:shopId,active:true}}));
       const activeCustom=ws.customPaymentMethods.filter(item=>item.active);

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant-auth";
 import { readWorkspace,writeWorkspace } from "@/lib/erp-workspace";
+import {validatedOwnerCnpj} from "@/lib/financial-registry-security";
 import { DEFAULT_UNIT_POLICY,PAYMENT_METHODS,isValidCnpj,isValidPixKey } from "@/lib/unit-operations-policy";
 
 const str=(f:FormData,key:string,max=250)=>String(f.get(key)??"").trim().slice(0,max);
@@ -59,9 +60,12 @@ export async function saveUnitOperationsPolicy(form:FormData){
       throw new Error("Revise taxas, prazos, regras e URL HTTPS.");
     await prisma.$transaction(async tx=>{
       const fresh=await tx.barberShop.findUniqueOrThrow({where:{id:shop.id},
-        select:{enabledFeatures:true}});
+        select:{enabledFeatures:true,document:true,legalName:true}});
       const ws=readWorkspace(fresh.enabledFeatures);
       const before=ws.unitPolicies[unitId]??DEFAULT_UNIT_POLICY;
+      if(before.legalDocument&&legalDocument!==before.legalDocument)throw Error("O CNPJ cadastrado não pode ser alterado nesta tela.");
+      if(legalDocument&&!before.legalDocument)validatedOwnerCnpj(fresh.document,legalDocument,fresh.legalName??"");
+      if(pixKey!==before.pixKey||pixType!==before.pixType)throw Error("Altere a chave Pix somente em Financeiro → Contas bancárias, com verificação de titularidade.");
       ws.unitPolicies[unitId]={
         ...before,
         legalDocument,paymentEmail,paymentPhone,pixKey,pixType,

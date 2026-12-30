@@ -67,15 +67,18 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   const read=async()=>readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}})).enabledFeatures);
   const ws=readWorkspace(null);ws.financialBankRequests.push({id:"C6pending",name:"C6 original",bankCode:"336",bankName:"C6 Bank",agency:"1",account:"123-4",unitId:a.id,ownerCnpj:"",pixType:"",pixKey:"",requestedAt:new Date().toISOString()});
   await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(null,ws)}});
-  assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("ok"),"salvo");
-  const oldFetch=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
-  try{
-    const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4"};
-    assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("ok"),"salvo");
-    assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
-    // Missing submitter value must never enter the external workflow.
-    assert.equal((await submit(finance.requestFinancialBankVerification,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
-  }finally{global.fetch=oldFetch;}
+  assert.equal((await submit(finance.registerPendingBankInternally,{tenantCode,requestId:"C6pending"})).get("erro"),"titularidade-nao-confirmada");
+  const fields={tenantCode,name:"Itaú filial",bankCode:"341",agency:"1",account:"123-4"};
+  assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
+  assert.equal((await submit(finance.createFinancialBankAccount,{...fields,unitId:c.id})).get("erro"),"filial");
+  assert.equal((await submit(finance.requestFinancialBankVerification,{...fields,unitId:b.id})).get("erro"),"verificacao-indisponivel");
+  assert.equal((await read()).financialBankAccounts.length,0);
+  // Existing internal ledger accounts, created before the new rule, retain history and bookkeeping.
+  const legacy=await read();
+  for(const [id,name,bankCode,unitId] of [["C6pending","C6 original","336",a.id],["itau-legacy","Itaú filial","341",b.id]]){
+    legacy.financialBankAccounts.push({id,name,bankCode,bankName:name,agency:"1",account:"123-4",unitId,ownerCnpj:"",pixType:"",pixKey:"",active:true,internalOnly:true,verifiedAt:"",verificationReference:""});
+  }
+  await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(null,legacy)}});
   const w=await read(),dest=w.financialBankAccounts.find(x=>x.unitId===b.id);
   assert.ok(dest);assert.equal(w.financialBankAccounts.length,2);assert.equal(w.financialBankRequests[0].id,"C6pending");
   assert.ok(w.financialBankAccounts.every(x=>x.internalOnly&&!x.verifiedAt));
@@ -139,7 +142,7 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(xlsPreview.rows)}))).skipped,501);
   assert.equal(await prisma.customer.count({where:{barberShopId:shop.id,unitId:a.id}}),501);
   assert.equal(await prisma.customer.count({where:{barberShopId:other.id}}),0);
-  // A branch belonging to a different legal entity may still use internal bookkeeping.
+  // A different CNPJ root is rejected even when a verification service is available.
   const companyCnpj="11222333000181",branchCnpj="12345678000195";
   assert.ok(isValidCnpj(companyCnpj)&&isValidCnpj(branchCnpj));
   assert.notEqual(companyCnpj.slice(0,8),branchCnpj.slice(0,8));
@@ -147,17 +150,41 @@ test("real PostgreSQL: two units and two tenants; bank registration, C6 conversi
   changed.unitPolicies[b.id]={...unitPolicy(changed,b.id),legalDocument:branchCnpj};
   const shopBefore=await prisma.barberShop.findUniqueOrThrow({where:{id:shop.id}});
   await prisma.barberShop.update({where:{id:shop.id},data:{document:companyCnpj,legalName:"QA Company",enabledFeatures:writeWorkspace(shopBefore.enabledFeatures,changed)}});
-  const otherBank={tenantCode,unitId:b.id,name:"Outra conta filial",bankCode:"001",agency:"1",account:"55-5"};
-  const oldFetch2=global.fetch;global.fetch=async()=>{throw Error("offline QA");};
+  const otherBank={tenantCode,unitId:b.id,name:"Outra conta filial",bankCode:"001",agency:"1",account:"55-5",pixType:"CNPJ",pixKey:branchCnpj};
+  const oldFetch2=global.fetch;
+  const oldUrl=process.env.BANK_ACCOUNT_VERIFIER_URL,oldToken=process.env.BANK_ACCOUNT_VERIFIER_TOKEN;
+  process.env.BANK_ACCOUNT_VERIFIER_URL="https://qa-verifier.example.invalid/proof";
+  process.env.BANK_ACCOUNT_VERIFIER_TOKEN="qa-only";
+  let proofCalls=0,ownerOverride=branchCnpj;
+  global.fetch=async(url,init)=>{
+    if(String(url)!==process.env.BANK_ACCOUNT_VERIFIER_URL)throw Error("offline directory QA");
+    proofCalls++;
+    return new Response(JSON.stringify({...JSON.parse(init.body),ownerCnpj:ownerOverride,verified:true,pixOwnershipVerified:true,reference:"qa-proof"}));
+  };
   try{
-    assert.equal((await submit(finance.createFinancialBankAccount,otherBank)).get("ok"),"salvo");
+    assert.equal((await submit(finance.createFinancialBankAccount,otherBank)).get("erro"),"cnpj");
+    assert.equal(proofCalls,0);
     const state=await read();
-    const newBank=state.financialBankAccounts.find(x=>x.name===otherBank.name);
-    assert.ok(newBank?.active&&newBank.internalOnly&&!newBank.verifiedAt&&!newBank.pixKey);
+    state.unitPolicies[b.id].legalDocument=companyCnpj;
+    await prisma.barberShop.update({where:{id:shop.id},data:{enabledFeatures:writeWorkspace(shopBefore.enabledFeatures,state)}});
+    assert.equal((await submit(finance.createFinancialBankAccount,otherBank)).get("erro"),"pix");
+    const validBank={...otherBank,pixKey:companyCnpj};
+    assert.equal((await submit(finance.createFinancialBankAccount,validBank)).get("erro"),"titularidade-nao-confirmada");
+    assert.equal((await read()).financialBankAccounts.length,2);
+    ownerOverride=companyCnpj;
+    assert.equal((await submit(finance.createFinancialBankAccount,validBank)).get("ok"),"salvo");
+    const saved=await read();
+    const newBank=saved.financialBankAccounts.find(x=>x.name===otherBank.name);
+    assert.ok(newBank?.active&&!newBank.internalOnly&&newBank.verifiedAt);
+    assert.equal(newBank.ownerCnpj,companyCnpj);
     assert.equal(newBank.unitId,b.id);
-    assert.equal(state.financialBankAccounts.find(x=>x.id==="C6pending").name,"C6 original");
-    assert.equal(state.financialBankRequests.length,1);
-  }finally{global.fetch=oldFetch2;}
+    assert.equal(saved.financialBankAccounts.find(x=>x.id==="C6pending").name,"C6 original");
+    assert.equal(saved.financialBankRequests.length,1);
+  }finally{
+    global.fetch=oldFetch2;
+    if(oldUrl===undefined)delete process.env.BANK_ACCOUNT_VERIFIER_URL;else process.env.BANK_ACCOUNT_VERIFIER_URL=oldUrl;
+    if(oldToken===undefined)delete process.env.BANK_ACCOUNT_VERIFIER_TOKEN;else process.env.BANK_ACCOUNT_VERIFIER_TOKEN=oldToken;
+  }
   viewer={...viewer,barberShopId:other.id};
   assert.equal((await submit(finance.saveInternalReceivingAccounts,{tenantCode,unitId:a.id,account_PIX:"C6pending"})).get("erro"),"permissao");
   assert.equal((await customerImport.commitCustomerPdf(tenantCode,initial,form({unitId:a.id,rows:JSON.stringify(data)}))).imported,0);

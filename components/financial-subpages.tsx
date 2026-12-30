@@ -1,11 +1,11 @@
 import Link from "next/link";
-import {Banknote,Building2,Calculator,CheckCircle2,CreditCard,FolderPlus,Plus,ReceiptText} from "lucide-react";
+import {Banknote,Calculator,CheckCircle2,CreditCard,FolderPlus,Plus,ReceiptText} from "lucide-react";
 import {markFinancialPaid} from "@/app/erp/[tenant]/actions";
 import {FinancialEntryCreateForm} from "@/components/financial-entry-create-form";
 import {FinancialAccountOverview} from "@/components/financial-account-overview";
 import {FinancialExpensesOverview} from "@/components/financial-expenses-overview";
 import {AccountingViews} from "@/components/accounting-views";
-import {createFinancialBankAccount,requestFinancialBankVerification,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,registerPendingBankInternally,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
+import {requestFinancialBankVerification,removeFinancialBankAccount,removeFinancialBankRequest,createFinancialCustomPaymentMethod,saveFinancialPaymentMethods,saveInternalReceivingAccounts} from "@/app/erp/[tenant]/financial-setup-actions";
 import {FinancialCategoryForm} from "@/components/financial-category-form";
 import {CustomPaymentMethodForm} from "@/components/custom-payment-method-form";
 import {InternalBankLedger} from "./internal-bank-ledger";
@@ -147,7 +147,7 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
        <Link className="btn secondary" href={`/erp/${encodeURIComponent(tenantCode)}/financeiro`}>Financeiro atual</Link>
      </div></div>
    {ok&&<p className="notice erp-inline-notice success" role="status">{ok==="verificacao-pendente"?"Solicitação de verificação registrada. A conta não está ativa.":ok==="financeiro-pago"?"Baixa registrada com sucesso.":ok==="financeiro"?"Lançamento criado.":"Configuração salva."}</p>}
-   {error&&<p className="notice erp-inline-notice error-notice" role="alert">{error==="cnpj"?"Para verificação externa, cadastre razão social/CNPJ em Dados e um CNPJ compatível na filial. O cadastro interno não exige essa validação.":error==="verificacao-indisponivel"?"Verificação bancária externa indisponível. Cadastre a conta para uso interno.":error==="pix"?"Chave Pix inválida ou incompatível com o CNPJ informado.":error==="titularidade"?"Somente o proprietário da empresa pode gerenciar contas bancárias.":"Não foi possível concluir a operação. Confira os campos, categorias e permissões."}</p>}
+   {error&&<p className="notice erp-inline-notice error-notice" role="alert">{error==="cnpj"?"Cadastre razão social e CNPJ da contratante em Dados e um CNPJ da mesma raiz na filial.":error==="verificacao-indisponivel"?"Cadastro bloqueado: o serviço de comprovação bancária ainda não está conectado.":error==="titularidade-nao-confirmada"?"Cadastro bloqueado: não foi possível confirmar que a conta e a chave Pix pertencem ao CNPJ da filial.":error==="pix"?"Chave Pix inválida ou incompatível com o CNPJ informado.":error==="titularidade"?"Somente o proprietário da empresa pode gerenciar contas bancárias.":"Não foi possível concluir a operação. Confira os campos, categorias e permissões."}</p>}
    {isAccounting&&<AccountingViews tenantCode={tenantCode} shopId={shopId}
      view={view as "financeiro-contabilidade"|"financeiro-cardex"|"financeiro-relatorio-entrada"|"financeiro-relatorio-saida"|"financeiro-portal-contador"}
      workspace={workspace} isOwner={isOwner} canImport={canAccountingUpload} query={query}/>}
@@ -201,17 +201,10 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
    {view==="financeiro-contas-bancarias"&&<>
      <article className="card gromma-finance-form-card"><h3>Contas bancárias e titularidade</h3>
        <p className="small muted">Somente o proprietário contratante pode cadastrar e remover contas. A comprovação externa de titularidade exige CNPJ compatível.</p>
-       <p className={styles.warning}>Cadastre contas para controle interno do ERP sem integração bancária. A lista de bancos identifica a instituição, não comprova titularidade. Somente contas verificadas externamente podem fornecer dados para cobrança PIX ao cliente.</p>
-       {!isBankVerifierConfigured()&&<p className={styles.warning} role="status">Integração de titularidade ainda não conectada. O uso interno permanece disponível, sem cobrança bancária automática.</p>}
-       {bankOwner&&<form action={createFinancialBankAccount} className={styles.bankForm}>
-         <BankRegistrationFields tenantCode={tenantCode} units={units} bankDirectory={bankDirectory}/>
-         <div className={styles.bankActions}>
-           <p>Cadastro interno: a filial pode ter CNPJ diferente ou não informado. Não exige chave Pix nem conexão com o banco.</p>
-           <button type="submit" className="btn"><Building2 size={15}/> Cadastrar para uso interno</button>
-         </div>
-       </form>}
-       {bankOwner&&isBankVerifierConfigured()&&<details className={styles.bankVerification}>
-         <summary>Verificação de titularidade externa (opcional)</summary>
+       <p className={styles.warning}>Novas contas exigem confirmação da titularidade bancária e da chave Pix no CNPJ da filial, pertencente à empresa contratante. Contas internas antigas permanecem somente para registro contábil.</p>
+       {!isBankVerifierConfigured()&&<p className={styles.warning} role="status">Cadastro de novas contas bloqueado: integração de titularidade ainda não conectada. Nenhuma conta sem prova bancária poderá ser ativada para recebimentos ou saques.</p>}
+       {bankOwner&&isBankVerifierConfigured()&&<details className={styles.bankVerification} open>
+         <summary>Cadastrar e verificar titularidade</summary>
          <form action={requestFinancialBankVerification} className={styles.bankForm}>
            <BankRegistrationFields tenantCode={tenantCode} units={units} bankDirectory={bankDirectory}/>
          <label>Tipo de chave Pix
@@ -250,7 +243,7 @@ export function FinancialSubpage({tenantCode,shopId,view,bankDirectory,bankOwner
            <small>{units.find(unit=>unit.id===item.unitId)?.name??"Filial"} · Conta ••••{item.account.slice(-4)}</small>
          </div>
          <span className={styles.pill}>Aguardando verificação externa</span>
-         {bankOwner&&!workspace.financialBankAccounts.some(a=>a.id===item.id)&&<form action={registerPendingBankInternally}><input type="hidden" name="tenantCode" value={tenantCode}/><input type="hidden" name="requestId" value={item.id}/><button className="btn secondary">Usar esta conta no ERP</button></form>}
+         <small>Não ativada. Envie novamente para verificação bancária.</small>
          {bankOwner&&<form action={removeFinancialBankRequest}>
            <input type="hidden" name="tenantCode" value={tenantCode}/>
            <input type="hidden" name="requestId" value={item.id}/>

@@ -51,7 +51,7 @@ test("Sem verificador autorizado, nenhuma conta consegue status de verificada",a
     else process.env.BANK_ACCOUNT_VERIFIER_TOKEN=beforeToken;
   }
 });
-test("Proprietário registra conta interna; titularidade externa continua obrigatória para cobrança",()=>{
+test("Proprietário só registra nova conta após prova externa",()=>{
   const actions=read("app/erp/[tenant]/financial-setup-actions.ts");
   const units=read("app/erp/[tenant]/unit-complete-actions.ts");
   const workspace=read("lib/erp-workspace.ts");
@@ -59,10 +59,10 @@ test("Proprietário registra conta interna; titularidade externa continua obriga
   const config=read("components/unit-operations-form.tsx");
   const form=read("components/financial-category-form.tsx");
   assert.match(actions,/if\(!ctx\.isTenantOwner\)fail\(url,"titularidade"\)/);
-  assert.match(actions,/const proof=internal\?null:await verifyBankAccountOwnership/);
-  assert.match(actions,/if\(internal\|\|proof\)\{/);
+  assert.match(actions,/const proof=await verifyBankAccountOwnership/);
+  assert.match(actions,/if\(!proof\)return fail\(url,"titularidade-nao-confirmada"\)/);
   assert.match(actions,/active:true/);
-  assert.match(actions,/financialBankRequests\.push/);
+  assert.doesNotMatch(actions,/financialBankRequests\.push/);
   assert.match(actions,/FINANCIAL_BANK_ACCOUNT_REMOVED/);
   assert.match(units,/validatedOwnerCnpj/);
   assert.match(units,/verifiedBankAccountId/);
@@ -84,16 +84,32 @@ test("Proprietário registra conta interna; titularidade externa continua obriga
 });
 
 
-test("Cadastro interno e verificação externa têm ações independentes, inclusive sem submitter",()=>{
+test("Ações antigas não contornam a verificação",()=>{
   const actions=read("app/erp/[tenant]/financial-setup-actions.ts");
   const view=read("components/financial-subpages.tsx");
-  assert.match(actions,/export async function createFinancialBankAccount\(form:FormData\)\{[^]*?return registerFinancialBankAccount\(form,true\)/);
-  assert.match(actions,/export async function requestFinancialBankVerification\(form:FormData\)\{[^]*?return registerFinancialBankAccount\(form,false\)/);
-  assert.doesNotMatch(actions,/form\.get\("mode"\)/);
-  const internal=view.slice(view.indexOf("<form action={createFinancialBankAccount}"),view.indexOf("</form>",view.indexOf("<form action={createFinancialBankAccount}")));
-  assert.match(internal,/Cadastrar para uso interno/);
-  assert.doesNotMatch(internal,/name="mode"|pixKey|pixType|Solicitar verificação/);
-  assert.match(view,/bankOwner&&isBankVerifierConfigured\(\)&&<details/);
+  assert.match(actions,/return requestFinancialBankVerification\(form\)/);
+  assert.match(actions,/if\(!isBankVerifierConfigured\(\)\)fail\(url,"verificacao-indisponivel"\)/);
+  assert.doesNotMatch(view,/Cadastrar para uso interno|Usar esta conta no ERP/);
   assert.match(view,/<form action=\{requestFinancialBankVerification\}/);
-  assert.match(actions,/if\(!internal&&!isBankVerifierConfigured\(\)\)fail\(url,"verificacao-indisponivel"\)/);
+  assert.match(read("app/erp/[tenant]/unit-policy-actions.ts"),/pixKey!==before.pixKey/);
+});
+test("Prova externa exige exatamente CNPJ, banco, conta e chave; divergência bloqueia",async()=>{
+  const url=process.env.BANK_ACCOUNT_VERIFIER_URL,token=process.env.BANK_ACCOUNT_VERIFIER_TOKEN,oldFetch=global.fetch;
+  const input={bankCode:"001",ispb:"00000000",agency:"0001",account:"12345-6",ownerCnpj:"11222333000181",pixKey:"11222333000181",pixType:"CNPJ"};
+  try{
+    process.env.BANK_ACCOUNT_VERIFIER_URL="https://bank.example.invalid/verify";
+    process.env.BANK_ACCOUNT_VERIFIER_TOKEN="qa-only";
+    const valid={...input,verified:true,pixOwnershipVerified:true,reference:"qa-proof"};
+    const answer=async result=>{global.fetch=async()=>new Response(JSON.stringify(result));return security.verifyBankAccountOwnership(input);};
+    assert.equal((await answer(valid)).verified,true);
+    for(const bad of [{ownerCnpj:"11444777000161"},{account:"999-9"},{pixKey:"11444777000161"},{pixOwnershipVerified:false},{verified:false},{agency:"9999"},{ispb:"12345678"},{bankCode:"999"},{reference:""}]){
+      assert.equal(await answer({...valid,...bad}),null);
+    }
+    global.fetch=async()=>{throw Error("offline")};assert.equal(await security.verifyBankAccountOwnership(input),null);
+    assert.throws(()=>security.validatedOwnerCnpj("11222333000181","11444777000161","QA"),/mesma raiz/);
+  }finally{
+    global.fetch=oldFetch;
+    if(url===undefined)delete process.env.BANK_ACCOUNT_VERIFIER_URL;else process.env.BANK_ACCOUNT_VERIFIER_URL=url;
+    if(token===undefined)delete process.env.BANK_ACCOUNT_VERIFIER_TOKEN;else process.env.BANK_ACCOUNT_VERIFIER_TOKEN=token;
+  }
 });
