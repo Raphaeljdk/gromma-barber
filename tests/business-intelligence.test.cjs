@@ -35,7 +35,7 @@ test("Both modules have tenant routes and server-side permission gates", () => {
   const view = read("app/erp/[tenant]/page.tsx");
   const panel = read("components/business-intelligence-panels.tsx");
   for (const id of ["performance", "precificacao"]) assert.ok(route.includes('"' + id + '"'));
-  assert.match(view, /activeModule === "precificacao" && viewer.type === "TENANT" && viewer.role !== "OWNER"/);
+  assert.match(view, /activeModule === "precificacao" && viewer.type === "TENANT" && !canViewPricing\(viewer.role,workspace.rolePermissions\)/);
   assert.match(view, /activeModule === "performance" \|\| activeModule === "relatorios"/);
   assert.match(view, /canViewFinance=\{hasStaffPermission\(viewerRole, workspace.rolePermissions, "VIEW_FINANCE"\)\}/);
   assert.match(panel, /barberShopId: shopId/);

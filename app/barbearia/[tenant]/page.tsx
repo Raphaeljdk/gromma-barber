@@ -64,7 +64,7 @@ export default async function PublicBarbershop({params}:{params:Promise<{tenant:
         <h2 id="public-club-plans" style={{fontSize:25,marginBottom:6}}>Clubes de assinatura</h2>
         <p style={{opacity:.76,margin:"0 0 14px"}}>Conheça os benefícios disponíveis para assinantes.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:12}}>
-          {ws.clubPlans.filter(plan=>plan.active).map(plan=><article key={plan.id}
+          {ws.clubPlans.filter(plan=>plan.active&&!plan.hidden&&!plan.pricingSupersededBy).map(plan=><article key={plan.id}
             style={{padding:19,background:cardTone,borderRadius:12,border:"1px solid #414c59"}}>
             <h3 style={{fontSize:19,margin:"0 0 7px"}}>{plan.name}</h3>
             <strong style={{color:brand.accentColor,fontSize:17}}>

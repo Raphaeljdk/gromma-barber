@@ -114,6 +114,9 @@ model BarberShop {
   metaConnection GrommaMetaConnection?
   portalAccounts CustomerPortalAccount[]
   clubPlanContracts ClubPlanContract[]
+  pricingProfiles PricingProfile[]
+  pricingSheets PricingSheet[]
+  pricingSnapshots PricingSnapshot[]
 
   @@index([status, createdAt])
   @@index([email])
@@ -152,8 +155,12 @@ model BarberShopUnit {
   commands         ServiceCommand[]
   stockMovements   StockMovement[]
   financialEntries FinancialEntry[]
+  pricingProfiles PricingProfile[]
+  pricingSheets PricingSheet[]
+  pricingSnapshots PricingSnapshot[]
 
   @@unique([barberShopId, code])
+  @@unique([id, barberShopId])
   @@index([barberShopId, active])
 }
 
@@ -217,8 +224,10 @@ model Service {
 
   barberShop   BarberShop    @relation(fields: [barberShopId], references: [id], onDelete: Cascade)
   appointments Appointment[]
+  pricingSheets PricingSheet[]
 
   @@unique([barberShopId, name])
+  @@unique([id, barberShopId])
   @@index([barberShopId, active])
 }
 
@@ -534,4 +543,57 @@ model TenantDevice {
   expires DateTime
   revoked Boolean @default(false)
   @@index([userId,expires])
+}
+
+/// One monthly cost/capacity configuration per unit. No ledger duplication.
+model PricingProfile {
+  id String @id @default(cuid())
+  barberShopId String
+  unitId String
+  period String
+  config Json
+  revision Int @default(1)
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Restrict)
+  unit BarberShopUnit @relation(fields: [unitId, barberShopId], references: [id, barberShopId], onDelete: Restrict)
+  @@unique([barberShopId, unitId, period])
+}
+
+/// Service financial assumptions, linked to the existing service catalog.
+model PricingSheet {
+  id String @id @default(cuid())
+  barberShopId String
+  unitId String
+  serviceId String
+  config Json
+  revision Int @default(1)
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Restrict)
+  unit BarberShopUnit @relation(fields: [unitId, barberShopId], references: [id, barberShopId], onDelete: Restrict)
+  service Service @relation(fields: [serviceId, barberShopId], references: [id, barberShopId], onDelete: Restrict)
+  @@unique([barberShopId, unitId, serviceId])
+}
+
+/// Immutable calculation evidence, including source values and engine version.
+model PricingSnapshot {
+  id String @id @default(cuid())
+  barberShopId String
+  unitId String
+  entityType String
+  entityId String
+  kind String
+  name String
+  engineVersion String
+  inputs Json
+  outputs Json
+  actor String
+  createdAt DateTime @default(now())
+  shop BarberShop @relation(fields: [barberShopId], references: [id], onDelete: Restrict)
+  unit BarberShopUnit @relation(fields: [unitId, barberShopId], references: [id, barberShopId], onDelete: Restrict)
+  @@index([barberShopId, unitId, createdAt])
+  @@index([barberShopId, entityType, entityId, createdAt])
 }

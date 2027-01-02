@@ -35,7 +35,7 @@ export async function scheduleClubPriceAdjustment(data:FormData) {
     await prisma.$transaction(async tx=>{
       const entity=await tx.barberShop.findUniqueOrThrow({where:{id:shop.id},select:{enabledFeatures:true}});
       const ws=readWorkspace(entity.enabledFeatures);
-      if(!ws.clubPlans.some(p=>p.id===planId&&p.active))throw Error("Invalid plan");
+      if(!ws.clubPlans.some(p=>p.id===planId&&p.active&&!p.pricingSupersededBy))throw Error("Invalid plan");
       if(ws.clubPriceAdjustments.some(p=>p.planId===planId&&p.status==="SCHEDULED"))throw Error("Already scheduled");
       const id=workspaceId("reajuste");
       ws.clubPriceAdjustments.unshift({id,planId,newAmount:amount,effectiveDate:date,createdAt:new Date().toISOString(),status:"SCHEDULED"});
@@ -57,7 +57,7 @@ export async function applyClubPriceAdjustment(data:FormData) {
       const ws=readWorkspace(entity.enabledFeatures);
       const request=ws.clubPriceAdjustments.find(p=>p.id===requestId&&p.status==="SCHEDULED");
       if(!request||request.effectiveDate>dateToday())throw Error("Not eligible");
-      const plan=ws.clubPlans.find(p=>p.id===request.planId&&p.active);
+      const plan=ws.clubPlans.find(p=>p.id===request.planId&&p.active&&!p.pricingSupersededBy);
       if(!plan)throw Error("Plan missing");
       const oldAmount=plan.monthlyAmount;
       plan.monthlyAmount=request.newAmount;
