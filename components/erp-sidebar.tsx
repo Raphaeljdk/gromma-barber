@@ -62,6 +62,7 @@ type Props = {
   viewerType: "TENANT" | "ADMIN";
   canManage: boolean;
   canViewPerformance: boolean;
+  canViewPricing?: boolean;
   isOwner: boolean;
   notificationCount: number;
   supportHref: string;
@@ -145,6 +146,7 @@ export function ErpSidebar({
   viewerType,
   canManage,
   canViewPerformance,
+  canViewPricing,
   isOwner,
   supportHref,
   logoutAction,
@@ -224,7 +226,8 @@ export function ErpSidebar({
   }
 
   function renderNavItem(item: ErpNavigationNode, depth = 0): React.ReactNode {
-    if ((item.adminOnly && !canManage) || (item.ownerOnly && !isOwner)) return null;
+    if (item.route==="precificacao"&&!(canViewPricing??isOwner)) return null;
+    if ((item.adminOnly && !canManage) || (item.ownerOnly && !isOwner && item.route!=="precificacao")) return null;
     if (item.route === "performance" && !canViewPerformance) return null;
 
     // Profissionais e Serviços têm uma única entrada no menu. Cadastro,

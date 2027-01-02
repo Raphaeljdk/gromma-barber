@@ -74,6 +74,28 @@ test("real API/Postgres: snapshots, source updates, multiunit approval, tenant i
   const pack=await post(request(u,"package-save",{config:{...planCfg,planId:"",name:"QA pacote",volume:"10",items:[{...planCfg.items[0],average:"2",maximum:"2"}]}}));assert.equal(pack.status,200,JSON.stringify(pack));assert.equal(pack.body.result.baseCost,"57");
   const get=await routes.GET(new Request("https://qa.local/api/pricing?"+new URLSearchParams({unitId:u.id,period})),ctx);assert.equal(get.status,200);const loaded=await get.json();assert.equal(loaded.services.length,1);assert.equal(loaded.plans[0].assessment.expected.baseCost,"83");assert.equal(loaded.plans[0].savedConfig.planId,"qa-plan");
   assert.equal(readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}})).enabledFeatures).clubPlans[0].monthlyAmount,149.9);
+  const scenario=await post(request(u,"scenario-save",{serviceId:service.id,config:cfg,price:"65",name:"QA cenário avançado",fixedCost:"10000",occupancy:"65",execution:"40",materialMultiplier:"1.1"}));assert.equal(scenario.status,200,JSON.stringify(scenario));assert.equal(scenario.body.current.price,"60.00");assert.equal(scenario.body.simulated.price,"65.00");
+  const packConfig={...planCfg,planId:"",name:"QA pacote",price:"130",volume:"10",items:[{...planCfg.items[0],average:"2",maximum:"2"}]};
+  const publishedPack=await post(request(u,"package-approve",{config:packConfig,confirm:true,validityDays:"90",reason:"QA aprovação pacote"}));assert.equal(publishedPack.status,200,JSON.stringify(publishedPack));
+  assert.notEqual((await post(request(u,"package-approve",{config:{...packConfig,price:"1"},confirm:true,validityDays:"90",reason:"QA prejuízo"}))).status,200);
+  const wsBeforePlan=readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}})).enabledFeatures);
+  const branchPlan=await post(request(v,"plan-save",{config:{...planCfg,price:"220"}}));assert.equal(branchPlan.status,200,JSON.stringify(branchPlan));
+  const approvedPlan=await post(request(u,"plan-approve",{config:{...planCfg,price:"220"},expectedPrice:"149.9",confirm:true,contractReviewed:true,reason:"QA nova versão"}));assert.equal(approvedPlan.status,200,JSON.stringify(approvedPlan));
+  const wsAfterPlan=readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}})).enabledFeatures);
+  assert.equal(wsAfterPlan.clubPlans.find(p=>p.id==="qa-plan").monthlyAmount,149.9);
+  assert.equal(wsAfterPlan.clubPlans.find(p=>p.id==="qa-plan").pricingSupersededBy,approvedPlan.body.id);
+  assert.equal(wsAfterPlan.clubPlans.find(p=>p.id===approvedPlan.body.id).monthlyAmount,220);
+  assert.deepEqual(wsAfterPlan.clubMembers,wsBeforePlan.clubMembers);
+  const diagnostics=await loadPricingData(actor,u.id,period);assert.equal(diagnostics.packages.length,1);assert.ok(diagnostics.analytics.mrr==="149.90");
+  const alert=diagnostics.alerts[0];if(alert){const ack=await post(request(u,"alert-ack",{id:alert.id,fingerprint:alert.fingerprint,reason:"QA ciência"}));assert.equal(ack.status,200,JSON.stringify(ack));assert.ok((await loadPricingData(actor,u.id,period)).alerts.find(x=>x.id===alert.id)?.acknowledged);}
+  const freshShop=await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}});
+  const wsRights=readWorkspace(freshShop.enabledFeatures);wsRights.rolePermissions.BARBER=["VIEW_PRICING","VIEW_PRICING_COSTS","VIEW_PRICING_MARGINS","SIMULATE_PRICING"];
+  await prisma.barberShop.update({where:{id:a.id},data:{enabledFeatures:writeWorkspace(freshShop.enabledFeatures,wsRights)}});
+  viewer={type:"TENANT",userId:barber.id,barberShopId:a.id,role:"BARBER",email:barber.email};
+  const delegated=await pricingActor(a.tenantCode);assert.equal(delegated.scope,u.id);assert.equal((await loadPricingData(delegated,u.id,period)).history.length,0);
+  await assert.rejects(()=>loadPricingData(delegated,v.id,period),/Unidade não autorizada/);
+  assert.notEqual((await post(request(u,"package-approve",{config:packConfig,confirm:true,validityDays:"90",reason:"QA"}))).status,200);
+  const deniedExport=await routes.GET(new Request("https://qa.local/api/pricing?"+new URLSearchParams({unitId:u.id,period,export:"csv"})),ctx);assert.equal(deniedExport.status,403);
   viewer={type:"TENANT",userId:foreignOwner.id,barberShopId:b.id,role:"OWNER",email:b.email};
   const denied=await routes.GET(new Request("https://qa.local/api/pricing?"+new URLSearchParams({unitId:u.id,period})),ctx);assert.notEqual(denied.status,200);
   viewer={type:"TENANT",userId:barber.id,barberShopId:a.id,role:"BARBER",email:barber.email};assert.notEqual((await post(approval)).status,200);

@@ -32,7 +32,7 @@ export async function registerClubMember(tx: Prisma.TransactionClient, shopId: s
     tx.customer.findFirst({ where: { id: customerId, barberShopId: shopId, active: true }, select: { id: true, name: true, unitId: true } }),
     sellerId ? tx.shopUser.findFirst({ where: { id: sellerId, barberShopId: shopId, active: true }, select: { id: true, name: true } }) : Promise.resolve(null),
   ]);
-  const plan = workspace.clubPlans.find(p => p.id === planId && p.active);
+  const plan = workspace.clubPlans.find(p => p.id === planId && p.active && !p.pricingSupersededBy);
   if (!customer || !plan || (sellerId && !seller)) throw new Error('Cliente, plano ou vendedor inválido');
   if (workspace.clubMembers.some(m => m.customerId === customerId && m.status !== 'CANCELED')) throw new Error('Cliente já possui assinatura');
   const previousBroken = workspace.clubMembers.some(m => m.customerId === customerId && m.brokenAt);

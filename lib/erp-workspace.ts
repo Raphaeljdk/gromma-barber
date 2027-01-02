@@ -18,6 +18,7 @@ export type ClubPlanConfig = {
   simultaneousServices?: number;
   attendanceIntervalDays?: number;
   hidden?: boolean;
+  pricingSupersededBy?:string;
   contractText?: string;
   professionalIds?: string[];
   freeWeekdays?: number[];

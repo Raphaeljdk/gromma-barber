@@ -22,7 +22,7 @@ export type CapacityResult=ReturnType<typeof productiveCapacity>;
 export type PlanResult=ReturnType<typeof planPrice>;
 export type PackageResult=ReturnType<typeof packagePrice>;
 export type PricingData = {
-  unitId:string;period:string;canEdit:boolean;
+  unitId:string;period:string;canEdit:boolean;rights:string[];owner:boolean;
   units:{id:string;name:string}[];
   products:{id:string;name:string;sku:string|null;cost:string;salePrice:string;updatedAt:string}[];
   professionals:{id:string;name:string;suggestedMinutes:number|null}[];
@@ -30,7 +30,10 @@ export type PricingData = {
   profile:{config:CostProfile;revision:number;capacity:CapacityResult|null;error:string|null}|null;
   services:{id:string;name:string;category:string;duration:number;price:string;updatedAt:string;completed:number;
     sheet:{config:SheetConfig;revision:number;updatedAt:string}|null; result:ServiceResult|null;error:string|null}[];
-  plans:{id:string;name:string;price:string;visits:number|null;activeMembers:number;unassignedMembers:number;benefits:{id:string;discount:number;freeQuantity:number}[];unlimited:boolean;savedConfig:BasketConfig|null;assessment:PlanResult|null;error:string|null}[];
+  plans:{id:string;name:string;price:string;visits:number|null;activeMembers:number;unassignedMembers:number;benefits:{id:string;discount:number;freeQuantity:number}[];unlimited:boolean;superseded:boolean;usage:{sample:number;mean:string;median:string;p90:string;p95:string;byService:{id:string;mean:string}[]}|null;savedConfig:BasketConfig|null;assessment:PlanResult|null;error:string|null}[];
+  packages:{id:string;name:string;config:BasketConfig;validityDays:number;approvedAt:string;assessment:PackageResult|null;error:string|null}[];
+  alerts:{id:string;name:string;severity:string;reason:string;recommendation:string;fingerprint:string;acknowledged:boolean}[];
+  analytics:{weightedMargin:string|null;estimatedResult:string;linkedRevenue:string;unlinkedRevenue:string;categories:{name:string;revenue:string;estimatedResult:string}[];professionals:{name:string;revenue:string;estimatedResult:string}[];mrr:string;historical:{period:string;revenue:string;paidClub:string;expenses:string}[]};
   completedMinutes:string;
   actuals:{closedCommands:number;closedCommandRevenue:string;clubPaidGross:string};
   history:{id:string;kind:string;entityType:string;name:string;actor:string;createdAt:string;inputs:unknown;outputs:unknown}[];

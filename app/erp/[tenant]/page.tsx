@@ -108,7 +108,7 @@ import { GrommaAiSimulator } from "@/components/gromma-ai-simulator";
 import { GrommaWhatsappConnectionPanel } from "@/components/gromma-whatsapp-connection-panel";
 import { readGrommaWhatsappOnboarding } from "@/lib/gromma-ai/whatsapp-onboarding";
 import { effectiveClubMember } from "@/lib/club-lifecycle";
-import { hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PERMISSION_LABELS, STAFF_PERMISSION_ROLES } from "@/lib/role-permissions";
+import { canViewPricing, hasStaffPermission, permissionsForRole, STAFF_PERMISSION_KEYS, STAFF_PERMISSION_LABELS, STAFF_PERMISSION_ROLES } from "@/lib/role-permissions";
 import { calculateCommission } from "@/lib/commission-calculation";
 import { subscriptionSalesEnabled } from "@/lib/professional-profile";
 import { createProfessional } from "./professional-actions";
@@ -459,7 +459,7 @@ export async function TenantERPView({
   const shop = foundShop;
 
   const workspace = readWorkspace(shop.enabledFeatures);
-  if (activeModule === "precificacao" && viewer.type === "TENANT" && viewer.role !== "OWNER") notFound();
+  if (activeModule === "precificacao" && viewer.type === "TENANT" && !canViewPricing(viewer.role,workspace.rolePermissions)) notFound();
   const financeSelectedUnit = shop.units.some(unit=>unit.id===valueOf("finFilial")&&unit.active) ? valueOf("finFilial") : "";
   const controlledModulePermission = ["clube-pag","clube-pagamentos","clube-recebiveis","clube-pote","clube-transacoes"].includes(activeModule) ? "VIEW_FINANCE"
     : ["clube-cancelados","clube-inadimplentes","clube-novos","clube-ativos"].includes(activeModule) ? "VIEW_REPORTS"
@@ -1841,7 +1841,7 @@ export async function TenantERPView({
                 <form action={addClubMember} className="erp-compact-form">
                   <input type="hidden" name="tenantCode" value={tenantCode} />
                   <label><span className="label">Cliente</span><select className="select" name="customerId" required defaultValue=""><option value="" disabled>Selecione</option>{appointmentCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
-                  <label><span className="label">Plano</span><select className="select" name="planId" required defaultValue=""><option value="" disabled>Selecione</option>{workspace.clubPlans.filter((item) => item.active).map((clubPlan) => <option key={clubPlan.id} value={clubPlan.id}>{clubPlan.name} · {brl(clubPlan.monthlyAmount)}</option>)}</select></label>
+                  <label><span className="label">Plano</span><select className="select" name="planId" required defaultValue=""><option value="" disabled>Selecione</option>{workspace.clubPlans.filter((item) => item.active&&!item.pricingSupersededBy).map((clubPlan) => <option key={clubPlan.id} value={clubPlan.id}>{clubPlan.name} · {brl(clubPlan.monthlyAmount)}</option>)}</select></label>
                   <label><span className="label">Vendedor da assinatura</span><select className="select" name="sellerId" defaultValue=""><option value="">Sem indicação</option>{shop.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
                   <label className="erp-check-row"><input type="checkbox" name="chargeNow" defaultChecked /><span>Gerar primeira cobrança no Financeiro</span></label>
                   {isOwner && <details><summary>Recontratação após ruptura por inadimplência</summary>
@@ -1862,7 +1862,7 @@ export async function TenantERPView({
               {actionOk === "troca-programada" && <p className="notice">Troca de plano programada para o próximo vencimento.</p>}
               {actionError === "motivo" && <p role="alert">Informe um motivo com pelo menos 5 caracteres.</p>}
               {actionError === "convite" && <p role="alert">Não foi possível criar o link. Confira o cliente selecionado.</p>}
-              {isOwner && <details className="erp-quick-create"><summary>Trocar plano de um assinante</summary><form action={changeClubMemberPlan} className="erp-compact-form"><input type="hidden" name="tenantCode" value={tenantCode}/><label><span className="label">Assinante</span><select name="memberId" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{clubMemberRows.filter(member => member.status !== "CANCELED").map(member => <option key={member.id} value={member.id}>{member.customer?.name ?? "Cliente"} — {member.plan?.name ?? "Plano removido"}</option>)}</select></label><label><span className="label">Novo plano</span><select name="planId" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{workspace.clubPlans.filter(plan => plan.active).map(plan => <option key={plan.id} value={plan.id}>{plan.name} — {brl(plan.monthlyAmount)}</option>)}</select></label><label><span className="label">Motivo da troca</span><input className="input" name="reason" required minLength={5} maxLength={600} placeholder="Motivo informado pelo assinante" /></label><p className="small muted">A troca será programada para o próximo vencimento, sem cobrança proporcional. As cobranças já emitidas são preservadas.</p><button className="btn" type="submit">Programar troca</button></form></details>}
+              {isOwner && <details className="erp-quick-create"><summary>Trocar plano de um assinante</summary><form action={changeClubMemberPlan} className="erp-compact-form"><input type="hidden" name="tenantCode" value={tenantCode}/><label><span className="label">Assinante</span><select name="memberId" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{clubMemberRows.filter(member => member.status !== "CANCELED").map(member => <option key={member.id} value={member.id}>{member.customer?.name ?? "Cliente"} — {member.plan?.name ?? "Plano removido"}</option>)}</select></label><label><span className="label">Novo plano</span><select name="planId" className="select" required defaultValue=""><option value="" disabled>Selecione</option>{workspace.clubPlans.filter(plan => plan.active&&!plan.pricingSupersededBy).map(plan => <option key={plan.id} value={plan.id}>{plan.name} — {brl(plan.monthlyAmount)}</option>)}</select></label><label><span className="label">Motivo da troca</span><input className="input" name="reason" required minLength={5} maxLength={600} placeholder="Motivo informado pelo assinante" /></label><p className="small muted">A troca será programada para o próximo vencimento, sem cobrança proporcional. As cobranças já emitidas são preservadas.</p><button className="btn" type="submit">Programar troca</button></form></details>}
               <form method="get" action={`/erp/${encodeURIComponent(tenantCode)}/assinaturas`} className="erp-compact-form" style={{ marginTop: 16, marginBottom: 16 }}>
                 <label><span className="label">Buscar assinante pelo nome do cliente</span><input className="input" name="assinaturasQ" type="search" placeholder="Digite o nome do cliente" defaultValue={valueOf("assinaturasQ")} /></label>
                 <div className="grid grid-2">
@@ -2991,7 +2991,7 @@ export async function TenantERPView({
         email={viewer.email}
         viewerType={viewer.type}
         canManage={auditCanView}
-        canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")}
+        canViewPricing={canViewPricing(viewerRole,workspace.rolePermissions)} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")}
         isOwner={isOwner}
         notificationCount={0}
         supportHref={supportHref}
@@ -3008,7 +3008,7 @@ export async function TenantERPView({
             <strong>{activeModuleTitle}</strong>
           </div>
           <div className="erp-top-center">
-            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
+            <ErpCommandPalette tenantCode={tenantCode} planKey={planKey} supportHref={supportHref} isOwner={isOwner} canManage={canManage} canViewPricing={canViewPricing(viewerRole,workspace.rolePermissions)} canViewPerformance={hasStaffPermission(viewerRole, workspace.rolePermissions, "VIEW_REPORTS")} />
           </div>
           <div className="erp-top-actions">
             <ErpMobileMenuButton />

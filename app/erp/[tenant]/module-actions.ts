@@ -223,7 +223,7 @@ export async function editClubPlan(formData: FormData) {
     const contract = formData.has("advancedPlan") ? await readClubContractFile(formData.get("contractFile")) : null;
     await persistWorkspace(shop, workspace => {
       const plan = workspace.clubPlans.find(item => item.id === planId);
-      if (!plan) throw new Error("Plan not found");
+      if (!plan || plan.pricingSupersededBy) throw new Error("Plano histórico preservado");
       plan.name = name;
       plan.monthlyAmount = monthlyAmount;
       plan.visitsPerMonth = visits > 0 ? Math.round(visits) : null;
@@ -247,7 +247,7 @@ export async function changeClubMemberPlan(formData: FormData) {
   try {
     await persistWorkspace(shop, workspace => {
       const member = workspace.clubMembers.find(item => item.id === memberId);
-      const plan = workspace.clubPlans.find(item => item.id === planId && item.active);
+      const plan = workspace.clubPlans.find(item => item.id === planId && item.active && !item.pricingSupersededBy);
       if (!member || !plan || !["ACTIVE","PAUSED"].includes(member.status) || member.cancelEffectiveAt)
         throw new Error("Assinatura indisponível para troca");
       if (member.planId === plan.id) throw new Error("Selecione um plano diferente");
