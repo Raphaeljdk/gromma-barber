@@ -11,6 +11,9 @@ on:
       - "lib/internal-bank-ledger.ts"
       - "app/api/erp/**/finance-reports/route.ts"
       - "tests/internal-bank-*.cjs"
+      - "lib/pricing/**"
+      - "app/api/erp/**/pricing/route.ts"
+      - "tests/pricing-postgres-e2e.cjs"
       - "prisma/**"
       - "tests/commission-real-postgres-e2e.cjs"
       - "tests/gromma-ai-postgres-e2e.cjs"
@@ -66,6 +69,8 @@ jobs:
         run: node --test tests/internal-bank-postgres-e2e.cjs
       - name: Testar reserva, comanda, remarcação e cancelamento reais da IA
         run: node --test tests/gromma-ai-postgres-e2e.cjs
+      - name: Testar precificação inteligente, autorização e persistência no PostgreSQL
+        run: node --test tests/pricing-postgres-e2e.cjs
       - name: Testes unitários de segurança WhatsApp
         run: node --test tests/gromma-ai-whatsapp-automation.test.cjs
       - name: Validar histórico das migrações do banco efêmero

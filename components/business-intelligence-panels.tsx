@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CommercialPerformanceDashboard } from "./commercial-performance";
 import type { ErpWorkspace } from "@/lib/erp-workspace";
-import type { Prisma } from "@prisma/client";
+import { IntelligentPricing } from "./intelligent-pricing";
 import { prisma } from "@/lib/prisma";
 import { addAgendaDays, agendaDateKey, isAgendaDate } from "@/lib/agenda";
 import { PERFORMANCE_STATUS_LABELS, summarizeAppointments, type PerformanceStatus } from "@/lib/business-performance";
@@ -112,44 +112,6 @@ export async function PerformancePanel({ restrictedUnit, owner, shopId, tenantCo
   </section>;
 }
 
-export async function PricingPanel({ shopId, tenantCode, query }: BaseProps) {
-  const base = "/erp/" + encodeURIComponent(tenantCode);
-  const catalog = read(query, "catalogo") === "produtos" ? "produtos" : "servicos";
-  const term = read(query, "busca").slice(0, 100);
-  const pageSize = 25;
-  const requestedPage = Math.max(1, Math.floor(Number(read(query, "pagina")) || 1));
-  const scope = { barberShopId: shopId, active: true, ...(term ? { name: { contains: term, mode: "insensitive" as const } } : {}) };
-  const count = catalog === "produtos" ? await prisma.product.count({ where: scope }) : await prisma.service.count({ where: scope });
-  const pages = Math.max(1, Math.ceil(count / pageSize));
-  const page = Math.min(requestedPage, pages);
-  const paging = { skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ name: "asc" as const }, { id: "asc" as const }] };
-  const [services, products] = await Promise.all([
-    catalog === "servicos" ? prisma.service.findMany({ where: scope as Prisma.ServiceWhereInput, ...paging,
-      select: { id: true, name: true, price: true, durationMinutes: true } }) : Promise.resolve([]),
-    catalog === "produtos" ? prisma.product.findMany({ where: scope as Prisma.ProductWhereInput, ...paging,
-      select: { id: true, name: true, sku: true, costPrice: true, salePrice: true } }) : Promise.resolve([]),
-  ]);
-  const href = (kind: string, target = 1) => base + "/precificacao?" + new URLSearchParams({ catalogo: kind, busca: term, pagina: String(target) });
-  return <section className={styles.wrap} aria-label="Precificação">
-    <div className="section-head"><div><h2>Catálogo e formação de preços</h2><p className="muted small">Consulte os preços atuais dos serviços e produtos cadastrados.</p></div></div>
-    <article className={styles.panel}><h3>Calculadora de precificação</h3><p className="muted">Aguardando a definição das fórmulas de cálculo. Nesta etapa, os valores são apenas consultados; nenhuma sugestão de preço é gerada ou aplicada.</p></article>
-    <article className={styles.panel}>
-      <nav className={styles.actions} aria-label="Catálogo de precificação">
-        <Link className={catalog === "servicos" ? "btn" : "btn secondary"} aria-current={catalog === "servicos" ? "page" : undefined} href={href("servicos")}>Serviços</Link>
-        <Link className={catalog === "produtos" ? "btn" : "btn secondary"} aria-current={catalog === "produtos" ? "page" : undefined} href={href("produtos")}>Produtos</Link>
-      </nav>
-      <form method="get" action={base + "/precificacao"} className={styles.filters}>
-        <input type="hidden" name="catalogo" value={catalog} />
-        <label>Buscar por nome<input className="input" type="search" name="busca" defaultValue={term} maxLength={100} placeholder={catalog === "servicos" ? "Ex.: Corte" : "Ex.: Pomada"} /></label>
-        <button className="btn secondary" type="submit">Buscar</button>
-        {term && <Link className="btn secondary" href={base + "/precificacao?catalogo=" + catalog}>Limpar</Link>}
-      </form>
-      <div className={styles.catalogHeading}><h3>{catalog === "servicos" ? "Serviços ativos" : "Produtos ativos"}</h3><span className="muted small">{integer(count)} registros</span></div>
-      <div className="table-wrap"><table className={styles.table}><thead>{catalog === "servicos" ? <tr><th>Serviço</th><th>Duração cadastrada</th><th>Preço atual</th></tr> : <tr><th>Produto</th><th>SKU</th><th>Custo cadastrado</th><th>Preço de venda atual</th></tr>}</thead>
-        <tbody>{catalog === "servicos" ? services.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.durationMinutes} min</td><td>{money(Number(item.price))}</td></tr>) : products.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.sku || "—"}</td><td>{money(Number(item.costPrice))}</td><td>{money(Number(item.salePrice))}</td></tr>)}
-          {!count && <tr><td colSpan={catalog === "servicos" ? 3 : 4}>Nenhum item encontrado.</td></tr>}</tbody></table></div>
-      {pages > 1 && <nav className={styles.actions} aria-label="Paginação">{page > 1 && <Link className="btn secondary" href={href(catalog, page - 1)}>Anterior</Link>}<span>Página {page} de {pages}</span>{page < pages && <Link className="btn secondary" href={href(catalog, page + 1)}>Próxima</Link>}</nav>}
-      <p className="muted small">Os preços e custos acima vêm do cadastro do ERP. Para atualizar o cadastro de origem, acesse <Link href={base + (catalog === "servicos" ? "/servicos" : "/estoque")}>{catalog === "servicos" ? "Serviços" : "Estoque"}</Link>.</p>
-    </article>
-  </section>;
+export function PricingPanel({ tenantCode }: BaseProps) {
+  return <IntelligentPricing tenantCode={tenantCode}/>;
 }

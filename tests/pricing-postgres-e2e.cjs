@@ -1,0 +1,88 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
+const {PrismaClient}=require("@prisma/client");
+const url=process.env.DATABASE_URL||"";
+if(process.env.GROMMA_TEST_ONLY_DATABASE!=="yes"||!/^(postgresql|postgres):\/\//.test(url)||!["127.0.0.1","localhost"].includes(new URL(url).hostname))throw new Error("Teste restrito a PostgreSQL local efêmero.");
+const prisma=new PrismaClient();let viewer=null;
+const mocks={"@/lib/prisma":{prisma},"@/lib/tenant-auth":{requireTenantAccess:async()=>viewer},"next/cache":{revalidatePath:()=>{}}};
+const cache=new Map(),root=path.resolve(__dirname,"..");
+function load(relative){
+ const file=path.join(root,relative);if(cache.has(file))return cache.get(file);
+ const mod={exports:{}};cache.set(file,mod.exports);
+ const output=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+ const req=name=>{if(Object.hasOwn(mocks,name))return mocks[name];if(name.startsWith("@/")||name.startsWith(".")){const target=name.startsWith("@/")?path.join(root,name.slice(2)):path.resolve(path.dirname(file),name);for(const ext of ["",".ts",".tsx",".js"]){if(fs.existsSync(target+ext)&&fs.statSync(target+ext).isFile())return load(path.relative(root,target+ext));}}return require(name);};
+ new Function("require","module","exports",output)(req,mod,mod.exports);cache.set(file,mod.exports);return mod.exports;
+}
+const {pricingActor,executePricing,loadPricingData}=load("lib/pricing/server.ts");
+const routes=load("app/api/erp/[tenant]/pricing/route.ts");
+const {agendaDateKey}=load("lib/agenda.ts");
+const period=agendaDateKey(new Date()).slice(0,7);
+const marker=Date.now().toString(36)+process.pid;
+const shopData=(s)=>({tenantCode:("PRICING"+s+marker).toUpperCase(),tradeName:"QA pricing "+s,document:"QA-PRICING-"+s+marker,ownerName:"QA",email:s+marker+"@example.invalid",phone:"000",city:"Teste",state:"SP",status:"APPROVED",accessReleased:true});
+test("real API/Postgres: snapshots, source updates, multiunit approval, tenant integrity and revision conflicts",async()=>{
+ const a=await prisma.barberShop.create({data:shopData("A")}),b=await prisma.barberShop.create({data:shopData("B")});
+ try{
+  const [u,v,foreignUnit]=await Promise.all([["main",a.id],["branch",a.id],["foreign",b.id]].map(([code,barberShopId])=>prisma.barberShopUnit.create({data:{barberShopId,code,name:code,city:"Teste",state:"SP"}})));
+  const owner=await prisma.shopUser.create({data:{barberShopId:a.id,name:"Owner QA",email:a.email,role:"OWNER",active:true}});
+  const barber=await prisma.shopUser.create({data:{barberShopId:a.id,unitId:u.id,name:"Barber QA",email:"barber"+a.email,role:"BARBER",active:true}});
+  const foreignOwner=await prisma.shopUser.create({data:{barberShopId:b.id,name:"Foreign QA",email:b.email,role:"OWNER",active:true}});
+  const service=await prisma.service.create({data:{barberShopId:a.id,name:"Corte QA",price:"50",durationMinutes:40}});
+  const foreignService=await prisma.service.create({data:{barberShopId:b.id,name:"Foreign",price:"50",durationMinutes:40}});
+  const product=await prisma.product.create({data:{barberShopId:a.id,name:"QA insumo",costPrice:"30"}});
+  const foreignProduct=await prisma.product.create({data:{barberShopId:b.id,name:"Foreign",costPrice:"30"}});
+  const expense=await prisma.financialEntry.create({data:{barberShopId:a.id,unitId:u.id,type:"PAYABLE",status:"PENDING",category:"Aluguel",description:"QA aluguel",amount:"9000",dueDate:new Date(period+"-15T12:00:00Z")}});
+  viewer={type:"TENANT",userId:owner.id,barberShopId:a.id,role:"OWNER",email:a.email};
+  const actor=await pricingActor(a.tenantCode);
+  const request=(unit,action,extras={})=>({unitId:unit.id,period,action,...extras});
+  const profile={expenseIds:[expense.id],manualCosts:[],professionals:[{id:owner.id,netMinutes:"12000"},{id:barber.id,netMinutes:"12000"}],occupancy:"75",chairMinutes:"",reservedPercent:"50",confirmed:true};
+  const cfg={preparation:"0",cleaning:"0",materials:[{productId:product.id,packQuantity:"1000",packUnit:"ml",usedQuantity:"100",usedUnit:"ml",waste:"0"}],noMaterials:false,laborCost:"0",fixedCommission:"0",commission:"30",commissionBasis:"GROSS",tax:"6",fee:"2",fixedFee:"0",otherVariableCost:"0",minMargin:"10",targetMargin:"20",volume:"200",rounding:"REAL",confirmed:true};
+  const ctx={params:Promise.resolve({tenant:a.tenantCode})};
+  const post=async(body)=>{const response=await routes.POST(new Request("https://qa.local/api/pricing",{method:"POST",headers:{"content-type":"application/json","origin":"https://qa.local"},body:JSON.stringify(body)}),ctx);return {status:response.status,body:await response.json()};};
+  const savedProfile=await post(request(u,"profile-save",{config:profile,revision:0}));assert.equal(savedProfile.status,200,JSON.stringify(savedProfile));assert.equal(savedProfile.body.perMinute,"0.5");
+  await assert.rejects(()=>executePricing(actor,request(foreignUnit,"profile-save",{config:profile,revision:0})),/Unidade/);
+  const bad=await post(request(u,"service-save",{serviceId:foreignService.id,config:cfg,revision:0}));assert.notEqual(bad.status,200);
+  await assert.rejects(()=>executePricing(actor,request(u,"service-save",{serviceId:service.id,config:{...cfg,materials:[{...cfg.materials[0],productId:foreignProduct.id}]},revision:0})),/Insumo/);
+  await assert.rejects(()=>prisma.pricingSheet.create({data:{barberShopId:a.id,unitId:foreignUnit.id,serviceId:service.id,config:{},updatedBy:"qa"}}));
+  await assert.rejects(()=>prisma.pricingSheet.create({data:{barberShopId:a.id,unitId:u.id,serviceId:foreignService.id,config:{},updatedBy:"qa"}}));
+  const r=await post(request(u,"service-save",{serviceId:service.id,config:cfg,revision:0}));assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.body.ideal,"54.77");
+  const first=await prisma.pricingSheet.findFirstOrThrow({where:{barberShopId:a.id,unitId:u.id,serviceId:service.id}});
+  const simulation=await post(request(u,"service-simulation",{serviceId:service.id,config:cfg,price:"55",name:"sim QA"}));assert.equal(simulation.status,200);assert.equal((await prisma.service.findUniqueOrThrow({where:{id:service.id}})).price.toFixed(2),"50.00");
+  const snap=await prisma.pricingSnapshot.findFirstOrThrow({where:{barberShopId:a.id,kind:"SIMULATION"}});
+  await prisma.product.update({where:{id:product.id},data:{costPrice:"60"}});
+  const current=await loadPricingData(actor,u.id,period);assert.equal(current.services.find(s=>s.id===service.id).result.baseCost,"26");
+  assert.equal((await prisma.pricingSnapshot.findUniqueOrThrow({where:{id:snap.id}})).outputs.baseCost,"23");
+  const approval=request(u,"service-approve",{serviceId:service.id,price:"60",revision:first.revision,expectedUpdatedAt:service.updatedAt.toISOString(),reason:"QA",confirm:true});
+  assert.notEqual((await post(approval)).status,200,"global approval must block missing branch");
+  const branchConfig={...profile,expenseIds:[],manualCosts:[{name:"QA alug filial",category:"Aluguel",amount:"4500"}],professionals:[{id:owner.id,netMinutes:"12000"}]};
+  await executePricing(actor,request(v,"profile-save",{config:branchConfig,revision:0}));
+  await executePricing(actor,request(v,"service-save",{serviceId:service.id,config:cfg,revision:0}));
+  const pending=await prisma.appointment.create({data:{barberShopId:a.id,unitId:u.id,serviceId:service.id,startsAt:new Date(Date.now()+3600000),status:"SCHEDULED"}});
+  assert.notEqual((await post(approval)).status,200,"legacy pending reservation without price snapshot");
+  await prisma.appointment.update({where:{id:pending.id},data:{status:"CANCELED"}});
+  const approved=await post(approval);assert.equal(approved.status,200,JSON.stringify(approved));assert.equal((await prisma.service.findUniqueOrThrow({where:{id:service.id}})).price.toFixed(2),"60.00");
+  assert.equal(await prisma.pricingSnapshot.count({where:{barberShopId:a.id,kind:"PRICE_APPROVED"}}),2);
+  assert.notEqual((await post(approval)).status,200,"stale price version");
+  const conflicting=await Promise.allSettled([executePricing(actor,request(u,"service-draft",{serviceId:service.id,config:cfg,revision:first.revision})),executePricing(actor,request(u,"service-draft",{serviceId:service.id,config:{...cfg,volume:"201"},revision:first.revision}))]);
+  assert.equal(conflicting.filter(x=>x.status==="fulfilled").length,1);
+  const currentShop=await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}});
+  const {readWorkspace,writeWorkspace}=load("lib/erp-workspace.ts"),ws=readWorkspace(currentShop.enabledFeatures);
+  const customer=await prisma.customer.create({data:{barberShopId:a.id,unitId:u.id,name:"QA assinante"}});
+  ws.clubPlans.push({id:"qa-plan",name:"QA mensal",monthlyAmount:149.9,visitsPerMonth:4,benefits:"Cortes",active:true,createdAt:new Date().toISOString(),serviceBenefits:[{id:service.id,discount:100,freeQuantity:4}]});
+  ws.clubMembers.push({id:"qa-member",customerId:customer.id,planId:"qa-plan",unitId:u.id,status:"ACTIVE",startedAt:new Date().toISOString(),nextBillingAt:new Date().toISOString()});
+  await prisma.barberShop.update({where:{id:a.id},data:{enabledFeatures:writeWorkspace(currentShop.enabledFeatures,ws)}});
+  const planCfg={planId:"qa-plan",name:"QA mensal",price:"149.90",additional:"5",reserve:"0",commission:"15",tax:"6",fee:"3",fixedFee:"0",minMargin:"10",targetMargin:"20",volume:"10",rounding:"CENT",policy:"BALANCED",unlimited:false,items:[{serviceId:service.id,average:"3",maximum:"4",conservative:"",stress:"",commissionPerUse:"0"}]};
+  const plan=await post(request(u,"plan-save",{config:planCfg}));assert.equal(plan.status,200,JSON.stringify(plan));assert.equal(plan.body.result.expected.baseCost,"83");assert.ok(plan.body.capacity);
+  const pack=await post(request(u,"package-save",{config:{...planCfg,planId:"",name:"QA pacote",volume:"10",items:[{...planCfg.items[0],average:"2",maximum:"2"}]}}));assert.equal(pack.status,200,JSON.stringify(pack));assert.equal(pack.body.result.baseCost,"57");
+  const get=await routes.GET(new Request("https://qa.local/api/pricing?"+new URLSearchParams({unitId:u.id,period})),ctx);assert.equal(get.status,200);const loaded=await get.json();assert.equal(loaded.services.length,1);assert.equal(loaded.plans[0].assessment.expected.baseCost,"83");assert.equal(loaded.plans[0].savedConfig.planId,"qa-plan");
+  assert.equal(readWorkspace((await prisma.barberShop.findUniqueOrThrow({where:{id:a.id}})).enabledFeatures).clubPlans[0].monthlyAmount,149.9);
+  viewer={type:"TENANT",userId:foreignOwner.id,barberShopId:b.id,role:"OWNER",email:b.email};
+  const denied=await routes.GET(new Request("https://qa.local/api/pricing?"+new URLSearchParams({unitId:u.id,period})),ctx);assert.notEqual(denied.status,200);
+  viewer={type:"TENANT",userId:barber.id,barberShopId:a.id,role:"BARBER",email:barber.email};assert.notEqual((await post(approval)).status,200);
+ }finally{
+  // Tests use only the explicitly permitted disposable local DB.
+  await prisma.pricingSnapshot.deleteMany({where:{barberShopId:{in:[a.id,b.id]}}});
+  await prisma.pricingSheet.deleteMany({where:{barberShopId:{in:[a.id,b.id]}}});
+  await prisma.pricingProfile.deleteMany({where:{barberShopId:{in:[a.id,b.id]}}});
+  await prisma.barberShop.deleteMany({where:{id:{in:[a.id,b.id]}}});
+  await prisma.$disconnect();
+ }
+});
